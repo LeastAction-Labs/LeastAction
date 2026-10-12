@@ -47,7 +47,19 @@ class ActionManager:
                             user_access_token, action_item.connection_laui
                         )
                         if connection:
-                            item_type = connection.get("item_type", "")
+                            # get_item returns an Item model, not a dict. Reading it
+                            # with .get() raised AttributeError, the except below
+                            # swallowed it, and action_item.connection stayed empty —
+                            # so a connection-backed action failed with "missing
+                            # connection" while its task still reported success.
+                            # PreActionManager already does this correctly, which is
+                            # why run_action worked and task post_actions did not.
+                            # Kept dict-tolerant so it works either way.
+                            item_type = (
+                                connection.get("item_type", "")
+                                if isinstance(connection, dict)
+                                else getattr(connection, "item_type", "")
+                            ) or ""
                             connection_type = item_type.split(".")
                             if connection_type[0] != "connection":
                                 log_error(
@@ -57,7 +69,11 @@ class ActionManager:
                                     f"Invalid connection type for {action_item.connection_laui}: '{item_type}', expected 'connection.*'",
                                 )
                                 continue
-                            action_item.connection = connection.get("content", "")
+                            action_item.connection = (
+                                connection.get("content")
+                                if isinstance(connection, dict)
+                                else getattr(connection, "content", None)
+                            ) or {}
                         else:
                             log_error(
                                 "api",
