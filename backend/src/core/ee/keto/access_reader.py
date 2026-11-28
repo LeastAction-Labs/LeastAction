@@ -10,7 +10,10 @@ from bson import ObjectId
 from fastapi import Request
 from pydantic_mongo import PydanticObjectId
 
-from src.common.context_vars.user_context import get_root_user_laui, is_root_user
+from src.common.context_vars.user_context import (
+    get_root_user_laui,
+    is_system_user,
+)
 from src.common.exceptions import AuthorizationError
 from src.core.catalog.link.repo import LinkRepository
 from src.core.ee.keto.api_request import GetAccessRelationsRequest, GetAccessRelationsResponse
@@ -35,7 +38,7 @@ class AccessReader:
         self.link_repo = link_repo
 
     async def check_item_edit_access(self, item_laui: str, user_laui: str):
-        if is_root_user():
+        if is_system_user():
             return
         try:
             await self.keto_client.check_permission(
@@ -52,7 +55,7 @@ class AccessReader:
             )
 
     async def check_item_view_access(self, item_laui: str, user_laui: str):
-        if is_root_user():
+        if is_system_user():
             return
         try:
             await self.keto_client.check_permission(
@@ -69,7 +72,7 @@ class AccessReader:
             )
 
     async def check_item_own_access(self, item_laui: str, user_laui: str):
-        if is_root_user():
+        if is_system_user():
             return
         try:
             await self.keto_client.check_permission(
@@ -84,7 +87,7 @@ class AccessReader:
             raise AuthorizationError(message="Access denied", detail="You do not own this item.")
 
     async def check_item_delete_access(self, item_laui: str, user_laui: str):
-        if is_root_user():
+        if is_system_user():
             return
         try:
             await self.keto_client.check_permission(
@@ -101,7 +104,7 @@ class AccessReader:
             )
 
     async def check_group_own_access(self, group_laui: str, user_laui: str):
-        if is_root_user():
+        if is_system_user():
             return
         try:
             await self.keto_client.check_permission(
@@ -116,7 +119,7 @@ class AccessReader:
             raise AuthorizationError(message="Access denied", detail="You do not own this group.")
 
     async def check_group_edit_access(self, group_laui: str, user_laui: str):
-        if is_root_user():
+        if is_system_user():
             return
         try:
             await self.keto_client.check_permission(
@@ -133,7 +136,7 @@ class AccessReader:
             )
 
     async def check_group_view_access(self, group_laui: str, user_laui: str):
-        if is_root_user():
+        if is_system_user():
             return
         try:
             await self.keto_client.check_permission(
@@ -281,6 +284,8 @@ class AccessReader:
     async def batch_check_permissions_aliter(
         self, item_lauis_with_permissions: list[tuple[PydanticObjectId, Permission]], user_laui: str
     ) -> list[bool]:
+        if is_system_user():
+            return [True for _ in item_lauis_with_permissions]
         return await self.keto_client.batch_check_permissions(
             relation_tuples=[
                 RelationTuple(
@@ -296,6 +301,8 @@ class AccessReader:
     async def batch_check_permissions(
         self, permission_to_check: Permission, item_lauis: list[PydanticObjectId], user_laui: str
     ) -> list[bool]:
+        if is_system_user():
+            return [True for _ in item_lauis]
         return await self.keto_client.batch_check_permissions(
             relation_tuples=[
                 RelationTuple(
@@ -314,7 +321,10 @@ class AccessReader:
         user_laui: str,
     ) -> dict[PydanticObjectId, Permission]:
         "Returns item_id and what permssion user_laui has for that item"
-
+        if is_system_user():
+            return {
+               item_laui: Permission.OWN for item_laui, _ in item_lauis_with_true_parent_permission
+            }
         permission_map = {
             item_laui: true_parent_permission
             for item_laui, true_parent_permission in item_lauis_with_true_parent_permission
@@ -369,7 +379,7 @@ class AccessReader:
         return permission_map
 
     async def get_user_group_relation(self, user_laui: str, group_laui: str) -> Relation:
-        if is_root_user():
+        if  is_system_user():
             return Relation.OWNERS
 
         relations = [Relation.OWNERS, Relation.EDITORS, Relation.VIEWERS]
@@ -396,7 +406,7 @@ class AccessReader:
         self, user_laui: str, request: GetAccessRelationsRequest
     ) -> GetAccessRelationsResponse:
 
-        if is_root_user():
+        if  is_system_user():
             return await self._get_all_access_relations_root(request)
 
         user_groups = (await self.get_user_groups(user_laui=user_laui)).groups

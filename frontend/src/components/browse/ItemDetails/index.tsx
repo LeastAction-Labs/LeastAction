@@ -11,6 +11,8 @@ import { Box, Typography } from '@mui/material';
 
 import MarkdownRenderer from '@/components/browse/MarkdownRenderer';
 import TaskView from '@/components/browse/TaskDetails/TaskView';
+import KnowledgeReader from '@/components/am/KnowledgeReader';
+import type { DocWikiCard } from '@/components/am/scrollFeedShared';
 import { useCatalog } from '@/contexts/CatalogContext';
 
 import CatalogItemSidebar from '../TabView/CatalogItemSidebar';
@@ -107,6 +109,16 @@ export default function ItemDetails() {
     return (
       <Box sx={{ overflow: 'auto', height: '100%' }}>
         <MarkdownRenderer content={content} showToc />
+      </Box>
+    );
+  }
+
+  // A doc_wiki opens in the same reader the Data Desk mailbox uses: its body,
+  // a semantic search for vectorised knowledge, and Word/PDF export.
+  if (selectedItem?.item_type === 'doc_wiki') {
+    return (
+      <Box sx={{ height: '100%', minHeight: 0, display: 'flex', overflow: 'hidden' }}>
+        <KnowledgeReader card={selectedItem as unknown as DocWikiCard} />
       </Box>
     );
   }

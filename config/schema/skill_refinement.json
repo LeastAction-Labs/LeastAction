@@ -1,0 +1,97 @@
+{
+    "columns": [
+        {
+            "name": "name",
+            "datatype": "string",
+            "required": true,
+            "min_length": 1,
+            "max_length": 255,
+            "description": "Short label for the proposed change (the diff summary).",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text",
+            "tab": { "name": "Overview", "order": 1 }
+        },
+        {
+            "name": "target_skill_laui",
+            "datatype": "ObjectId",
+            "required": false,
+            "description": "The skill this refinement proposes to change (its parent).",
+            "tab": { "name": "Overview", "order": 2 }
+        },
+        {
+            "name": "section_from",
+            "datatype": "string",
+            "required": false,
+            "max_length": 50000,
+            "description": "The current text of the section being changed. Empty = an append (new content, no replacement).",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "tab": { "name": "Overview", "order": 3 },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "section_to",
+            "datatype": "string",
+            "required": false,
+            "max_length": 50000,
+            "description": "The proposed replacement text for the section (or the appended text).",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "tab": { "name": "Overview", "order": 4 },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "rationale",
+            "datatype": "string",
+            "required": false,
+            "max_length": 5000,
+            "description": "The correction/instruction that triggered this proposal.",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "tab": { "name": "Overview", "order": 5 },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "state",
+            "datatype": "string",
+            "required": false,
+            "default": "pending",
+            "description": "pending / approved / applied / rejected / rolled_back.",
+            "tab": { "name": "Overview", "order": 6 }
+        },
+        {
+            "name": "source_session_id",
+            "datatype": "string",
+            "required": false,
+            "description": "The session in which the correction occurred.",
+            "tab": { "name": "Metadata", "order": 1 }
+        },
+        {
+            "name": "source_agent_task_laui",
+            "datatype": "ObjectId",
+            "required": false,
+            "description": "The agent that proposed this refinement.",
+            "tab": { "name": "Metadata", "order": 2 }
+        }
+    ],
+    "projection_fields": [
+        "name",
+        "parent_laui",
+        "project_laui",
+        "target_skill_laui",
+        "state"
+    ],
+    "preview_fields": ["list"],
+    "item_type_visual_config": {
+        "icon": "AutoFixHigh",
+        "color": "#f59e0b"
+    },
+    "unique_constraints": ["parent_laui", "name"],
+    "indexes": []
+}

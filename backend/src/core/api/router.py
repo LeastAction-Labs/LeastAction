@@ -8,17 +8,25 @@ from fastapi import APIRouter
 from src.core.api.routes.access import access_router
 from src.core.api.routes.action import action_router
 from src.core.api.routes.admin import admin_router
+from src.core.api.routes.agent_action import agent_action_router
+from src.core.api.routes.agent_task import agent_task_router
 from src.core.api.routes.ai import ai_router
+from src.core.api.routes.am_mcp import am_mcp
 from src.core.api.routes.auth import auth_router
 from src.core.api.routes.catalog import catalog_router
+from src.core.api.routes.connectors import connectors_router
 from src.core.api.routes.cron import cron_router
 from src.core.api.routes.docs import docs_router
 from src.core.api.routes.embed import embed_router
 from src.core.api.routes.group import group_router
 from src.core.api.routes.logs import logs_router
 from src.core.api.routes.dataplane import query_router
+from src.core.api.routes.skill_refinement import skill_refinement_router
+from src.core.api.routes.storage import storage_router
 from src.core.api.routes.task import task_router
+from src.core.api.routes.thread import thread_router
 from src.core.api.routes.user import user_router
+from src.core.api.routes.wiki import wiki_router
 
 v1Router = APIRouter()
 
@@ -36,6 +44,21 @@ v1Router.include_router(admin_router, prefix="/admin")
 v1Router.include_router(docs_router, prefix="/docs", tags=["docs"])
 v1Router.include_router(query_router, prefix="/query", tags=["query"])
 v1Router.include_router(embed_router, prefix="/embed", tags=["embed"])
+
+# Optional Agent Manager (AM) product. This is the ONLY place core references
+# AM, and it is guarded: if the `src.core.am` package is absent (Core/WM-only
+# install), the import fails and core runs unchanged. AM imports core freely;
+# core never imports AM beyond this hook.
+am_router = APIRouter()
+am_router.include_router(agent_task_router, tags=["am"])
+am_router.include_router(connectors_router, tags=["am"])
+am_router.include_router(storage_router, tags=["am"])
+am_router.include_router(agent_action_router, tags=["am"])
+am_router.include_router(am_mcp, tags=["am"])
+am_router.include_router(skill_refinement_router, tags=["am"])
+am_router.include_router(thread_router, tags=["am"])
+am_router.include_router(wiki_router, tags=["am"])
+v1Router.include_router(am_router, prefix="/am", tags=["am"])
 
 
 # authenticated sample route

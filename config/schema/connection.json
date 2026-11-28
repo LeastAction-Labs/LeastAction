@@ -21,7 +21,10 @@
             "description": "Optional folder description",
             "editorType": "textbox",
             "editorMonacoFormat": "text",
-            "tab": { "name": "Overview", "order": 2 }
+            "tab": { "name": "Overview", "order": 2 },
+            "encryption": {
+              "type": "random"
+            }
         },
         {
             "name": "content",
@@ -30,7 +33,11 @@
             "description": "",
             "editorType": "monaco",
             "editorMonacoFormat": "json",
-            "tab": { "name": "Overview", "order": 6 }
+            "tab": { "name": "Overview", "order": 6 },
+            "encryption": {
+              "type": "secret",
+              "auth_tag_keys": ["project_laui"]
+            }
         },
         {
             "name": "max_parallelism",

@@ -26,6 +26,7 @@ async def catalog_middleware(
             "/api/v1/task/",
             "/api/v1/query/",
             "/api/v1/embed/",
+            "/api/v1/am/"
         ]
 
         path = request.url.path

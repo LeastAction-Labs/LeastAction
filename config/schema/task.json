@@ -26,7 +26,10 @@
       "required": false,
       "description": "Description of task",
       "default": null,
-      "max_length": 10000
+      "max_length": 10000,
+      "encryption": {
+        "type": "random"
+      }
     },
     {
       "name": "operator_laui",
@@ -159,6 +162,9 @@
         "pre_actions": [],
         "running_actions": [],
         "post_actions": []
+      },
+      "encryption": {
+        "type": "random"
       }
     },
     {
@@ -181,7 +187,10 @@
       "name": "payload",
       "datatype": "any",
       "required": false,
-      "default": null
+      "default": null,
+      "encryption": {
+        "type": "random"
+      }
     },
     {
       "name": "connection_laui",

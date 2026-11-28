@@ -1,0 +1,228 @@
+{
+    "columns": [
+        {
+            "name": "name",
+            "datatype": "string",
+            "required": true,
+            "min_length": 1,
+            "max_length": 255,
+            "description": "Short label for the action (auto-generated from the tool + target if absent)",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text",
+            "tab": {
+                "name": "Overview",
+                "order": 1
+            }
+        },
+        {
+            "name": "service",
+            "datatype": "string",
+            "required": false,
+            "description": "The external service the action targeted — GitHub, Jira, Gmail, Google Drive, Slack, OneDrive",
+            "tab": {
+                "name": "Overview",
+                "order": 2
+            },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "summary",
+            "datatype": "string",
+            "required": false,
+            "max_length": 20000,
+            "description": "Clear description of what the action did on the external service (e.g. 'Opened pull request #123')",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "viewerType": "markdown",
+            "tab": {
+                "name": "Overview",
+                "order": 3
+            },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "note",
+            "datatype": "string",
+            "required": false,
+            "max_length": 20000,
+            "description": "The agent's own reasoning for the action (secondary context)",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "viewerType": "markdown",
+            "tab": {
+                "name": "Overview",
+                "order": 4
+            },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "status",
+            "datatype": "string",
+            "required": false,
+            "default": "executing",
+            "description": "pending_approval (queued, awaiting the user's decision — manual_confirmation agents) / rejected (user declined; never ran) / executing (in-flight) / done (succeeded) / skipped (ran but made no change, e.g. no code diff) / failed (tool errored)",
+            "tab": {
+                "name": "Overview",
+                "order": 3
+            }
+        },
+        {
+            "name": "agent_task_laui",
+            "datatype": "string",
+            "required": true,
+            "description": "The agent (agent_task) that executed this action — scoping key",
+            "tab": {
+                "name": "Overview",
+                "order": 4
+            }
+        },
+        {
+            "name": "agent_name",
+            "datatype": "string",
+            "required": false,
+            "description": "Display name of the executing agent, denormalised for the list view",
+            "tab": {
+                "name": "Overview",
+                "order": 5
+            }
+        },
+        {
+            "name": "source_wiki_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "The inbox/mailbox item (doc_wiki request card) this action is associated with — the UI deep-links to it",
+            "tab": {
+                "name": "Association",
+                "order": 1
+            }
+        },
+        {
+            "name": "thread_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "The conversation thread the action was taken in (reopens the chat)",
+            "tab": {
+                "name": "Association",
+                "order": 2
+            }
+        },
+        {
+            "name": "external_url",
+            "datatype": "string",
+            "required": false,
+            "max_length": 2000,
+            "description": "External artifact the action created/touched — GitHub PR, Jira issue, doc URL (extracted from the tool result)",
+            "viewerType": "url",
+            "tab": {
+                "name": "Association",
+                "order": 3
+            }
+        },
+        {
+            "name": "tool_name",
+            "datatype": "string",
+            "required": false,
+            "description": "The MCP tool that was invoked (e.g. run_action, run_task, a cloud connector tool)",
+            "tab": {
+                "name": "Execution",
+                "order": 1
+            }
+        },
+        {
+            "name": "args_summary",
+            "datatype": "string",
+            "required": false,
+            "max_length": 4000,
+            "description": "Truncated JSON of the tool arguments",
+            "editorType": "monaco",
+            "editorMonacoFormat": "json",
+            "tab": {
+                "name": "Execution",
+                "order": 2
+            }
+        },
+        {
+            "name": "call_args",
+            "datatype": "string",
+            "required": false,
+            "max_length": 200000,
+            "description": "Full JSON of the tool arguments, captured so a queued (pending_approval) action can be replayed verbatim on approval (holds a serialized code diff for a queued pull request)",
+            "editorType": "monaco",
+            "editorMonacoFormat": "json",
+            "tab": {
+                "name": "Execution",
+                "order": 2
+            }
+        },
+        {
+            "name": "result_summary",
+            "datatype": "string",
+            "required": false,
+            "max_length": 20000,
+            "description": "Truncated tool result / error message",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "viewerType": "markdown",
+            "tab": {
+                "name": "Execution",
+                "order": 3
+            }
+        },
+        {
+            "name": "user_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "The user who started the agent run (the run executes with this user's access)",
+            "tab": {
+                "name": "Execution",
+                "order": 4
+            }
+        },
+        {
+            "name": "finished_at",
+            "datatype": "float",
+            "required": false,
+            "description": "Epoch seconds when the action reached a terminal status (done/failed)",
+            "tab": {
+                "name": "Execution",
+                "order": 5
+            }
+        }
+    ],
+    "projection_fields": [
+        "name",
+        "service",
+        "summary",
+        "note",
+        "status",
+        "agent_task_laui",
+        "agent_name",
+        "source_wiki_laui",
+        "thread_laui",
+        "external_url",
+        "tool_name",
+        "call_args",
+        "created_at",
+        "finished_at",
+        "parent_laui",
+        "project_laui"
+    ],
+    "preview_fields": [
+        "list"
+    ],
+    "item_type_visual_config": {
+        "icon": "Bolt",
+        "color": "#f59e0b"
+    },
+    "unique_constraints": [
+        "parent_laui",
+        "name"
+    ],
+    "indexes": []
+}

@@ -281,7 +281,14 @@ export interface SearchCatalogFilters {
 export async function searchCatalogItems(
   itemType?: string,
   marketplace: boolean = false,
-  opts?: { filters?: SearchCatalogFilters; perPage?: number; page?: number; projection?: string[] },
+  opts?: {
+    filters?: SearchCatalogFilters;
+    perPage?: number;
+    page?: number;
+    projection?: string[];
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+  },
 ): Promise<any> {
   const url = marketplace ? API_ENDPOINTS.catalog.marketplaceSearch : API_ENDPOINTS.catalog.search;
   try {
@@ -298,6 +305,10 @@ export async function searchCatalogItems(
       projection: { include: opts?.projection ?? ['name', 'action_variables'] },
       pagination: { per_page: opts?.perPage ?? 10, page: opts?.page ?? 1 },
     };
+    if (opts?.sortBy) {
+      body.sort_by = opts.sortBy;
+      body.sort_order = opts.sortOrder ?? 'desc';
+    }
     const data = await httpJson<any>(url, {
       method: 'POST',
       body,

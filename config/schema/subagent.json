@@ -1,0 +1,157 @@
+{
+    "columns": [
+        {
+            "name": "name",
+            "datatype": "string",
+            "required": true,
+            "min_length": 1,
+            "max_length": 255,
+            "regex": "^[a-zA-Z0-9_\\-\\s]+$",
+            "description": "Name of the subagent. This is what the lead agent passes as subagent_type when it delegates via the task tool.",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text",
+            "tab": {
+                "name": "Overview",
+                "order": 1
+            }
+        },
+        {
+            "name": "description",
+            "datatype": "string",
+            "required": false,
+            "max_length": 1000,
+            "default": "",
+            "description": "One line shown to the lead agent to decide WHEN to delegate to this subagent (e.g. 'Verifies claims in a draft and reports issues').",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text",
+            "viewerType": "markdown",
+            "tab": {
+                "name": "Overview",
+                "order": 2
+            },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "content",
+            "datatype": "string",
+            "required": false,
+            "max_length": 100000,
+            "default": "",
+            "description": "The subagent's instructions / system prompt — what it does, how it behaves, what it must never do. This is its role.",
+            "editorType": "monaco",
+            "editorMonacoFormat": "markdown",
+            "tab": {
+                "name": "Overview",
+                "order": 3
+            },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "tool_allowlist",
+            "datatype": "any",
+            "required": false,
+            "default": null,
+            "description": "List of {name, requires_approval?, interrupt_when?, param_constraints?} — the tools this subagent may call. null = every tool; a list is a hard allowlist. requires_approval/interrupt_when hard-pause a call for human approval; param_constraints hard-reject non-matching calls.",
+            "tab": {
+                "name": "Overview",
+                "order": 4
+            },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "connection_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "LAUI of the LLM connection (provider, model, api_key). Falls back to the parent agent's connection when empty.",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text",
+            "tab": {
+                "name": "Overview",
+                "order": 5
+            }
+        },
+        {
+            "name": "skill_lauis",
+            "datatype": "array",
+            "items": "string",
+            "required": false,
+            "description": "Optional existing skill items to append to this subagent's instructions, in addition to (or instead of) content.",
+            "tab": {
+                "name": "Overview",
+                "order": 6
+            }
+        },
+        {
+            "name": "max_tool_calls",
+            "datatype": "int",
+            "required": false,
+            "default": 30,
+            "description": "Tool-call budget per delegation. The subagent is told its budget up front; when exhausted it finishes gracefully with whatever it has and returns to the lead agent.",
+            "tab": {
+                "name": "Overview",
+                "order": 7
+            }
+        },
+        {
+            "name": "version_compatibility",
+            "datatype": "object",
+            "required": false,
+            "description": "Which Core versions this item runs on. Uses glob patterns.",
+            "editorType": "monaco",
+            "editorMonacoFormat": "json",
+            "default": {
+                "core": [
+                    "0.*"
+                ]
+            }
+        },
+        {
+            "name": "version_details",
+            "datatype": "object",
+            "required": false,
+            "description": "Source, versioning, and publishing metadata.",
+            "editorType": "monaco",
+            "editorMonacoFormat": "json",
+            "default": {
+                "version": "0.1.0",
+                "versioning_mode": "implicit"
+            }
+        },
+        {
+            "name": "tags",
+            "datatype": "array",
+            "items": "string",
+            "required": false,
+            "max_items": 20,
+            "description": "Searchable tags",
+            "tab": {
+                "name": "Metadata",
+                "order": 1
+            }
+        }
+    ],
+    "projection_fields": [
+        "name",
+        "description",
+        "parent_laui",
+        "project_laui"
+    ],
+    "preview_fields": [
+        "list"
+    ],
+    "item_type_visual_config": {
+        "icon": "SmartToy",
+        "color": "#7c3aed"
+    },
+    "unique_constraints": [
+        "parent_laui",
+        "name"
+    ],
+    "indexes": []
+}

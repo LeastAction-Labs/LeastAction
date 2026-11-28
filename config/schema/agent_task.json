@@ -1,0 +1,376 @@
+{
+    "columns": [
+        {
+            "name": "name",
+            "datatype": "string",
+            "required": true,
+            "min_length": 1,
+            "max_length": 255,
+            "regex": "^[a-zA-Z0-9_\\-\\s]+$",
+            "description": "Name of the agent task",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text" ,
+            "tab": {
+                "name": "Overview",
+                "order": 1
+            }
+        },
+        {
+            "name": "description",
+            "datatype": "string",
+            "required": false,
+            "max_length": 1000,
+            "default": "",
+            "description": "Optional description",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text",
+            "viewerType": "markdown",
+            "tab": {
+                "name": "Overview",
+                "order": 2
+            },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "skill_laui",
+            "datatype": "string",
+            "required": true,
+            "description": "Primary skill item (legacy single-skill field). Additional skills are in skill_lauis.",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text",
+            "tab": {
+                "name": "Overview",
+                "order": 3
+            }
+        },
+        {
+            "name": "skill_lauis",
+            "datatype": "array",
+            "items": "string",
+            "required": false,
+            "description": "Ordered list of skill items attached to this agent (role, team, infra, project …). Their content is concatenated into the system prompt; each can be edited and refined independently (the agent's 'knowledge base').",
+            "tab": {
+                "name": "Overview",
+                "order": 4
+            }
+        },
+        {
+            "name": "connection_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "LAUI of the LLM connection item (provider, model, api_key, token_limit). Resolved into the run object at execution time, exactly as a task's connection is — never inline creds on this item.",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text",
+            "tab": {
+                "name": "Overview",
+                "order": 4
+            }
+        },
+        {
+            "name": "operator_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "LAUI of the shared agent operator (the four-phase chat-loop shell, §3.2). Optional in Phase 0.5, where AM runs its bundled shell via core's OperatorExecutor.",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text",
+            "tab": {
+                "name": "Overview",
+                "order": 5
+            }
+        },
+        {
+            "name": "mcp_tools",
+            "datatype": "boolean",
+            "required": false,
+            "default": false,
+            "description": "Enable MCP-first tool dispatch (App B.0): the agent connects to LeastAction's MCP server as the calling user and can call its tools (inspect_data, run_task, run_action, search_catalog, cloud tools, …). When false, the agent is pure streaming chat.",
+            "tab": {
+                "name": "Overview",
+                "order": 6
+            }
+        },
+        {
+            "name": "auto_memory_enabled",
+            "datatype": "boolean",
+            "required": false,
+            "default": true,
+            "description": "Medium-term memory (§5): retrieve salient memories into the system prompt at turn start, and extract durable facts to remember at turn end. Cross-thread within this agent. Set false to disable for one agent.",
+            "tab": {
+                "name": "Overview",
+                "order": 7
+            }
+        },
+        {
+            "name": "engine",
+            "datatype": "string",
+            "required": false,
+            "default": "legacy",
+            "description": "'legacy' (default) runs the four-phase chat-loop shell. 'deep' runs the LangChain deepagents engine: write_todos planning, subagent delegation via the task tool, and interrupt_on hard approval gates.",
+            "tab": {
+                "name": "Overview",
+                "order": 8
+            }
+        },
+        {
+            "name": "automation_mode",
+            "datatype": "string",
+            "required": false,
+            "default": "manual_confirmation",
+            "description": "How external actions (run_action) run: 'manual_confirmation' (default) queues each as a pending_approval agent_action for the user to approve or decline before it runs; 'automatic' executes them immediately.",
+            "tab": {
+                "name": "Overview",
+                "order": 8
+            }
+        },
+        {
+            "name": "viewer",
+            "datatype": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional custom UI viewer key for this agent. The frontend routes an agent to a dedicated viewer registered under this key; unset means the generic chat surface. No viewers are registered today — this is an extension point.",
+            "tab": {
+                "name": "Overview",
+                "order": 9
+            }
+        },
+        {
+            "name": "subagents",
+            "datatype": "any",
+            "required": false,
+            "default": null,
+            "description": "Deep engine only. List of {laui, overrides?: {skill_lauis?, tool_allowlist?}} — other agent_task items this agent may delegate to via the task tool. 100% config-driven; compiled into deepagents SubAgent specs at run time.",
+            "tab": {
+                "name": "Overview",
+                "order": 9
+            }
+        },
+        {
+            "name": "tool_allowlist",
+            "datatype": "any",
+            "required": false,
+            "default": null,
+            "description": "List of {name, requires_approval?, interrupt_when?, param_constraints?} — an explicit tool allowlist. A tool not listed here is never offered to the model. requires_approval + interrupt_when hard-pause a specific call (e.g. one action_laui) for human approval; param_constraints hard-reject calls that don't match (e.g. restrict run_action to one action_laui).",
+            "tab": {
+                "name": "Overview",
+                "order": 10
+            }
+        },
+        {
+            "name": "codeblock",
+            "datatype": "object",
+            "required": false,
+            "max_length": 10000,
+            "description": "Generated agent code. Exposes run(connection, messages, output_schema). Produced by /generate (item_type=agent_task); contains the provider call, so the LLM SDK is a dependency of the generated code, not of AM.",
+            "editorType": "monaco",
+            "editorMonacoFormat": "python"
+        },
+        {
+            "name": "bashblock",
+            "datatype": "object",
+            "required": false,
+            "max_length": 10000,
+            "description": "Bash dependency install steps for the codeblock (e.g. the provider SDK).",
+            "editorType": "monaco",
+            "editorMonacoFormat": "python"
+        },
+        {
+            "name": "prompt",
+            "datatype": "string",
+            "required": false,
+            "max_length": 100000,
+            "description": "The user message that starts/continues a turn (first turn).",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "tab": {
+                "name": "Overview",
+                "order": 5
+            }
+        },
+        {
+            "name": "max_turns",
+            "datatype": "int",
+            "required": false,
+            "default": 50,
+            "description": "Hard ceiling per run, to bound cost and runaway loops.",
+            "tab": {
+                "name": "Limits",
+                "order": 1
+            }
+        },
+        {
+            "name": "max_wall_seconds",
+            "datatype": "int",
+            "required": false,
+            "default": 1800,
+            "description": "Per-resume budget — wall time within a single worker check-out before the operator yields.",
+            "tab": {
+                "name": "Limits",
+                "order": 2
+            }
+        },
+        {
+            "name": "max_total_wall_seconds",
+            "datatype": "int",
+            "required": false,
+            "default": 36000,
+            "description": "Hard ceiling across all resumes for a single run / thread_laui lifetime (the 10-hour-agent cap).",
+            "tab": {
+                "name": "Limits",
+                "order": 3
+            }
+        },
+        {
+            "name": "idle_timeout_seconds",
+            "datatype": "int",
+            "required": false,
+            "default": 1800,
+            "description": "If no new push prompt arrives within this many seconds of the last turn, the thread is closed.",
+            "tab": {
+                "name": "Limits",
+                "order": 4
+            }
+        },
+        {
+            "name": "push_rate_limit_per_min",
+            "datatype": "int",
+            "required": false,
+            "default": 6,
+            "description": "Per-user cap on push prompts into this thread.",
+            "tab": {
+                "name": "Limits",
+                "order": 5
+            }
+        },
+        {
+            "name": "cost_ceiling_thread_usd",
+            "datatype": "float",
+            "required": false,
+            "description": "Cumulative cost cap across all turns of a thread and its sub-threads. Thread halts when exceeded.",
+            "tab": {
+                "name": "Limits",
+                "order": 6
+            }
+        },
+        {
+            "name": "max_tool_calls",
+            "datatype": "int",
+            "required": false,
+            "default": 100,
+            "description": "Tool-call budget per run for the lead agent (delegation via `task` and todo updates count too). When exhausted the agent finishes gracefully with whatever it has.",
+            "tab": {
+                "name": "Limits",
+                "order": 7
+            }
+        },
+        {
+            "name": "tool_timeout_seconds",
+            "datatype": "int",
+            "required": false,
+            "default": 120,
+            "description": "Per-tool-call wall timeout for this agent and its subagents. A timed-out tool returns an error result to the model; the run continues.",
+            "tab": {
+                "name": "Limits",
+                "order": 8
+            }
+        },
+        {
+            "name": "role",
+            "datatype": "string",
+            "required": false,
+            "description": "planner / executor / reviewer / synthesizer. Team-topology hint.",
+            "tab": {
+                "name": "Team",
+                "order": 1
+            }
+        },
+        {
+            "name": "memory_scope_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "Folder under which memory items for this agent live. Defaults to the agent_task's own folder.",
+            "tab": {
+                "name": "Team",
+                "order": 2
+            }
+        },
+        {
+            "name": "wiki_scope_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "Folder of doc.wiki items the agent retrieves over. Defaults to the project's wiki folder.",
+            "tab": {
+                "name": "Team",
+                "order": 3
+            }
+        },
+        {
+            "name": "version_compatibility",
+            "datatype": "object",
+            "required": false,
+            "description": "Which Core versions this item runs on. Uses glob patterns.",
+            "editorType": "monaco",
+            "editorMonacoFormat": "json",
+            "tab": {
+                "name": "Version",
+                "order": 1
+            },
+            "default": {
+                "core": [
+                    "0.*"
+                ]
+            }
+        },
+        {
+            "name": "version_details",
+            "datatype": "object",
+            "required": false,
+            "description": "Source, versioning, and publishing metadata.",
+            "editorType": "monaco",
+            "editorMonacoFormat": "json",
+            "tab": {
+                "name": "Version",
+                "order": 2
+            },
+            "default": {
+                "version": "0.1.0",
+                "versioning_mode": "implicit"
+            }
+        },
+        {
+            "name": "tags",
+            "datatype": "array",
+            "items": "string",
+            "required": false,
+            "max_items": 20,
+            "description": "Searchable tags",
+            "tab": {
+                "name": "Metadata",
+                "order": 1
+            }
+        }
+    ],
+    "projection_fields": [
+        "name",
+        "description",
+        "parent_laui",
+        "project_laui",
+        "skill_laui",
+        "role",
+        "engine",
+        "viewer"
+    ],
+    "preview_fields": [
+        "list"
+    ],
+    "item_type_visual_config": {
+        "icon": "Forum",
+        "color": "#8b5cf6"
+    },
+    "unique_constraints": [
+        "parent_laui",
+        "name"
+    ],
+    "indexes": []
+}

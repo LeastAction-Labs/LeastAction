@@ -6,7 +6,7 @@
  * Use of this file outside those terms is not permitted.
  */
 import { createFileRoute} from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Box,
   TextField,
@@ -17,8 +17,11 @@ import {
   InputAdornment,
   IconButton,
   Alert,
+  FormControl,
+  FormLabel,
   FormControlLabel,
-  Checkbox,
+  RadioGroup,
+  Radio,
 } from "@mui/material";
 import { Visibility, VisibilityOff, Person, Lock } from "@mui/icons-material";
 import { CORE_BACKEND_URL, CORE_FRONTEND_URL } from "@/config/urls";
@@ -40,9 +43,28 @@ function LoginComponent() {
     password: "",
   });
   const [showPassword, setShowPassword] = useState(false);
-  const [businessMode, setBusinessMode] = useState(
-    () => localStorage.getItem('la_view_mode') === 'business'
-  );
+  // Whether this instance accepts self-signup at all. It is off by default and off
+  // whenever SSO is on (the identity provider owns registration there), so the link
+  // is drawn from the instance's answer rather than assumed — offering a button that
+  // 400s is worse than not offering one.
+  const [signupEnabled, setSignupEnabled] = useState(false);
+  const [ssoEnabled, setSsoEnabled] = useState(false);
+
+  useEffect(() => {
+    // /auth/config needs no session on purpose: the client that has to know what to
+    // draw is precisely the one that has not signed in yet.
+    void axios
+      .get<{ signup_enabled?: boolean, sso_enabled?: boolean }>(`${CORE_BACKEND_URL}/api/v1/auth/config`)
+      .then(({ data }) => {
+        setSignupEnabled(Boolean(data?.signup_enabled));
+        setSsoEnabled(Boolean(data?.sso_enabled));
+      })
+      .catch(() => setSignupEnabled(false));
+  }, []);
+  const [viewMode, setViewMode] = useState<'developer' | 'business' | 'agent'>(() => {
+    const m = localStorage.getItem('la_view_mode');
+    return m === 'business' || m === 'agent' ? m : 'developer';
+  });
   const [_logoutLoading,setLogoutLoading] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [errors, setErrors] = useState({
@@ -100,6 +122,7 @@ function LoginComponent() {
   };
 
   const handleSSOLogin = () => {
+    localStorage.setItem('la_view_mode', viewMode);
     const redirect_uri = `${CORE_FRONTEND_URL}/public/callback`;
     const state = crypto.randomUUID();
     localStorage.setItem('la_state', state);
@@ -113,7 +136,7 @@ function LoginComponent() {
     event?.preventDefault();
     if (!validateForm()) return;
 
-    localStorage.setItem('la_view_mode', businessMode ? 'business' : 'developer');
+    localStorage.setItem('la_view_mode', viewMode);
 
     setLoginError("");
 
@@ -235,24 +258,55 @@ function LoginComponent() {
               }}
             />
 
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={businessMode}
-                  onChange={(e) => setBusinessMode(e.target.checked)}
-                  size="small"
+            <FormControl sx={{ mt: 1.5, mb: 0.5 }}>
+              <FormLabel sx={{ fontSize: '0.8rem', fontWeight: 600, mb: 0.5 }}>
+                After sign-in, open
+              </FormLabel>
+              <RadioGroup
+                value={viewMode}
+                onChange={(e) => setViewMode(e.target.value as 'developer' | 'business' | 'agent')}
+              >
+                <FormControlLabel
+                  value="developer"
+                  control={<Radio size="small" sx={{ pt: 0.25 }} />}
+                  label={
+                    <Box>
+                      <Typography variant="body2" sx={{ fontWeight: 500 }}>Developer View</Typography>
+                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                        Full catalog, pipelines and code
+                      </Typography>
+                    </Box>
+                  }
+                  sx={{ alignItems: 'flex-start' }}
                 />
-              }
-              label={
-                <Box>
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>Explorer View</Typography>
-                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                    Clean report explorer for non-technical users
-                  </Typography>
-                </Box>
-              }
-              sx={{ mt: 1.5, mb: 0.5, alignItems: 'flex-start', '& .MuiCheckbox-root': { pt: 0.25 } }}
-            />
+                <FormControlLabel
+                  value="business"
+                  control={<Radio size="small" sx={{ pt: 0.25 }} />}
+                  label={
+                    <Box>
+                      <Typography variant="body2" sx={{ fontWeight: 500 }}>Explorer View</Typography>
+                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                        Clean report explorer for non-technical users
+                      </Typography>
+                    </Box>
+                  }
+                  sx={{ alignItems: 'flex-start' }}
+                />
+                <FormControlLabel
+                  value="agent"
+                  control={<Radio size="small" sx={{ pt: 0.25 }} />}
+                  label={
+                    <Box>
+                      <Typography variant="body2" sx={{ fontWeight: 500 }}>Agent View</Typography>
+                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                        Agent inbox, documents and chat
+                      </Typography>
+                    </Box>
+                  }
+                  sx={{ alignItems: 'flex-start' }}
+                />
+              </RadioGroup>
+            </FormControl>
 
             <Button
               type="submit"
@@ -264,15 +318,17 @@ function LoginComponent() {
               Sign In
             </Button>
 
-            <Button
-              type="submit"
-              fullWidth
-              variant="contained"
-              onClick={() => void handleSSOLogin()}
-              sx={{ mt: 3, mb: 2, py: 1.5, fontSize: "1.1rem" }}
-            >
-              Login using SSO
-            </Button>
+            {ssoEnabled && (
+              <Button
+                type="submit"
+                fullWidth
+                variant="contained"
+                onClick={() => void handleSSOLogin()}
+                sx={{ mt: 3, mb: 2, py: 1.5, fontSize: "1.1rem" }}
+              >
+                Login using SSO
+              </Button>
+            )}
 
             <Button
               type="submit"
@@ -284,20 +340,20 @@ function LoginComponent() {
               Clear Site Data
             </Button>
 
-            {/* Sign Up link hidden
-            <Box sx={{ textAlign: "center", mt: 2 }}>
-              <Typography variant="body2">
-                Don't have an account?{" "}
-                <Button
-                  href="/public/register"
-                  variant="text"
-                  sx={{ textTransform: "none", fontWeight: "bold" }}
-                >
-                  Sign Up
-                </Button>
-              </Typography>
-            </Box>
-            */}
+            {signupEnabled && (
+              <Box sx={{ textAlign: "center", mt: 2 }}>
+                <Typography variant="body2">
+                  Don&apos;t have an account?{" "}
+                  <Button
+                    href="/public/register"
+                    variant="text"
+                    sx={{ textTransform: "none", fontWeight: "bold" }}
+                  >
+                    Sign Up
+                  </Button>
+                </Typography>
+              </Box>
+            )}
           </Box>
         </Paper>
       </Box>

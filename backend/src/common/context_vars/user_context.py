@@ -11,8 +11,8 @@ from src.core.ee.iam.user.schema import User
 user_laui_context_var: ContextVar[str] = ContextVar("user_laui", default=None)
 
 
-def get_user_laui() -> str | None:
-    return user_laui_context_var.get()
+def get_user_laui() -> str:
+    return user_laui_context_var.get() or ""
 
 
 def set_user_laui(user_laui: str) -> str:
@@ -26,7 +26,7 @@ def get_user() -> User | None:
     return user_context_var.get()
 
 
-def set_user_laui(user: User) -> User:
+def set_user(user: User) -> User:
     return user_context_var.set(user)
 
 

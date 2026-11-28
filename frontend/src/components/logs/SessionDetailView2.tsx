@@ -31,6 +31,16 @@ interface CategoryState {
 }
 
 function extractYMD(dateStr: string) {
+  if (!dateStr) {
+      const today = new Date();
+
+      return {
+        y: today.getFullYear().toString(),
+        m: String(today.getMonth() + 1).padStart(2, '0'),
+        d: String(today.getDate()).padStart(2, '0'),
+      };
+    }
+
   const [y = '', m = '01', d = '01'] = (dateStr || '').split('-');
   return { y, m: m.padStart(2, '0'), d: d.padStart(2, '0') };
 }

@@ -58,6 +58,14 @@ celery:
     task_queue: la_tasks
     action_queue: la_actions
     cron_queue: la_crons
+    agent_queue: la_agent
+
+# Agent (AM) configuration. All keys are optional — omit the section to use
+# defaults. Shown here to document the web_search builtin: leave the provider
+# empty to keep it disabled (the tool then returns a "not configured" notice).
+am:
+  web_search_provider: "duckduckgo"
+  max_tool_rounds: 50
 
 stale_heartbeat_multiplier: 5 # stale if delta > multiplier * celery.poll_interval_seconds
 
@@ -101,6 +109,7 @@ connection_operator_mapping:
     - operator.python
 
 totp_enabled: false
+signup_enabled: true
 smtp:
   host: smtp.gmail.com
   port: 587

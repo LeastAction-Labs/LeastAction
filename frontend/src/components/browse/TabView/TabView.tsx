@@ -70,6 +70,7 @@ import { LauiDropdown } from '../FieldRenderer/LauiDropdown';
 import SchedulerTab from '../SchedulerTab';
 import OtherActionsDropdown from './OtherActionsDropdown';
 import { WorkflowConfigField } from './WorkflowConfigField';
+
 import { generateTabs, processFormData, renderHtmlTab } from './tabUtils';
 
 // ===== STYLES =====
@@ -412,9 +413,8 @@ export default function TabView({ sidebar }: { sidebar?: ReactNode }) {
 
   const baseFilterType = (filterType || '').split('.')[0];
 
-  const { tabs, tabFields } = useMemo(
-    () =>
-      generateTabs(schema, {
+  const { tabs, tabFields } = useMemo(() => {
+    const generated = generateTabs(schema, {
         mode: mode ?? 'view',
         userUpdateFields: schema?.user_update_fields,
         filterType,
@@ -422,16 +422,18 @@ export default function TabView({ sidebar }: { sidebar?: ReactNode }) {
         // Always show subtype for folder (may fall back to text input if no supported types loaded).
         // For other types (operator, connection), only show when subtypes actually exist.
         includeSubtypeField: filterType?.split('.')[0] === 'folder' || availableSubtypes.length > 0,
-        viewSidebarTabs: ['Version', 'Metadata', 'Status', 'Marketplace Laui'],
-      }),
-    [schema, filterType, mode, availableSubtypes.length],
-  );
+      viewSidebarTabs: ['Version', 'Metadata', 'Status', 'Marketplace Laui'],
+    });
+    return generated;
+  }, [schema, filterType, mode, availableSubtypes.length]);
 
   useEffect(() => {
-    if (itemData?.item_type?.includes('html_report') && mode === 'view') {
-      const htmlTabIndex = tabs.findIndex((t) => t === 'Html');
-      if (htmlTabIndex !== -1) setTabValue(htmlTabIndex);
-    }
+    if (mode !== 'view') return;
+    // Land on the tab that actually shows the thing, not the field form.
+    const preferred = itemData?.item_type?.includes('html_report') ? 'Html' : null;
+    if (!preferred) return;
+    const idx = tabs.findIndex((t) => t === preferred);
+    if (idx !== -1) setTabValue(idx);
   }, [tabs, itemData?.item_type, mode]);
 
   useEffect(() => {

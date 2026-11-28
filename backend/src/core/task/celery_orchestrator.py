@@ -47,13 +47,13 @@ class CeleryOrchestrator:
 
         return system_access_token
 
-    async def _generate_access_token(self, user_laui: str, expires_in_hours: int = 72) -> str:
+    async def generate_access_token(self, user_laui: str, expires_in_hours: int = 72) -> str:
         user = await self.user_service.find_user(laui=ObjectId(user_laui))
         if not user:
             log_error(
                 "api",
                 "CeleryOrchestrator",
-                "_generate_access_token",
+                "generate_access_token",
                 f"User not found: {user_laui}",
             )
             raise NotFoundError(f"User not found for laui: {user_laui}")
@@ -67,7 +67,7 @@ class CeleryOrchestrator:
             if not self.system_token:
                 self.system_token = await self._get_system_access_token()
             user_laui = str(getattr(task, "updated_by", None) or getattr(task, "created_by", None))
-            user_access_token = await self._generate_access_token(user_laui)
+            user_access_token = await self.generate_access_token(user_laui)
 
             task_data = convert_objectid_to_str(task.model_dump())
             task_data["user_access_token"] = user_access_token
@@ -94,7 +94,7 @@ class CeleryOrchestrator:
             if not action.user_laui:
                 raise ValueError("user_laui is required for action execution")
 
-            user_access_token = await self._generate_access_token(action.user_laui)
+            user_access_token = await self.generate_access_token(action.user_laui)
 
             action_data = action.model_dump(mode="json")
             action_data["user_access_token"] = user_access_token

@@ -14,8 +14,11 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /backend
 
-# Install build dependencies needed for compiling Python packages
-RUN apt-get update && apt-get install -y \
+# Install build dependencies needed for compiling Python packages.
+# Cache apt's downloaded .deb archives so repeat builds (e.g. after a code-only
+# change invalidates this layer) don't re-fetch them from the network.
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    apt-get update && apt-get install -y \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
 
@@ -49,7 +52,11 @@ RUN useradd -m -u 1000 celeryuser
 # Install git (required by gitpython) and Node.js (required to run the official
 # Azure MCP server that the Azure data-plane tools proxy). Pre-bake the pinned
 # @azure/mcp package so spawning it at runtime needs no network fetch.
-RUN apt-get update && apt-get install -y git curl ca-certificates \
+# Cache apt archives + npm downloads so this (large) layer rebuilds fast when
+# only application code changed further down the file.
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/root/.npm,sharing=locked \
+    apt-get update && apt-get install -y git curl ca-certificates \
     && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && apt-get install -y nodejs \
     && npm install -g @azure/mcp@0.5.0 \

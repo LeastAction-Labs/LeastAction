@@ -507,7 +507,9 @@ class AIService:
             return None
         try:
             return self.codeblock_validator.validate(
-                codeblock, str(item_type.value if hasattr(item_type, "value") else item_type)
+                codeblock,
+                str(item_type.value if hasattr(item_type, "value") else item_type),
+                bashblock=filtered_result.get("bashblock"),
             )
         except Exception as e:
             log_error(

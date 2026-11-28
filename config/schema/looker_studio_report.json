@@ -1,7 +1,7 @@
 {
     "columns": [
-        
-        
+
+
         {
             "name": "name",
             "datatype": "string",
@@ -27,7 +27,10 @@
             "required": true,
             "description": "Looker Studio embed URL — from Share > Embed report. Report must have 'Allow embedding' enabled and be shared as Viewer with Anyone with the link.",
             "editorType": "textbox",
-            "editorMonacoFormat": "text"
+            "editorMonacoFormat": "text",
+            "encryption": {
+              "type": "random"
+            }
         },
         {
             "name": "skill_laui",
@@ -42,7 +45,10 @@
             "max_length": 2000,
             "description": "Recent notes or context about this report — shown to users in the viewer",
             "editorType": "textbox",
-            "editorMonacoFormat": "text"
+            "editorMonacoFormat": "text",
+            "encryption": {
+              "type": "random"
+            }
         },
         {
             "name": "tags",

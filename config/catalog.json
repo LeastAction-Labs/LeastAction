@@ -15,7 +15,11 @@
     "folder.user": {
       "can_contain": [
         "chat_history",
-        "generate_history"
+        "generate_history",
+        "folder.connection",
+        "folder.workflow",
+        "doc_wiki",
+        "folder.agent_team"
       ]
     },
     "folder.project": {
@@ -29,16 +33,67 @@
         "folder.bootstrap",
         "folder.action",
         "folder.config",
-        "folder.ai"
+        "folder.ai",
+        "folder.agent_team"
       ]
     },
     "folder.ai": {
       "can_contain": [
         "folder.ai",
+        "folder.agent_team",
+        "folder.ai_static",
         "agent",
+        "agent_task",
+        "subagent",
+        "doc_wiki",
+        "doc_cr",
         "generate",
+        "memory",
         "skill",
+        "skill_refinement",
+        "agent_action",
         "usecase"
+      ]
+    },
+    "folder.ai_static": {
+      "can_contain": [
+        "operator",
+        "skill"
+      ]
+    },
+    "doc_wiki": {
+      "can_contain": [
+        "doc_wiki",
+        "doc_cr"
+      ]
+    },
+    "folder.agent_team": {
+      "can_contain": [
+        "folder.agent_team",
+        "folder.ai_static",
+        "folder.ai",
+        "folder.connection",
+        "folder.workflow",
+        "agent_task",
+        "subagent",
+        "skill",
+        "skill_refinement",
+        "agent_action",
+        "doc_wiki",
+        "doc_cr"
+      ]
+    },
+    "agent_task": {
+      "can_contain": [
+        "memory",
+        "skill",
+        "subagent",
+        "agent_action"
+      ]
+    },
+    "skill": {
+      "can_contain": [
+        "skill_refinement"
       ]
     },
     "folder.workflow": {
@@ -63,6 +118,7 @@
         "folder.asset",
         "folder.report",
         "folder.table",
+        "doc_wiki",
         "html_report",
         "powerbi_report",
         "looker_report",
@@ -117,23 +173,51 @@
         "connection"
       ]
     },
-    "folder.trash":{
-      "can_contain": ["task","connection","config","action","operator","payload","html_report","powerbi_report","looker_report","looker_studio_report","quicksight_report","tableau_report","table","agent","skill","usecase"]
+    "folder.trash": {
+      "can_contain": [
+        "task",
+        "connection",
+        "config",
+        "action",
+        "operator",
+        "payload",
+        "html_report",
+        "powerbi_report",
+        "looker_report",
+        "looker_studio_report",
+        "quicksight_report",
+        "tableau_report",
+        "table",
+        "agent",
+        "skill",
+        "usecase"
+      ]
     },
-    "connection":{
-      "can_contain":["connection_queue","task"]
+    "connection": {
+      "can_contain": [
+        "connection_queue",
+        "task"
+      ]
     },
-    "operator":{
-      "can_contain":["task"]
+    "operator": {
+      "can_contain": [
+        "task"
+      ]
     },
-    "task":{
-      "can_contain":["task"]
+    "task": {
+      "can_contain": [
+        "task"
+      ]
     },
-    "payload":{
-      "can_contain":["task"]
+    "payload": {
+      "can_contain": [
+        "task"
+      ]
     },
-    "config":{
-      "can_contain":["task"]
+    "config": {
+      "can_contain": [
+        "task"
+      ]
     },
     "table": {
       "can_contain": [
@@ -149,7 +233,7 @@
       "can_contain": [
         "table"
       ]
-    } 
+    }
   },
   "hierarchy_items_limit": 10
 }

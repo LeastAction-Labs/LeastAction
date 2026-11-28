@@ -10,7 +10,10 @@
 export type CatalogItem = {
   laui: string;
   name: string;
+  alias: string;
   item_type: string;
+  /** doc_wiki sub-type: 'template_source' (mark fields) or 'fill' (fill a copy). */
+  kind?: string;
   parent_laui?: string | null;
   project_laui?: string | null;
   is_root?: boolean;
@@ -31,7 +34,8 @@ export type CatalogItem = {
   is_published?: boolean;
   marketplace_laui?: string;
   version_compatibility?: { core?: string[]; python?: string; la_interface?: string };
-  version_details?: { deprecated?: boolean; deprecated_at?: string; [key: string]: unknown };
+  version_details?: { deprecated?: boolean; deprecated_at?: string;[key: string]: unknown };
+  folder_metadata?: { alias?: string }
 };
 
 export type FormMode = 'create' | 'edit' | 'view' | null;

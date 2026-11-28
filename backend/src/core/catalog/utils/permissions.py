@@ -41,6 +41,8 @@ class PermissionManager:
         for link in links:
             if parent_or_child == "child":
                 true_parent_permission = inherited_item_permission if link.true_parent else None
+                if not link.inherit:
+                    true_parent_permission = None
                 item_lauis_with_true_parent_permission.append(
                     (link.child_laui, true_parent_permission)
                 )

@@ -30,6 +30,10 @@ class AuthCodeDict:
         # Convert dict to JSON string for storage
         await self.client.setex(name=key, time=expire_seconds, value=json.dumps(value))
 
+    async def insert_with_keep_ttl(self, key: str, value: dict[str, any]):
+        """Store dict as JSON with a specific TTL."""
+        await self.client.set(name=key, value=json.dumps(value), keepttl=True)
+
     async def lookup(self, key: str) -> dict[str, any]:
         """Fetch and parse the JSON back to a dict."""
         data = await self.client.get(key)

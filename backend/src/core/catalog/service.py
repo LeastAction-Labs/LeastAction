@@ -45,7 +45,6 @@ from src.core.catalog.item_revision.repo import ItemRevisionRepository
 from src.core.catalog.item_revision.schema import CreateItemRevision
 from src.core.catalog.link.repo import LinkRepository
 from src.core.catalog.link.schema import CreateLink, Link, LinkWithPermission
-from src.core.catalog.utils.item_types.schema import ItemCategory
 from src.core.catalog.utils.item_types.service import ItemTypesManager
 from src.core.catalog.utils.permissions import PermissionManager
 from src.core.db.transaction import transactional
@@ -154,20 +153,25 @@ class CatalogService:
         return item_laui
 
     async def _create_linkable_item(self, item: CreateItem) -> PydanticObjectId:
-        item_laui = await self.item_repo.create_item(item)
+        if item.item_type == "folder.user":
+            item.inherit = False
         parent_item_projection: ItemProjection = await self.item_repo.get_item_projection(
-            item_laui=item.parent_laui
+            item_laui=item.parent_laui, projections={"item_type": 1, "inherit": 1, "chain_broken": 1}
         )
         parent_item_type = parent_item_projection.item_type
         await self._ensure_parent_supports_item_type(
             item_type=item.item_type, parent_item_type=parent_item_type
         )
+        self._ensure_folder_parent(item_type=item.item_type, parent_item_type=parent_item_type)
+        item.chain_broken = (not item.inherit) or parent_item_projection.chain_broken
+        item_laui = await self.item_repo.create_item(item)
         link = CreateLink(
             child_laui=item_laui,
             parent_laui=item.parent_laui,
             child_type=item.item_type,
             parent_type=parent_item_type,
             true_parent=True,
+            inherit=item.inherit,
         )
         await self.link_repo.create_link(link)
         if item.item_type == "task":
@@ -188,6 +192,38 @@ class CatalogService:
         }
 
         raise UnprocessableEntityError(message="Invalid item type for parent", detail=error)
+
+    # Blanket rule: every non-folder item must be created inside a ``folder.*``
+    # (its true parent — the one in the pk — has to be a folder). The only
+    # exceptions are the types that legitimately nest under a non-folder parent
+    # (data-catalog + task/dependency nesting in catalog.json): task under
+    # operator/connection/task/payload/config, column under table, schema under
+    # database, table under schema, connection_queue under connection, and memory
+    # under an agent_task. Everything else — skills, skill_refinements, agents,
+    # generates, usecases, operators, connections, configs, payloads, reports —
+    # must live in a folder so it is always browsable + addressable, never orphaned.
+    _MAY_NEST_UNDER_NON_FOLDER = {
+        "task",
+        "column",
+        "schema",
+        "table",
+        "connection_queue",
+        "memory",
+    }
+
+    def _ensure_folder_parent(self, item_type: str, parent_item_type: str):
+        if parent_item_type.startswith("folder."):
+            return
+        if item_type.split(".")[0] in self._MAY_NEST_UNDER_NON_FOLDER:
+            return
+        raise UnprocessableEntityError(
+            message=f"A '{item_type}' must be created inside a folder.",
+            detail=(
+                f"Parent is a '{parent_item_type}'. A '{item_type}' must be created under a "
+                "folder.* parent so it is always browsable and addressable in a folder. "
+                "Create it in a folder, then reference it (e.g. from the agent)."
+            ),
+        )
 
     @transactional
     async def update_existing_item(
@@ -386,7 +422,7 @@ class CatalogService:
                 )
                 next_page_token = response.next_page_token
                 has_next = bool(next_page_token)
-                filtered_nodes = response.item_nodes
+                filtered_nodes = await self._filter_child_nodes(response.item_nodes)
         else:
             link_filters = self._get_link_filters(
                 item_type=request.item_type,
@@ -402,14 +438,22 @@ class CatalogService:
                 parent_or_child=request.parent_or_child,
             )
             filtered_nodes = [
-                (item_laui, permission) for item_laui, permission in permission_map.items()
+                (item_laui, permission) for item_laui, permission in permission_map.items() if permission
             ]
             has_next = await self.link_repo.check_next_page_exists(
                 filter=link_filters, offset=offset, limit=limit
             )
 
         if not filtered_nodes:
-            return self._empty_response()
+            return GetItemsResponse(
+                items=[],
+                pagination=PaginationResponse(
+                    current_page=request.page,
+                    per_page=request.per_page,
+                    has_next=has_next,
+                    next_page_token=next_page_token,
+                ),
+            )
 
         filtered_items = await self._find_heirarchy_items(filtered_nodes, request=request)
 
@@ -458,6 +502,8 @@ class CatalogService:
                 )
 
                 for link, (_, permission) in zip(links, permission_map.items()):
+                    if not permission:
+                        continue
                     links_with_permission.append(
                         LinkWithPermission(**link.model_dump(), permission=permission)
                     )
@@ -486,6 +532,26 @@ class CatalogService:
             pass
         return items
 
+    async def _filter_child_nodes(
+        self, item_nodes: list[tuple[PydanticObjectId, Permission]]
+    ) -> list[tuple[PydanticObjectId, Permission]]:
+        item_lauis = {item_laui for item_laui, _ in item_nodes}
+        items = await self.find_multiple_items_by_laui(
+            item_lauis=list(item_lauis),
+            projections={"chain_broken": 1, "item_type": 1},
+            include_deleted=True
+        )
+        lauis_to_remove: set[PydanticObjectId] = set()
+        for item in items:
+            if item.chain_broken:
+                true_parent_links = await self.link_repo.parent_links_lookup(
+                    child_laui=PydanticObjectId(item.laui), depth=20
+                )
+                parent_lauis = {link.parent_laui for link in true_parent_links}
+                if item_lauis.intersection(parent_lauis):
+                    lauis_to_remove.add(PydanticObjectId(item.laui))
+        return [node for node in item_nodes if node[0] not in lauis_to_remove]
+
     async def find_multiple_items_by_laui(
         self,
         item_lauis: list[PydanticObjectId],
@@ -505,7 +571,12 @@ class CatalogService:
             filter = request.item_filter.get_item_filters
 
             items = await self.item_repo.find_items(
-                filter=filter, projections=request.projections_dict, offset=offset, limit=limit
+                filter=filter,
+                projections=request.projections_dict,
+                offset=offset,
+                limit=limit,
+                sort_by=request.sort_by,
+                sort_order=request.sort_order,
             )
 
             has_next = await self.item_repo.check_next_page_exists(
@@ -592,6 +663,14 @@ class CatalogService:
             await self.item_repo.hard_delete_items(items_lauis=items_lauis_to_delete)
             return
         if link.true_parent:
+            item = await self.item_repo.get_item(item_laui=item_laui)
+            if item.chain_broken or (not item.inherit):
+                link.inherit = False
+            if item.chain_broken and (item.inherit):
+                item = CreateItem(**item.model_dump())
+                item.access_patch.add.owners = {f"U{get_user_laui()}": ""}
+                item.updated_by = get_user_laui()
+                await self.item_repo.update_item(UpdateItem(**item.model_dump()), versioning_required=False)
             hard_links = await self.link_repo.children_links_lookup(
                 link_laui=ObjectId(link.laui), true_parent=True
             )
@@ -612,6 +691,7 @@ class CatalogService:
                     true_parent=True,
                     child_type=link.child_type,
                     parent_type="folder.trash",
+                    inherit=link.inherit
                 )
             )
             return
@@ -625,6 +705,12 @@ class CatalogService:
             parent_laui=trash_folder_laui, child_laui=item_laui
         )
         item = await self.item_repo.get_item(item_laui, include_deleted=True)
+        if item.chain_broken and item.inherit:
+            link.inherit = True
+        item = CreateItem(**item.model_dump())
+        item.access_patch.remove.owners = {f"U{get_user_laui()}": ""}
+        item.updated_by = get_user_laui()
+        await self.item_repo.update_item(UpdateItem(**item.model_dump()), versioning_required=False)
         parent_item = await self.item_repo.get_item(item.parent_laui)
         hard_links = await self.link_repo.children_links_lookup(
             link_laui=ObjectId(link.laui), true_parent=True
@@ -640,6 +726,7 @@ class CatalogService:
                 true_parent=True,
                 child_type=item.item_type,
                 parent_type=parent_item.item_type,
+                inherit=link.inherit
             )
         )
 
@@ -720,6 +807,7 @@ class CatalogService:
     async def create_link(self, link: CreateLinkRequest):
         parent_laui = link.parent_laui
         child_laui = link.child_laui
+        inherit = link.inherit
 
         trash_folder_laui = await self.item_repo.get_trash_folder_laui()
         if parent_laui == trash_folder_laui:
@@ -737,7 +825,7 @@ class CatalogService:
 
         try:
             parent_item_supported_types = self.item_types_manager.get_supported_item_types(
-                item_type=parent_type, category=ItemCategory.NON_FOLDER
+                item_type=parent_type
             )
 
             if not self.item_types_manager.check_item_type_compatible(
@@ -764,6 +852,8 @@ class CatalogService:
                 )
 
         except NotFoundError:
+            if child_type == "doc_wiki":
+                inherit = False
             link_laui = await self.link_repo.create_link(
                 CreateLink(
                     parent_laui=parent_laui,
@@ -771,6 +861,7 @@ class CatalogService:
                     parent_type=parent_type,
                     child_type=child_type,
                     true_parent=False,
+                    inherit=inherit
                 )
             )
             return link_laui
@@ -783,17 +874,17 @@ class CatalogService:
         # Link assiciated items
         if item.operator_laui:
             link_operator_laui = await self.create_link(
-                CreateLinkRequest(parent_laui=item.operator_laui, child_laui=item_laui)
+                CreateLinkRequest(parent_laui=item.operator_laui, child_laui=item_laui, inherit=item.inherit)
             )
             item.link_operator_laui = link_operator_laui
         if item.connection_laui:
             link_connection_laui = await self.create_link(
-                CreateLinkRequest(parent_laui=item.connection_laui, child_laui=item_laui)
+                CreateLinkRequest(parent_laui=item.connection_laui, child_laui=item_laui, inherit=item.inherit)
             )
             item.link_connection_laui = link_connection_laui
         if item.payload_laui:
             link_payload_laui = await self.create_link(
-                CreateLinkRequest(parent_laui=item.payload_laui, child_laui=item_laui)
+                CreateLinkRequest(parent_laui=item.payload_laui, child_laui=item_laui, inherit=item.inherit)
             )
             item.link_payload_laui = link_payload_laui
         if item.attached_config_lauis:
@@ -801,7 +892,7 @@ class CatalogService:
                 item.link_config_lauis = []
             for config_laui in item.attached_config_lauis:
                 link_config_laui = await self.create_link(
-                    CreateLinkRequest(parent_laui=config_laui, child_laui=item_laui)
+                    CreateLinkRequest(parent_laui=config_laui, child_laui=item_laui, inherit=item.inherit)
                 )
                 item.link_config_lauis.append(link_config_laui)
 

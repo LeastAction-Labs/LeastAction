@@ -23,3 +23,5 @@ class ValidationResult(BaseModel):
 class ValidateCodeblockRequest(BaseModel):
     codeblock: dict[str, str]
     item_type: str
+    # The item's install script: packages it pip-installs count as importable.
+    bashblock: dict[str, str] | None = None

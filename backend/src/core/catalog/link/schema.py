@@ -18,6 +18,7 @@ class _BaseLink(BaseModel):
     parent_type: str | None = None
     child_type: str
     true_parent: bool
+    inherit: bool = True
 
     def __eq__(self, other):
         if isinstance(other, _BaseLink):

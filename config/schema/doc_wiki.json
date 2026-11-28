@@ -1,0 +1,493 @@
+{
+    "columns": [
+        {
+            "name": "name",
+            "datatype": "string",
+            "required": true,
+            "min_length": 1,
+            "max_length": 255,
+            "description": "Wiki name — the queryable knowledge source.",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text",
+            "tab": {
+                "name": "Overview",
+                "order": 1
+            }
+        },
+        {
+            "name": "alias",
+            "datatype": "string",
+            "required": false,
+            "min_length": 1,
+            "max_length": 255,
+            "description": "Wiki alias — the queryable knowledge source.",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text",
+            "tab": {
+                "name": "Overview",
+                "order": 1
+            }
+        },
+        {
+            "name": "description",
+            "datatype": "string",
+            "required": false,
+            "max_length": 5000,
+            "description": "What this wiki contains and when to consult it (shown to agents).",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "viewerType": "markdown",
+            "tab": {
+                "name": "Overview",
+                "order": 2
+            },
+            "encryption": {
+                "type": "random"
+            }
+        },
+        {
+            "name": "connection_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "The Qdrant connection (host/port/api_key) this wiki is queried against. Required for a knowledge wiki; omitted for a request/deliverable card.",
+            "tab": {
+                "name": "Overview",
+                "order": 3
+            }
+        },
+        {
+            "name": "collection_name",
+            "datatype": "string",
+            "required": false,
+            "description": "The Qdrant collection a VectorSync task fills (the vectors to search). Required for a knowledge wiki; omitted for a request/deliverable card.",
+            "tab": {
+                "name": "Overview",
+                "order": 4
+            }
+        },
+        {
+            "name": "embedding_model",
+            "datatype": "string",
+            "required": false,
+            "default": "sentence-transformers/all-MiniLM-L6-v2",
+            "description": "Embedding model — MUST match the VectorSync that filled the collection.",
+            "tab": {
+                "name": "Overview",
+                "order": 5
+            }
+        },
+        {
+            "name": "sync_task_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "The VectorSync task that populates this collection (optional reference).",
+            "tab": {
+                "name": "Overview",
+                "order": 6
+            }
+        },
+        {
+            "name": "summary",
+            "datatype": "string",
+            "required": false,
+            "max_length": 50000,
+            "description": "Auto-maintained by the VectorSync task: what was synced, when, and the latest docs (the browsable bridge).",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "viewerType": "markdown",
+            "tab": {
+                "name": "Overview",
+                "order": 7
+            },
+            "encryption": {
+                "type": "random"
+            }
+        },
+        {
+            "name": "source_uri",
+            "datatype": "string",
+            "required": false,
+            "description": "Where the data came from — for the parent: s3://bucket/prefix; for a per-doc child: the object's URI (the link to real data).",
+            "tab": {
+                "name": "Source",
+                "order": 1
+            },
+            "encryption": {
+                "type": "random"
+            }
+        },
+        {
+            "name": "source_key",
+            "datatype": "string",
+            "required": false,
+            "description": "For a per-doc child: the source object key, used to filter the collection to just this document.",
+            "tab": {
+                "name": "Source",
+                "order": 2
+            }
+        },
+        {
+            "name": "sample",
+            "datatype": "string",
+            "required": false,
+            "max_length": 20000,
+            "description": "A representative chunk of the content (so a user can eyeball it without querying).",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "tab": {
+                "name": "Source",
+                "order": 3
+            }
+        },
+        {
+            "name": "doc_count",
+            "datatype": "int",
+            "required": false,
+            "description": "Number of source documents synced into the collection (parent).",
+            "tab": {
+                "name": "Stats",
+                "order": 1
+            }
+        },
+        {
+            "name": "chunk_count",
+            "datatype": "int",
+            "required": false,
+            "description": "Number of chunks (vector points) — total for the parent, or for this doc on a child.",
+            "tab": {
+                "name": "Stats",
+                "order": 2
+            }
+        },
+        {
+            "name": "vector_dim",
+            "datatype": "int",
+            "required": false,
+            "description": "Embedding dimension of the collection (e.g. 384 for all-MiniLM-L6-v2).",
+            "tab": {
+                "name": "Stats",
+                "order": 3
+            }
+        },
+        {
+            "name": "last_synced_at",
+            "datatype": "string",
+            "required": false,
+            "description": "ISO timestamp of the last VectorSync run that updated this wiki.",
+            "tab": {
+                "name": "Stats",
+                "order": 4
+            }
+        },
+        {
+            "name": "kind",
+            "datatype": "string",
+            "required": false,
+            "default": "knowledge",
+            "description": "Card kind: knowledge (a RAG wiki) | request (work to be done) | deliverable (a version produced by an agent) | template_source (an uploaded source document an agent reads). Not enum-validated server-side.",
+            "tab": {
+                "name": "Card",
+                "order": 1
+            }
+        },
+        {
+            "name": "status",
+            "datatype": "string",
+            "required": false,
+            "default": "new",
+            "description": "Workflow status: new | assigned | in_progress | needs_review | done.",
+            "tab": {
+                "name": "Card",
+                "order": 2
+            }
+        },
+        {
+            "name": "tag",
+            "datatype": "string",
+            "required": false,
+            "description": "Colored badge shown on the feed card (e.g. client, meeting, decision, status, legal).",
+            "tab": {
+                "name": "Card",
+                "order": 3
+            }
+        },
+        {
+            "name": "tags",
+            "datatype": "array",
+            "items": "string",
+            "required": false,
+            "description": "Cross-cutting labels for faceted browse. Each tag soft-links this card into <team>/tags/<tag>, so a card is reachable both from its parent folder and from any of its tags.",
+            "tab": {
+                "name": "Card",
+                "order": 3
+            }
+        },
+        {
+            "name": "source",
+            "datatype": "string",
+            "required": false,
+            "description": "Where the card originated — drives the feed icon (email | calendar | slack | manual | agent).",
+            "tab": {
+                "name": "Card",
+                "order": 4
+            }
+        },
+        {
+            "name": "source_ref",
+            "datatype": "string",
+            "required": false,
+            "description": "Sub-line origin shown under the title (e.g. john@acmecorp.com, #design).",
+            "tab": {
+                "name": "Card",
+                "order": 5
+            }
+        },
+        {
+            "name": "assigned_agent_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "The agent_task chosen to work this card.",
+            "tab": {
+                "name": "Card",
+                "order": 6
+            }
+        },
+        {
+            "name": "thread_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "The executing agent thread — used to stream the live 'working…' line on the card.",
+            "tab": {
+                "name": "Card",
+                "order": 7
+            }
+        },
+        {
+            "name": "latest_version_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "On a source card: the most recent deliverable version produced for it.",
+            "tab": {
+                "name": "Card",
+                "order": 8
+            }
+        },
+        {
+            "name": "source_wiki_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "On a deliverable version: the source card it was produced from (soft-linked). On any revision child filed flat in the root's folder (the catalog rejects a doc_wiki-under-doc_wiki parent): the LINEAGE ROOT it descends from, so lineage lives here rather than in parent_laui.",
+            "tab": {
+                "name": "Card",
+                "order": 9
+            }
+        },
+        {
+            "name": "created_from",
+            "datatype": "string",
+            "required": false,
+            "description": "PROVENANCE: the document this one was made out of — the source a deliverable was drafted from, the document a '— rev N' snapshot preserves. null marks an ORIGIN (an upload or ingest: nothing produced it). ABSENT is a different thing and means the document predates provenance, so its origin is unknown. Generalises source_wiki_laui, which stays for compatibility.",
+            "tab": {
+                "name": "Card",
+                "order": 10
+            }
+        },
+        {
+            "name": "revision",
+            "datatype": "int",
+            "required": false,
+            "description": "On a deliverable version: its 1-based revision number under the source.",
+            "tab": {
+                "name": "Card",
+                "order": 10
+            }
+        },
+        {
+            "name": "body",
+            "datatype": "string",
+            "required": false,
+            "max_length": 500000,
+            "description": "The deliverable's full content — the document an agent produced for this version. For an email request card, the rich (HTML) email body. A doc_wiki whose bytes are stored inline (no storage_ref — the team has no Drive/OneDrive connected) instead holds base64 of the file itself here, with content_type saying what it is.",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "viewerType": "markdown",
+            "tab": {
+                "name": "Card",
+                "order": 11
+            },
+            "encryption": {
+                "type": "random"
+            }
+        },
+        {
+            "name": "team_laui",
+            "datatype": "ObjectId",
+            "required": false,
+            "description": "Owning agent team (folder.agent_team) — also how the per-team storage connection is resolved.",
+            "tab": {
+                "name": "Card",
+                "order": 12
+            }
+        },
+        {
+            "name": "created_by_thread_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "The conversation that produced this card (provenance). Set once, by the first thread to use it, so a chat's side rail lists only its own documents.",
+            "tab": {
+                "name": "Card",
+                "order": 13
+            }
+        },
+        {
+            "name": "steps",
+            "datatype": "any",
+            "required": false,
+            "description": "On a design-document card: its gated steps, in order — [{id, title, agent_laui?, status: pending|running|done|failed, thread_laui?, result?, approved_by?, approved_at?, approved_revision?, finished_at?}]. Declared by the drafting agent (update_wiki steps=); a person approves one at a time, in order (POST /am/wiki/{laui}/steps/{id}/approve), which runs it in a new thread; that run reports done/failed + result. Not projected — fetched with the full item.",
+            "tab": {
+                "name": "Card",
+                "order": 14
+            }
+        },
+        {
+            "name": "storage_ref",
+            "datatype": "object",
+            "required": false,
+            "description": "Where the raw upload lives: {provider: gdrive|onedrive, file_id, owner_team_laui}. Set on any doc_wiki whose bytes are stored in a team's connected Drive/OneDrive rather than inline in body.",
+            "tab": {
+                "name": "Storage",
+                "order": 1
+            }
+        },
+        {
+            "name": "content_type",
+            "datatype": "string",
+            "required": false,
+            "max_length": 255,
+            "description": "MIME type of the stored file — of the object named by storage_ref, or of the base64 file held inline in body. text/plain on an inline copy means only the extracted TEXT was kept (the original was too large to store inline), so the document is readable and searchable but its original layout is not kept.",
+            "tab": {
+                "name": "Storage",
+                "order": 6
+            }
+        },
+        {
+            "name": "size_bytes",
+            "datatype": "int",
+            "required": false,
+            "description": "Verified object size in bytes (from the storage backend's head check).",
+            "tab": {
+                "name": "Storage",
+                "order": 7
+            }
+        },
+        {
+            "name": "email_subject",
+            "datatype": "string",
+            "required": false,
+            "max_length": 255,
+            "description": "On an email request card (source=gmail): the message subject, shown as the header title in the detail view.",
+            "tab": {
+                "name": "Email",
+                "order": 1
+            }
+        },
+        {
+            "name": "email_from",
+            "datatype": "string",
+            "required": false,
+            "max_length": 255,
+            "description": "On an email request card: the From header (sender).",
+            "tab": {
+                "name": "Email",
+                "order": 2
+            }
+        },
+        {
+            "name": "email_to",
+            "datatype": "string",
+            "required": false,
+            "max_length": 500,
+            "description": "On an email request card: the To header (recipients).",
+            "tab": {
+                "name": "Email",
+                "order": 3
+            }
+        },
+        {
+            "name": "email_cc",
+            "datatype": "string",
+            "required": false,
+            "max_length": 500,
+            "description": "On an email request card: the Cc header.",
+            "tab": {
+                "name": "Email",
+                "order": 4
+            }
+        },
+        {
+            "name": "email_date",
+            "datatype": "string",
+            "required": false,
+            "max_length": 120,
+            "description": "On an email request card: the Date header (as sent).",
+            "tab": {
+                "name": "Email",
+                "order": 5
+            }
+        },
+        {
+            "name": "assignee",
+            "datatype": "string",
+            "required": false,
+            "max_length": 120,
+            "description": "Request assigned to which user"
+        }
+    ],
+    "projection_fields": [
+        "name",
+        "alias",
+        "description",
+        "summary",
+        "connection_laui",
+        "collection_name",
+        "embedding_model",
+        "sync_task_laui",
+        "kind",
+        "status",
+        "tag",
+        "tags",
+        "source",
+        "source_ref",
+        "email_subject",
+        "email_from",
+        "email_to",
+        "email_cc",
+        "email_date",
+        "thread_laui",
+        "assigned_agent_laui",
+        "latest_version_laui",
+        "source_wiki_laui",
+        "created_from",
+        "revision",
+        "team_laui",
+        "created_by_thread_laui",
+        "storage_ref",
+        "content_type",
+        "size_bytes",
+        "parent_laui",
+        "project_laui",
+        "created_at"
+    ],
+    "preview_fields": [
+        "list"
+    ],
+    "item_type_visual_config": {
+        "icon": "MenuBook",
+        "color": "#0ea5e9"
+    },
+    "unique_constraints": [
+        "parent_laui",
+        "name"
+    ],
+    "indexes": []
+}

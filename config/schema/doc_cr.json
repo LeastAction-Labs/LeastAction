@@ -1,0 +1,104 @@
+{
+    "columns": [
+        {
+            "name": "name",
+            "datatype": "string",
+            "required": true,
+            "min_length": 1,
+            "max_length": 255,
+            "description": "Short title for the change request (usually an excerpt of the highlighted span).",
+            "tab": { "name": "Overview", "order": 1 }
+        },
+        {
+            "name": "anchor",
+            "datatype": "string",
+            "required": false,
+            "max_length": 20000,
+            "description": "The quoted text span the CR is anchored to (re-matched on render; marked 'outdated' if it drifts).",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "tab": { "name": "Overview", "order": 2 },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "instruction",
+            "datatype": "string",
+            "required": false,
+            "max_length": 20000,
+            "description": "The requested change for this span (the human's comment / ask).",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "viewerType": "markdown",
+            "tab": { "name": "Overview", "order": 3 },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "status",
+            "datatype": "string",
+            "required": false,
+            "default": "open",
+            "description": "open | addressed | resolved | outdated.",
+            "tab": { "name": "Overview", "order": 4 }
+        },
+        {
+            "name": "source_wiki_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "The source doc_wiki card this CR belongs to.",
+            "tab": { "name": "Link", "order": 1 }
+        },
+        {
+            "name": "target_revision",
+            "datatype": "int",
+            "required": false,
+            "description": "The deliverable revision the CR was filed against.",
+            "tab": { "name": "Link", "order": 2 }
+        },
+        {
+            "name": "thread_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "The scoped agent thread for this CR (the conversation).",
+            "tab": { "name": "Link", "order": 3 }
+        },
+        {
+            "name": "assigned_agent_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "The agent working this CR.",
+            "tab": { "name": "Link", "order": 4 }
+        },
+        {
+            "name": "resolved_in_revision",
+            "datatype": "int",
+            "required": false,
+            "description": "The deliverable revision that resolved this CR (provenance for merge).",
+            "tab": { "name": "Link", "order": 5 }
+        }
+    ],
+    "projection_fields": [
+        "name",
+        "anchor",
+        "instruction",
+        "status",
+        "source_wiki_laui",
+        "target_revision",
+        "thread_laui",
+        "assigned_agent_laui",
+        "resolved_in_revision",
+        "parent_laui",
+        "project_laui",
+        "created_at"
+    ],
+    "preview_fields": ["list"],
+    "item_type_visual_config": {
+        "icon": "RateReviewOutlined",
+        "color": "#8b5cf6"
+    },
+    "unique_constraints": ["parent_laui", "name"],
+    "indexes": []
+}

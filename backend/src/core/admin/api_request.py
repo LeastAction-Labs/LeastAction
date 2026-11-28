@@ -3,6 +3,8 @@
 # LeastAction Sustainable Use License (see LICENSE.md) or, for files
 # marked EE, the LeastAction Enterprise Edition License (see LICENSE_EE.md).
 # Use of this file outside those terms is not permitted.
+from typing import Optional
+
 from pydantic import BaseModel
 from pydantic_mongo import PydanticObjectId
 
@@ -16,6 +18,7 @@ class GetSystemAttributesResponse(BaseModel):
     sso_enabled: bool
     instance_laui: PydanticObjectId
     totp_enabled: bool
+    signup_enabled: bool = False
 
 
 class GetUsersRequest(PaginationRequest):
@@ -40,6 +43,9 @@ class UpdateUserPayload(BaseModel):
 class AdminCreateUserRequest(BaseModel):
     username: str
     email: str
+    # Left unset by the admin route, which wants a generated temporary password.
+    # Signup sets it, because the person has already chosen one.
+    password: Optional[str] = None
 
 
 class AdminCreateUserResponse(CreateUserResponse):

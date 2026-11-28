@@ -23,6 +23,10 @@ interface SearchCatalogItemProps {
   filters?: SearchCatalogFilters;
   minSearchLength?: number;
   disabled?: boolean;
+  /** How many items to load. Filtering is client-side, so anything past this
+   *  cut-off can never be found by typing — raise it for item types a
+   *  workspace accumulates many of. */
+  perPage?: number;
 }
 
 interface SearchOption {
@@ -41,6 +45,7 @@ export function SearchCatalogItem({
   filters,
   // minSearchLength is kept in props for API compatibility, but no longer used
   disabled = false,
+  perPage = 50,
 }: SearchCatalogItemProps) {
   const [inputValue, setInputValue] = useState<string>('');
   const [options, setOptions] = useState<SearchOption[]>([]);
@@ -68,6 +73,7 @@ export function SearchCatalogItem({
       try {
         const response = await searchCatalogItems(itemType, false, {
           filters,
+          perPage,
         });
 
         const items = (response.items || response || []) as unknown[];
@@ -113,7 +119,7 @@ export function SearchCatalogItem({
     return () => {
       cancelled = true;
     };
-  }, [itemType, filters]);
+  }, [itemType, filters, perPage]);
 
   return (
     <Autocomplete<SearchOption, false, false, false>

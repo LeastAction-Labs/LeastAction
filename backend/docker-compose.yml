@@ -13,6 +13,42 @@ x-backend-image: &backend-image
   image: la-backend
   pull_policy: never
 
+x-backend-env: &backend-env
+  PYTHONUNBUFFERED: "1"
+  REDIS_HOST: redis
+  REDIS_URL: redis://redis:6379
+  MONGO_URI: mongodb://mongodb:27017/LeastAction?replicaSet=rs0
+  KETO_READ_URL: http://keto:4466/relation-tuples
+  KETO_WRITE_URL: http://keto:4467/admin/relation-tuples/
+  MARKETPLACE_URL: ${MARKETPLACE_URL:-https://marketplace.leastactionlabs.com}
+  GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+  GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+  GOOGLE_OAUTH_REDIRECT_URI: ${GOOGLE_OAUTH_REDIRECT_URI:-}
+  GOOGLE_PICKER_API_KEY: ${GOOGLE_PICKER_API_KEY:-}
+  CLAUDE_API_KEY: ${CLAUDE_API_KEY:-}
+  # AWS Bedrock (agents on Qwen instead of Claude). Read by the QwenBedrockApi
+  # connection template at setup; unset, it falls back to its own defaults.
+  BEDROCK_QWEN_MODEL: ${BEDROCK_QWEN_MODEL:-}
+  BEDROCK_REGION: ${BEDROCK_REGION:-us-east-1}
+  BEDROCK_SERVICE_TIER: ${BEDROCK_SERVICE_TIER:-flex}
+  BEDROCK_TOKEN_LIMIT: ${BEDROCK_TOKEN_LIMIT:-8192}
+  # Copied onto the Bedrock connection. Leave empty on EC2/ECS to use the
+  # instance/task IAM role — the recommended setup.
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+  AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+  # See MICROSOFT_OAUTH_* note at the top of this block.
+  MICROSOFT_OAUTH_CLIENT_ID: ${MICROSOFT_OAUTH_CLIENT_ID:-}
+  MICROSOFT_OAUTH_CLIENT_SECRET: ${MICROSOFT_OAUTH_CLIENT_SECRET:-}
+  MICROSOFT_OAUTH_REDIRECT_URI: ${MICROSOFT_OAUTH_REDIRECT_URI:-}
+  KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
+  KEYCLOAK_REDIRECT_URL: http://localhost:8082/realms/leastaction/protocol/openid-connect/auth
+  KEYCLOAK_SERVER_URL: http://keycloak:8080/
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  AWS: ${AWS:-false}
+  APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8080}
+
 services:
   mongodb:
     image: mongo:7.0
@@ -101,6 +137,20 @@ services:
       - postgres_demo_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  qdrant:
+    image: qdrant/qdrant:v1.9.5
+    container_name: qdrant
+    hostname: qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333' || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -209,6 +259,16 @@ services:
       - REDIS_URL=redis://redis:6379
       - PUBLIC_KEY=${PUBLIC_KEY}
       - PRIVATE_KEY=${PRIVATE_KEY}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - AWS=${AWS:-false}
+      - APP_PUBLIC_URL=${APP_PUBLIC_URL:-http://localhost:8080}
+      - GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-}
+      - GOOGLE_OAUTH_CLIENT_SECRET=${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      - GOOGLE_OAUTH_REDIRECT_URI=${GOOGLE_OAUTH_REDIRECT_URI:-}
+      - GOOGLE_PICKER_API_KEY=${GOOGLE_PICKER_API_KEY:-}
+      - MASTER_KEY=${MASTER_KEY:-}
+
     depends_on:
       mongodb:
         condition: service_healthy
@@ -310,6 +370,26 @@ services:
       setup-helper:
         condition: service_completed_successfully
 
+  am-agent-worker:
+    <<: *backend-image
+    user: celeryuser
+    restart: unless-stopped
+    command: >
+      .venv/bin/celery -A src.core.am.celery.app worker
+      -Q la_agents
+      --loglevel info
+      --hostname la-agent@%h
+    working_dir: /backend
+    volumes:
+      - ../config:/config
+      - ../logs:/logs
+    environment:
+      <<: *backend-env
+      PYTHONFAULTHANDLER: "1"
+    depends_on:
+      backend:
+        condition: service_healthy
+
   flower:
     <<: *backend-image
     command: >
@@ -384,13 +464,23 @@ services:
       - ROOT_EMAIL=${ROOT_EMAIL}
       - ROOT_USERNAME=${ROOT_USERNAME}
       - ROOT_PASSWORD=${ROOT_PASSWORD}
+      # Seeds the 'ClaudeApi' connection setup creates (it reads this from
+      # the environment). Without it the seeded agent has a keyless connection
+      # and cannot answer, which reads to a client as a broken assistant.
+      - CLAUDE_API_KEY=${CLAUDE_API_KEY:-}
       - PUBLIC_KEY=${PUBLIC_KEY}
       - PRIVATE_KEY=${PRIVATE_KEY}
+      - EARLY_RETURN=${EARLY_RETURN:-false}
+      # The Book (private, see BOOK_* in .env.example).
+      - BOOK_DIR=/book
+      - BOOK_GITHUB_TOKEN=${BOOK_GITHUB_TOKEN:-}
+      - BOOK_REPO_URL=${BOOK_REPO_URL:-}
     command: .venv/bin/python -m setup
     volumes:
       - ./tokens:/backend/tokens
       - ../config:/config
       - ../logs:/logs
+      - ${BOOK_DIR:-../book}:/book:ro
     depends_on:
       backend:
         condition: service_healthy
@@ -403,3 +493,4 @@ volumes:
   mongodb_data:
   postgres_data:
   postgres_demo_data:
+  qdrant_data:

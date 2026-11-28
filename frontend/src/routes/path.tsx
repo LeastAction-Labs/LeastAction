@@ -44,6 +44,8 @@ export const Route = createFileRoute('/path')({
       sessionId: typeof search.sessionId === 'string' ? search.sessionId : undefined,
     };
   },
+  // A doc_wiki deep link stays here: Browse selects the item and ItemDetails
+  // renders it in the document reader.
 });
 
 function PathRouteComponent() {

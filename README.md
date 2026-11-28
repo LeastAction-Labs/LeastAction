@@ -59,6 +59,44 @@ Admins can restrict which MCP tools each user can access — for example, disabl
 
 ---
 
+## Agent View — Data Desk (Experimental Preview)
+
+**Data Desk** gives your workspace a team of AI agents. They work through the same MCP tools you do: they read the catalog, inspect data, build operators and tasks, run them and read the logs. Each agent is an `agent_task` with its own skills, tool allowlist, model connection and cost ceiling. Choose **Agent View** at sign-in to open it.
+
+Setup seeds a **Data Desk** team with two agents:
+
+| Agent | What it does |
+|-------|-------------|
+| **Skill Master** | Point it at new source data. It profiles the source, then proposes the ingestion, model, pipeline, checks, alarms and reports as one design document that you approve step by step. It builds each approved step and writes Data Engineer's skills. |
+| **Data Engineer** | Owns the workspace's pipelines: builds approved steps, then runs and debugs what is deployed. Its context skills (stack, connections and access, naming, domain and measures) start as templates you fill in; Skill Master asks for anything a design needs that is still blank. |
+
+**Nothing reaches your catalog without review:**
+
+- **Plan mode.** The agent writes its plan as a card with steps. Only a person can approve a step, and approving it starts the run that builds that step.
+- **Agent actions.** A new skill an agent writes is queued in **Agent actions** for your approval and never created directly. Under the default `manual_confirmation` mode, running an action waits there too.
+- **Skill changes.** An agent's edit to an existing skill waits as a refinement you approve; the core skills are locked.
+- **Limits.** Each thread has a cost ceiling ($5 by default) and limits on turns and tool calls.
+
+The agents use the `ClaudeApi` connection. Set `CLAUDE_API_KEY` in `.env` before setup, or paste the key into the connection afterwards, and choose the model there.
+
+![Data Desk: a Skill Master plan waiting for step approval, and a proposed skill in Agent actions](images/Agent_Manager.png)
+
+### The Book
+
+Skill Master designs against the **LeastAction Full-Stack Data Engineering Book**. Setup imports it into the team's Knowledge folder, one document per section, with a search index. Chapter 14 (the AI templates Skill Master writes to) ships with LeastAction.
+
+The full Book is private. [Ask LeastAction Labs for access](https://leastactionlabs.com/contact), then set `BOOK_GITHUB_TOKEN` (or `BOOK_DIR`, for a local checkout) in `.env` and re-run setup:
+
+```bash
+docker compose run --rm setup-helper
+```
+
+The Book is © LeastAction Labs, Inc., all rights reserved, and is not covered by LeastAction's licences ([NOTICE](backend/onboarding_setup/ai/book/NOTICE.md)).
+
+See [Data Desk](docs/06-ai/07-data-desk.md), [Skill Master and the Book](docs/06-ai/08-skill-master-and-the-book.md) and [Data Desk troubleshooting](docs/06-ai/09-data-desk-troubleshooting.md).
+
+---
+
 ## Marketplace
 
 The Marketplace is where you discover, import, and publish LeastAction items — built by LeastAction Labs and the community.
@@ -177,6 +215,7 @@ All product documentation lives in [`docs/`](docs/). Start here:
 - [Getting Started](docs/01-getting-started/02-quickstart.md) — core concepts, your first task in under 20 minutes
 - [Concepts](docs/04-concepts/) — connections, operators, actions, config, workflows, CI/CD, monitoring
 - [Building pipelines](docs/05-building-pipelines/) — real patterns: operators, actions, dependencies, monitoring, backfill
+- [Data Desk](docs/06-ai/07-data-desk.md) — (Experimental Preview) agent teams: plan mode with step approval, the approval queue, connectors, Skill Master and the Book
 - [Data Inspector](docs/10-reference/api/12-query.md) — (Experimental Preview) `inspect_data` MCP tool + REST endpoint for read-only queries across any catalog connection; primary use is AI-driven post-task verification; UI at `/query` is a debug surface for engineers
 - [Production deployment](deploy/README.md) — local blue-green zero-downtime deploys via `./blue-green-run.sh`: two-slot (blue/green) swap from Docker Hub images or local source, automatic rollback on failed health, graceful worker draining
 

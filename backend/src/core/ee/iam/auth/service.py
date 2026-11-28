@@ -32,6 +32,7 @@ class AuthService:
             auth_code_dict=auth_code_dict,
         )
         self.refresh_token_service = refresh_token_service
+        self.auth_code_dict = auth_code_dict
 
     async def create_session(self, token_request: TokenRequest):
         credentials = token_request.credentials
@@ -44,6 +45,10 @@ class AuthService:
             )
 
         access_token = self.session_service.generate_access_token(user)
+
+        await self.auth_code_dict.delete(token_request.credentials.code)
+        await self.auth_code_dict.delete(user.laui)
+
         return TokenResponse(access_token=access_token, refresh_token=refresh_token, user=user)
 
     async def login_user(self, request: LoginRequest):

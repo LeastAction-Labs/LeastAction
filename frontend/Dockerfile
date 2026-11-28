@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.4
 # ============================================================
 # Frontend Dockerfile - Nginx-based static site
 # Build: npm run build (creates dist/)
@@ -9,8 +10,11 @@ WORKDIR /app
 # Copy package files
 COPY frontend/package*.json ./
 
-# Install dependencies
-RUN npm ci
+# Install dependencies. Cache npm's download cache across builds so a change
+# to source files (which invalidates layers below, not this one) doesn't
+# trigger a re-fetch when package.json does change.
+RUN --mount=type=cache,target=/root/.npm,sharing=locked \
+    npm ci
 
 # Copy config folder (needed for imports)
 COPY config ../config

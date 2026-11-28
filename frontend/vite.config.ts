@@ -67,12 +67,37 @@ function perfLogsPlugin() {
   };
 }
 
+// Dev-server-only. Untouched by `vite build`, so the nginx image is unaffected.
+//
+// Proxying /api and /mcp keeps the dev server SAME-ORIGIN with the backend,
+// exactly like nginx.conf does in production — so no CORS config, and the auth
+// cookie behaves identically. VITE_API_BASE_URL stays empty (see config/urls.ts)
+// and every request is relative, in dev as in prod.
+//
+// VITE_DEV_API_TARGET: http://backend:8000 from inside the compose network,
+// http://localhost:8000 for a host `npm run dev`
+// against a published backend port.
+//
+// perfLogsPlugin's /api/perf-logs/* middleware is registered in configureServer,
+// which runs before Vite installs the proxy — so the Performance dashboard keeps
+// working and only the remaining /api/* falls through to the backend.
+const DEV_API_TARGET = process.env.VITE_DEV_API_TARGET ?? 'http://localhost:8000';
+
 export default defineConfig({
   server: {
     host: true,
     fs: {
       allow: ['..'],
     },
+    proxy: {
+      '/api': { target: DEV_API_TARGET, changeOrigin: true },
+      '/mcp/': { target: DEV_API_TARGET, changeOrigin: true, ws: true },
+    },
+    // Bind-mounted source from a Windows/macOS host into a Linux container does
+    // not deliver inotify events, so the watcher sees nothing and HMR never
+    // fires. Polling is the fix and costs CPU, hence opt-in: set by the
+    // frontend-dev service, unset for a native host `npm run dev`.
+    watch: process.env.VITE_DEV_POLL ? { usePolling: true, interval: 300 } : undefined,
   },
   optimizeDeps: {
     exclude: ['@duckdb/duckdb-wasm'],

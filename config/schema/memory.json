@@ -1,0 +1,136 @@
+{
+    "columns": [
+        {
+            "name": "name",
+            "datatype": "string",
+            "required": true,
+            "min_length": 1,
+            "max_length": 255,
+            "description": "Short label for the memory (auto-generated from content if absent)",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text",
+            "tab": {
+                "name": "Overview",
+                "order": 1
+            }
+        },
+        {
+            "name": "agent_task_laui",
+            "datatype": "string",
+            "required": true,
+            "description": "The agent this memory belongs to (scoping key)",
+            "tab": {
+                "name": "Overview",
+                "order": 2
+            }
+        },
+        {
+            "name": "thread_laui",
+            "datatype": "string",
+            "required": false,
+            "description": "Null for cross-thread (semantic) memories; set for per-thread (episodic) memories",
+            "tab": {
+                "name": "Overview",
+                "order": 3
+            }
+        },
+        {
+            "name": "sector",
+            "datatype": "string",
+            "required": false,
+            "default": "episodic",
+            "description": "semantic (standing facts, preferences) / episodic (what happened)",
+            "tab": {
+                "name": "Overview",
+                "order": 4
+            },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "content",
+            "datatype": "string",
+            "required": true,
+            "max_length": 20000,
+            "description": "The remembered fact / event summary",
+            "editorType": "monaco",
+            "editorMonacoFormat": "text",
+            "viewerType": "markdown",
+            "tab": {
+                "name": "Overview",
+                "order": 5
+            },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "salience",
+            "datatype": "float",
+            "required": false,
+            "default": 1.0,
+            "description": "Bumped +0.1 on retrieval (cap 5.0). Decayed nightly by x0.98. Deleted at <0.1.",
+            "tab": {
+                "name": "Ranking",
+                "order": 1
+            },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "embedding_model_id",
+            "datatype": "string",
+            "required": false,
+            "description": "Provider+model+version used to compute the embedding.",
+            "tab": {
+                "name": "Ranking",
+                "order": 2
+            }
+        },
+        {
+            "name": "embedding_dim",
+            "datatype": "int",
+            "required": false,
+            "description": "Vector dimension.",
+            "tab": {
+                "name": "Ranking",
+                "order": 3
+            }
+        },
+        {
+            "name": "source_session_id",
+            "datatype": "string",
+            "required": false,
+            "description": "The session_id that wrote this memory",
+            "tab": {
+                "name": "Metadata",
+                "order": 1
+            }
+        }
+    ],
+    "projection_fields": [
+        "name",
+        "content",
+        "agent_task_laui",
+        "thread_laui",
+        "sector",
+        "salience",
+        "created_at",
+        "parent_laui",
+        "project_laui"
+    ],
+    "preview_fields": [
+        "list"
+    ],
+    "item_type_visual_config": {
+        "icon": "Memory",
+        "color": "#10b981"
+    },
+    "unique_constraints": [
+        "parent_laui",
+        "name"
+    ],
+    "indexes": []
+}

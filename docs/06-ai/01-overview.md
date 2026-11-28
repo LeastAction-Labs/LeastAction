@@ -1,6 +1,6 @@
 # LeastAction AI — Technical Overview
 
-LeastAction has four distinct AI modes. Each serves a different purpose and cost model. In all four, permissions are enforced — users can only access, run, and edit items they have permission to.
+LeastAction has five distinct AI modes. Each serves a different purpose and cost model. In all five, permissions are enforced — users can only access, run, and edit items they have permission to.
 
 ---
 
@@ -102,6 +102,18 @@ For the user-facing guide see [AI_explore_intro.md](/path?laui=getting-started-0
 
 ---
 
+## Mode 5 — Data Desk (Agent Teams)
+
+Data Desk runs teams of agents (`agent_task` items) inside the workspace. Each agent has its own skills, model connection, tool allowlist and limits, and works through the MCP tools with the permissions of the person who started it. Threads run in the background on a worker.
+
+What sets it apart is review: in plan mode an agent writes a design document whose steps a person approves one at a time, new skills and outward actions wait in an approval queue, and connectors (Slack, GitHub, Gmail, Jira, Google Drive, OneDrive) bring requests into a team Inbox. Setup seeds a **Data Desk** team with **Skill Master**, which onboards new source data, and **Data Engineer**, which owns the pipelines.
+
+**Where to access:** **Agent View** at sign-in, or `/agents`.
+
+See [Data Desk](/path?laui=getting-started-06-ai-07-data-desk&itemtype=doc.file&itemname=Data%20Desk) and [Skill Master and the Book](/path?laui=getting-started-06-ai-08-skill-master-and-the-book&itemtype=doc.file&itemname=Skill%20Master%20And%20The%20Book).
+
+---
+
 ## Permissions Across All Modes
 
 Regardless of which AI mode is used, the same catalog permissions apply:
@@ -124,6 +136,7 @@ The AI cannot bypass catalog permissions. If a user asks about something outside
 | Claude Code + MCP | Engineers | `.mcp.json` + Claude Code | User token + MCP tool allow-list |
 | Service Chat | Engineers | Chat widget, agent selector | `agent` item in catalog |
 | Report Explorer | Business users | Explorer View at login | Skill attached to folder/report |
+| Data Desk | Engineers, team leads | Agent View at login | `agent_task` skills, tool allowlist, approvals |
 
 ---
 
@@ -133,6 +146,7 @@ The AI cannot bypass catalog permissions. If a user asks about something outside
 - [Operator Guide](/path?laui=getting-started-04-concepts-03-operator&itemtype=doc.file&itemname=Operator) — Operator structure and the 4-method contract
 - [Action Guide](/path?laui=getting-started-04-concepts-06-action&itemtype=doc.file&itemname=Action%20Aka%20Hook) — Action lifecycle and the run method
 - [MCP Setup Guide](/path?laui=getting-started-06-ai-05-mcp&itemtype=doc.file&itemname=MCP) — Connecting Claude Code via MCP, tool reference, and per-user access control
+- [Data Desk](/path?laui=getting-started-06-ai-07-data-desk&itemtype=doc.file&itemname=Data%20Desk) — Agent teams, plan mode, approvals and connectors
 
 ---
 

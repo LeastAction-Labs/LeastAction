@@ -44,22 +44,32 @@ class UserService:
         self.license_service = license_service
 
     async def create_user(
-        self, user: CreateUser, auto_generate: bool = False
+        self,
+        user: CreateUser,
+        auto_generate: bool = False,
+        password_pre_hashed: bool = False,
     ) -> CreateUserResponse:
+        """
+        `password_pre_hashed` says the caller already applied the hash above.
+
+        Signup needs it: the password is typed long before the account exists,
+        so it is hashed at the point it arrives and only the digest is held
+        while the address is being verified. Hashing it a second time here
+        would produce something the person could never log in with.
+        """
 
         if auto_generate:
             temp_password = generate_password()
             user.password = temp_password
             user.must_change_password = True
-        if user.password:
+        if user.password and not password_pre_hashed:
             hashed_password = hashlib.sha256(user.password.encode()).hexdigest()
             user.password = hashed_password
 
         user_laui = await self.user_repo.create_user(user)
 
-        response = CreateUserResponse(user_laui=user_laui)
+        response = CreateUserResponse(user_laui=user_laui, username=user.username)
         if auto_generate:
-            response.username = user.username
             response.temp_password = temp_password
         return response
 
@@ -116,7 +126,7 @@ class UserService:
         )
 
     @transactional
-    async def delete_user(self, laui: PydanticObjectId) -> None:
+    async def delete_user(self, laui: PydanticObjectId) -> User:
         if laui == ObjectId(get_root_user_laui()) or laui == ObjectId(get_system_user_laui()):
             raise ConflictError("Cannot delete root or system user")
         if laui == ObjectId(get_user_laui()):
@@ -133,6 +143,7 @@ class UserService:
         except Exception as e:
             log_debug("API", "user_service", "delete_user", f"Failed to update license: {str(e)}")
             pass
+        return user
 
     async def update_user(
         self, laui: PydanticObjectId, payload: UpdateUserPayload

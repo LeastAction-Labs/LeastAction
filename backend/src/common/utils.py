@@ -6,6 +6,8 @@
 import secrets
 import string
 
+from bson import ObjectId
+
 
 def generate_password(length=12):
     charset = string.ascii_letters + string.digits + "!@#$%^&*"
@@ -47,12 +49,12 @@ import yaml
 from fastapi import Response
 
 
-def set_cookie(response: Response, key: str, value: str):
+def set_cookie(response: Response, key: str, value: str, age: int):
     response.set_cookie(
         key=key,
         value=value,
         httponly=True,
-        max_age=24 * 3600,
+        max_age=age * 60,
         path="/",
     )
 
@@ -218,3 +220,7 @@ def transform_validation_errors(data: Any) -> Any:
 config = load_system_config()
 _parsed_marketplace = urlsplit(config["urls"]["marketplace_url"])
 MARKETPLACE_BACKEND_NETLOC = _parsed_marketplace.netloc
+
+
+def ensure_object_id(value: str | ObjectId) -> ObjectId:
+    return value if isinstance(value, ObjectId) else ObjectId(value)

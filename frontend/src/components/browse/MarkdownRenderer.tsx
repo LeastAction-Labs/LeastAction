@@ -10,7 +10,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 
 import { Box, Typography } from '@mui/material';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import { FONT_FAMILIES, FONT_SIZES } from '@/constants';
@@ -26,6 +26,53 @@ interface MarkdownRendererProps {
   loadFromFile?: string; // Path to markdown file to load
   containerSx?: object; // Allow custom container styles
   showToc?: boolean;
+  components?: Components; // extra element overrides, merged over the defaults
+}
+
+let mermaidSeq = 0;
+
+// ```mermaid fences → diagram. Loaded on first use so the library stays out of the
+// main bundle; on a parse error the source is shown as a plain code block.
+function Mermaid({ chart }: { chart: string }) {
+  const [svg, setSvg] = useState('');
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    import('mermaid')
+      .then(async ({ default: mermaid }) => {
+        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' });
+        const out = await mermaid.render(`mermaid-${++mermaidSeq}`, chart);
+        if (live) setSvg(out.svg);
+      })
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [chart]);
+  if (failed) {
+    return (
+      <pre>
+        <code>{chart}</code>
+      </pre>
+    );
+  }
+  return (
+    <Box
+      sx={{ my: 2, textAlign: 'center', '& svg': { maxWidth: '100%', height: 'auto' } }}
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
+  );
+}
+
+/** react-markdown `pre` override: ```mermaid fences render as diagrams. Exported so
+ *  other ReactMarkdown call sites (e.g. chat bubbles) get the same behaviour. */
+export function MarkdownPre({ node: _node, children, ...props }: { node?: unknown; children?: React.ReactNode; [key: string]: any }) {
+  const code = React.Children.toArray(children)[0] as React.ReactElement<{ className?: string; children?: React.ReactNode }> | undefined;
+  if (/\blanguage-mermaid\b/.test(code?.props?.className ?? '')) {
+    const src = code?.props?.children;
+    return <Mermaid chart={(typeof src === 'string' ? src : '').replace(/\n$/, '')} />;
+  }
+  return <pre {...props}>{children}</pre>;
 }
 
 const slugify = (text: string): string =>
@@ -207,6 +254,7 @@ export default function MarkdownRenderer({
   loadFromFile,
   containerSx = {},
   showToc = false,
+  components: extraComponents,
 }: MarkdownRendererProps) {
   const [markdownContent, setMarkdownContent] = useState<string>(content || '');
   const [loading, setLoading] = useState(false);
@@ -331,6 +379,8 @@ export default function MarkdownRenderer({
         </a>
       );
     },
+    pre: MarkdownPre,
+    ...extraComponents,
   };
 
   // Loading state

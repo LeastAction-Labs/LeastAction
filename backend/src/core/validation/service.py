@@ -8,6 +8,7 @@ from __future__ import annotations
 import ast
 import importlib.metadata
 import os
+import re
 import sys
 import tempfile
 from collections.abc import Iterable
@@ -38,6 +39,47 @@ OPERATOR_FUNCS: dict[str, int] = {
 ACTION_FUNC_NAME = "run"
 
 
+# A pip package and the module it is imported as, where the two differ by more
+# than case and "-"/"_" (a declared run-time dependency is matched by name).
+_DIST_MODULE_ALIASES = {
+    "beautifulsoup4": "bs4",
+    "pillow": "PIL",
+    "pyyaml": "yaml",
+    "scikit_learn": "sklearn",
+    "opencv_python": "cv2",
+    "opencv_python_headless": "cv2",
+    "python_dateutil": "dateutil",
+    "python_dotenv": "dotenv",
+    "psycopg2_binary": "psycopg2",
+}
+_PIP_INSTALL = re.compile(r"\b(?:pip3?|python3?\s+-m\s+pip|uv\s+pip)\s+install\s+(.+)")
+
+
+def declared_runtime_packages(bashblock: dict[str, str] | None) -> set[str]:
+    """Module names an item's install script pip-installs before its code runs.
+
+    An operator may defer an import into a function because its own main.sh installs
+    the package at run time (S3ToLeastActionQdrant does this for sentence-transformers,
+    to keep a ~1GB torch import out of runs that do not need it). Such an import is
+    not resolvable on the platform, yet it is not a mistake."""
+    modules: set[str] = set()
+    for script in (bashblock or {}).values():
+        for line in str(script).splitlines():
+            m = _PIP_INSTALL.search(line.split("#", 1)[0])
+            if not m:
+                continue
+            for arg in m.group(1).split():
+                if arg in ("&&", "||", ";", "|"):
+                    break
+                arg = arg.strip("'\"")
+                if not arg or arg.startswith("-"):
+                    continue
+                name = re.split(r"[\[<>=!~;@ ]", arg, maxsplit=1)[0].lower().replace("-", "_").replace(".", "_")
+                if name:
+                    modules.add(_DIST_MODULE_ALIASES.get(name, name))
+    return modules
+
+
 class CodeblockValidator:
     def __init__(self) -> None:
         self._preset = load_validation_preset()
@@ -54,8 +96,13 @@ class CodeblockValidator:
                 names.add(name.lower().replace("_", "-"))
         return names
 
-    def validate(self, codeblock: dict[str, str], item_type: str) -> ValidationResult:
+    def validate(
+        self, codeblock: dict[str, str], item_type: str, bashblock: dict[str, str] | None = None
+    ) -> ValidationResult:
+        """``bashblock`` is the item's install script: packages it pip-installs are
+        accepted as imports even though the platform does not have them."""
         preset = self._preset
+        declared = declared_runtime_packages(bashblock)
         base_type = (item_type or "").split(".")[0]
         errors: list[CodeblockValidationEntry] = []
         warnings: list[CodeblockValidationEntry] = []
@@ -101,7 +148,7 @@ class CodeblockValidator:
 
         for fname, tree in trees.items():
             errors += self._check_dangerous(fname, tree, preset)
-            errors += self._check_imports(fname, tree, codeblock, preset)
+            errors += self._check_imports(fname, tree, codeblock, preset, declared)
             if preset.checks.logger_check:
                 errors += self._check_logger(fname, tree)
             if preset.checks.async_blocked:
@@ -278,7 +325,12 @@ class CodeblockValidator:
     # ── Imports ─────────────────────────────────────────────────────────
 
     def _check_imports(
-        self, fname: str, tree: ast.AST, codeblock: dict[str, str], preset: ValidationPreset
+        self,
+        fname: str,
+        tree: ast.AST,
+        codeblock: dict[str, str],
+        preset: ValidationPreset,
+        declared: set[str] = frozenset(),
     ) -> list[CodeblockValidationEntry]:
         errors: list[CodeblockValidationEntry] = []
         local_stems = {Path(f).stem for f in codeblock}
@@ -289,7 +341,7 @@ class CodeblockValidator:
                 for alias in node.names:
                     top = alias.name.split(".")[0]
                     errors += self._classify_import(
-                        fname, node.lineno, top, local_stems, deny_imports
+                        fname, node.lineno, top, local_stems, deny_imports, declared
                     )
             elif isinstance(node, ast.ImportFrom):
                 if node.level and node.level > 0:
@@ -305,7 +357,7 @@ class CodeblockValidator:
                 if node.module:
                     top = node.module.split(".")[0]
                     errors += self._classify_import(
-                        fname, node.lineno, top, local_stems, deny_imports
+                        fname, node.lineno, top, local_stems, deny_imports, declared
                     )
         return errors
 
@@ -316,6 +368,7 @@ class CodeblockValidator:
         top: str,
         local_stems: set[str],
         deny_imports: set[str],
+        declared: set[str] = frozenset(),
     ) -> list[CodeblockValidationEntry]:
         errors: list[CodeblockValidationEntry] = []
         if not top:
@@ -336,6 +389,8 @@ class CodeblockValidator:
             return errors
         if top == "src":
             return errors
+        if top in declared or top.lower() in declared:
+            return errors  # installed by the item's own install script at run time
         dists = self._module_to_dist.get(top)
         if not dists:
             errors.append(
@@ -656,7 +711,15 @@ class CodeblockValidator:
                 top_funcs[node.name] = node
 
         def _literal_returns(fn: ast.FunctionDef) -> list[ast.Return]:
-            return [n for n in ast.walk(fn) if isinstance(n, ast.Return)]
+            # fn's own returns only — a nested helper's `return True` isn't run()'s return
+            out, stack = [], list(ast.iter_child_nodes(fn))
+            while stack:
+                n = stack.pop()
+                if isinstance(n, ast.Return):
+                    out.append(n)
+                elif not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                    stack.extend(ast.iter_child_nodes(n))
+            return out
 
         if base_type == "operator":
             init = top_funcs.get("initialize")

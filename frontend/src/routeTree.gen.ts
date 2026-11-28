@@ -18,11 +18,14 @@ import { Route as MarketplaceImport } from './routes/marketplace'
 import { Route as ExploreImport } from './routes/explore'
 import { Route as DebugImport } from './routes/debug'
 import { Route as ChangePasswordImport } from './routes/change-password'
+import { Route as AgentsImport } from './routes/agents'
 import { Route as AdminImport } from './routes/admin'
 import { Route as IndexImport } from './routes/index'
 import { Route as PublicRegisterImport } from './routes/public/register'
+import { Route as PublicMsCallbackImport } from './routes/public/ms-callback'
 import { Route as PublicMarketplaceCallbackImport } from './routes/public/marketplace-callback'
 import { Route as PublicLoginImport } from './routes/public/login'
+import { Route as PublicGoogleCallbackImport } from './routes/public/google-callback'
 import { Route as PublicCallbackImport } from './routes/public/callback'
 import { Route as AiCreateImport } from './routes/ai.create'
 
@@ -70,6 +73,12 @@ const ChangePasswordRoute = ChangePasswordImport.update({
   getParentRoute: () => rootRoute,
 } as any)
 
+const AgentsRoute = AgentsImport.update({
+  id: '/agents',
+  path: '/agents',
+  getParentRoute: () => rootRoute,
+} as any)
+
 const AdminRoute = AdminImport.update({
   id: '/admin',
   path: '/admin',
@@ -88,6 +97,12 @@ const PublicRegisterRoute = PublicRegisterImport.update({
   getParentRoute: () => rootRoute,
 } as any)
 
+const PublicMsCallbackRoute = PublicMsCallbackImport.update({
+  id: '/public/ms-callback',
+  path: '/public/ms-callback',
+  getParentRoute: () => rootRoute,
+} as any)
+
 const PublicMarketplaceCallbackRoute = PublicMarketplaceCallbackImport.update({
   id: '/public/marketplace-callback',
   path: '/public/marketplace-callback',
@@ -97,6 +112,12 @@ const PublicMarketplaceCallbackRoute = PublicMarketplaceCallbackImport.update({
 const PublicLoginRoute = PublicLoginImport.update({
   id: '/public/login',
   path: '/public/login',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const PublicGoogleCallbackRoute = PublicGoogleCallbackImport.update({
+  id: '/public/google-callback',
+  path: '/public/google-callback',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -128,6 +149,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminImport
+      parentRoute: typeof rootRoute
+    }
+    '/agents': {
+      id: '/agents'
+      path: '/agents'
+      fullPath: '/agents'
+      preLoaderRoute: typeof AgentsImport
       parentRoute: typeof rootRoute
     }
     '/change-password': {
@@ -193,6 +221,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PublicCallbackImport
       parentRoute: typeof rootRoute
     }
+    '/public/google-callback': {
+      id: '/public/google-callback'
+      path: '/public/google-callback'
+      fullPath: '/public/google-callback'
+      preLoaderRoute: typeof PublicGoogleCallbackImport
+      parentRoute: typeof rootRoute
+    }
     '/public/login': {
       id: '/public/login'
       path: '/public/login'
@@ -205,6 +240,13 @@ declare module '@tanstack/react-router' {
       path: '/public/marketplace-callback'
       fullPath: '/public/marketplace-callback'
       preLoaderRoute: typeof PublicMarketplaceCallbackImport
+      parentRoute: typeof rootRoute
+    }
+    '/public/ms-callback': {
+      id: '/public/ms-callback'
+      path: '/public/ms-callback'
+      fullPath: '/public/ms-callback'
+      preLoaderRoute: typeof PublicMsCallbackImport
       parentRoute: typeof rootRoute
     }
     '/public/register': {
@@ -222,6 +264,7 @@ declare module '@tanstack/react-router' {
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/agents': typeof AgentsRoute
   '/change-password': typeof ChangePasswordRoute
   '/debug': typeof DebugRoute
   '/explore': typeof ExploreRoute
@@ -231,14 +274,17 @@ export interface FileRoutesByFullPath {
   '/query': typeof QueryRoute
   '/ai/create': typeof AiCreateRoute
   '/public/callback': typeof PublicCallbackRoute
+  '/public/google-callback': typeof PublicGoogleCallbackRoute
   '/public/login': typeof PublicLoginRoute
   '/public/marketplace-callback': typeof PublicMarketplaceCallbackRoute
+  '/public/ms-callback': typeof PublicMsCallbackRoute
   '/public/register': typeof PublicRegisterRoute
 }
 
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/agents': typeof AgentsRoute
   '/change-password': typeof ChangePasswordRoute
   '/debug': typeof DebugRoute
   '/explore': typeof ExploreRoute
@@ -248,8 +294,10 @@ export interface FileRoutesByTo {
   '/query': typeof QueryRoute
   '/ai/create': typeof AiCreateRoute
   '/public/callback': typeof PublicCallbackRoute
+  '/public/google-callback': typeof PublicGoogleCallbackRoute
   '/public/login': typeof PublicLoginRoute
   '/public/marketplace-callback': typeof PublicMarketplaceCallbackRoute
+  '/public/ms-callback': typeof PublicMsCallbackRoute
   '/public/register': typeof PublicRegisterRoute
 }
 
@@ -257,6 +305,7 @@ export interface FileRoutesById {
   __root__: typeof rootRoute
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/agents': typeof AgentsRoute
   '/change-password': typeof ChangePasswordRoute
   '/debug': typeof DebugRoute
   '/explore': typeof ExploreRoute
@@ -266,8 +315,10 @@ export interface FileRoutesById {
   '/query': typeof QueryRoute
   '/ai/create': typeof AiCreateRoute
   '/public/callback': typeof PublicCallbackRoute
+  '/public/google-callback': typeof PublicGoogleCallbackRoute
   '/public/login': typeof PublicLoginRoute
   '/public/marketplace-callback': typeof PublicMarketplaceCallbackRoute
+  '/public/ms-callback': typeof PublicMsCallbackRoute
   '/public/register': typeof PublicRegisterRoute
 }
 
@@ -276,6 +327,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/agents'
     | '/change-password'
     | '/debug'
     | '/explore'
@@ -285,13 +337,16 @@ export interface FileRouteTypes {
     | '/query'
     | '/ai/create'
     | '/public/callback'
+    | '/public/google-callback'
     | '/public/login'
     | '/public/marketplace-callback'
+    | '/public/ms-callback'
     | '/public/register'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/admin'
+    | '/agents'
     | '/change-password'
     | '/debug'
     | '/explore'
@@ -301,13 +356,16 @@ export interface FileRouteTypes {
     | '/query'
     | '/ai/create'
     | '/public/callback'
+    | '/public/google-callback'
     | '/public/login'
     | '/public/marketplace-callback'
+    | '/public/ms-callback'
     | '/public/register'
   id:
     | '__root__'
     | '/'
     | '/admin'
+    | '/agents'
     | '/change-password'
     | '/debug'
     | '/explore'
@@ -317,8 +375,10 @@ export interface FileRouteTypes {
     | '/query'
     | '/ai/create'
     | '/public/callback'
+    | '/public/google-callback'
     | '/public/login'
     | '/public/marketplace-callback'
+    | '/public/ms-callback'
     | '/public/register'
   fileRoutesById: FileRoutesById
 }
@@ -326,6 +386,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  AgentsRoute: typeof AgentsRoute
   ChangePasswordRoute: typeof ChangePasswordRoute
   DebugRoute: typeof DebugRoute
   ExploreRoute: typeof ExploreRoute
@@ -335,14 +396,17 @@ export interface RootRouteChildren {
   QueryRoute: typeof QueryRoute
   AiCreateRoute: typeof AiCreateRoute
   PublicCallbackRoute: typeof PublicCallbackRoute
+  PublicGoogleCallbackRoute: typeof PublicGoogleCallbackRoute
   PublicLoginRoute: typeof PublicLoginRoute
   PublicMarketplaceCallbackRoute: typeof PublicMarketplaceCallbackRoute
+  PublicMsCallbackRoute: typeof PublicMsCallbackRoute
   PublicRegisterRoute: typeof PublicRegisterRoute
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  AgentsRoute: AgentsRoute,
   ChangePasswordRoute: ChangePasswordRoute,
   DebugRoute: DebugRoute,
   ExploreRoute: ExploreRoute,
@@ -352,8 +416,10 @@ const rootRouteChildren: RootRouteChildren = {
   QueryRoute: QueryRoute,
   AiCreateRoute: AiCreateRoute,
   PublicCallbackRoute: PublicCallbackRoute,
+  PublicGoogleCallbackRoute: PublicGoogleCallbackRoute,
   PublicLoginRoute: PublicLoginRoute,
   PublicMarketplaceCallbackRoute: PublicMarketplaceCallbackRoute,
+  PublicMsCallbackRoute: PublicMsCallbackRoute,
   PublicRegisterRoute: PublicRegisterRoute,
 }
 
@@ -369,6 +435,7 @@ export const routeTree = rootRoute
       "children": [
         "/",
         "/admin",
+        "/agents",
         "/change-password",
         "/debug",
         "/explore",
@@ -378,8 +445,10 @@ export const routeTree = rootRoute
         "/query",
         "/ai/create",
         "/public/callback",
+        "/public/google-callback",
         "/public/login",
         "/public/marketplace-callback",
+        "/public/ms-callback",
         "/public/register"
       ]
     },
@@ -388,6 +457,9 @@ export const routeTree = rootRoute
     },
     "/admin": {
       "filePath": "admin.tsx"
+    },
+    "/agents": {
+      "filePath": "agents.tsx"
     },
     "/change-password": {
       "filePath": "change-password.tsx"
@@ -416,11 +488,17 @@ export const routeTree = rootRoute
     "/public/callback": {
       "filePath": "public/callback.tsx"
     },
+    "/public/google-callback": {
+      "filePath": "public/google-callback.tsx"
+    },
     "/public/login": {
       "filePath": "public/login.tsx"
     },
     "/public/marketplace-callback": {
       "filePath": "public/marketplace-callback.tsx"
+    },
+    "/public/ms-callback": {
+      "filePath": "public/ms-callback.tsx"
     },
     "/public/register": {
       "filePath": "public/register.tsx"

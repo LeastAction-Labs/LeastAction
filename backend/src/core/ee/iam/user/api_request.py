@@ -36,6 +36,6 @@ class SearchUsersResponse(BaseModel):
 
 
 class CreateUserResponse(BaseModel):
-    username: str | None = None
+    username: str
     temp_password: str | None = None
     user_laui: str

@@ -458,7 +458,11 @@ export default function Browse(props?: BrowseDeepLinkProps) {
                   <Box
                     sx={{
                       flex: 1,
-                      overflow: 'auto',
+                      minHeight: 0,
+                      // doc_wiki renders a self-scrolling reader; let it own
+                      // the height instead of nesting it in another scroller.
+                      overflow:
+                        catalogState.selectedItem?.item_type === 'doc_wiki' ? 'hidden' : 'auto',
                     }}
                   >
                     {(catalogState.selectedItem?.item_type?.startsWith('doc.') ||

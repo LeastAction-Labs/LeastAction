@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic_mongo import PydanticObjectId
 
+from src.common.context_vars.catalog_context import catalog_context
 from src.common.context_vars.user_context import get_root_user_laui, get_user_laui
 from src.common.exceptions import InvalidArgumentError, LAException
 from src.common.logger.logger import log_debug, log_error, log_info
@@ -20,6 +21,11 @@ from src.core.admin.api_request import (
     UpdateUserPayload,
 )
 from src.core.admin.service import AdminService, get_admin_service
+from src.core.catalog.api_request import DeleteItemRequest, SearchItemsFilter, SearchItemsProjection, SearchRequest
+from src.core.catalog.config.catalog_loader import load_catalog_config
+from src.core.catalog.item.repo import ItemRepository, get_item_repository
+from src.core.catalog.orchestrator import ItemOrchestrator, get_item_orchestrator
+from src.core.db.transaction import transactional
 from src.core.ee.iam.user.service import UserService, get_user_service
 from src.core.mcp.server import ALL_MCP_TOOLS, MCP_TOOL_GROUPS
 
@@ -45,6 +51,7 @@ def get_system_details():
             sso_enabled=config.get("sso_enabled", False),
             instance_laui=get_root_user_laui(),
             totp_enabled=config.get("totp_enabled", False),
+            signup_enabled=config.get("signup_enabled", False),
         )
     except LAException as e:
         log_error(
@@ -75,7 +82,10 @@ admin_router.include_router(license_router, prefix="/license")
 
 @admin_router.post("/user/create")
 async def admin_create_user(
-    request: AdminCreateUserRequest, admin_service: AdminService = Depends(get_admin_service)
+    request: AdminCreateUserRequest,
+    admin_service: AdminService = Depends(get_admin_service),
+    item_orchestrator: ItemOrchestrator = Depends(get_item_orchestrator),
+    item_repo: ItemRepository = Depends(get_item_repository)
 ):
     """Admin creates a user. Returns a temporary password to hand to the user."""
     try:
@@ -83,12 +93,13 @@ async def admin_create_user(
             "api",
             "admin_router",
             "admin_create_user",
-            f"user={get_user_laui()} payload={request.model_dump()}",
+            f"user={get_user_laui()} payload={request.model_dump(exclude={'password'})}",
         )
         config = load_system_config()
         if config.get("sso_enabled"):
             raise InvalidArgumentError("SSO is enabled. User creation is not allowed.")
-        return await admin_service.create_user(request)
+        create_user_repsonse = await admin_service.create_user(request)
+        return create_user_repsonse
     except LAException as e:
         log_error(
             "api_traceback",
@@ -237,8 +248,10 @@ async def admin_update_user(
 
 
 @admin_router.delete("/user/delete/{user_id}")
+@transactional
 async def admin_delete_user(
-    user_id: PydanticObjectId, user_service: UserService = Depends(get_user_service)
+    user_id: PydanticObjectId, user_service: UserService = Depends(get_user_service),
+    item_orchestrator: ItemOrchestrator = Depends(get_item_orchestrator)
 ):
     """Deletes the user. Owner access required."""
     try:
@@ -248,7 +261,26 @@ async def admin_delete_user(
             "admin_delete_user",
             f"user={get_user_laui()} payload={{user_id={user_id}}}",
         )
-        await user_service.delete_user(PydanticObjectId(user_id))
+
+        user = await user_service.delete_user(user_id)
+        catalog_config = load_catalog_config()
+        with catalog_context(config=catalog_config):
+            user_folder = (
+                await item_orchestrator.search(
+                    SearchRequest(
+                        item_filter=SearchItemsFilter(name=user.username, item_type="folder.user"),
+                        projection=SearchItemsProjection(include=["parent_laui"])
+                    )
+                )
+            ).items[0]
+            await item_orchestrator.delete_item(
+                DeleteItemRequest(
+                    item_laui=user_folder.laui,
+                    parent_laui=user_folder.parent_laui,
+                    hard_delete=True
+                )
+            )
+
         return {"message": "User deleted successfully"}
     except LAException as e:
         log_error(

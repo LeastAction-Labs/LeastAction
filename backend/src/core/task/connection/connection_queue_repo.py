@@ -13,6 +13,7 @@ from src.common.logger.logger import log_error
 from src.common.mutex import lock_multiple_docs
 from src.core.db.service import MongoDatabase
 from src.core.db.transaction import session_context, transactional
+from src.core.encrypt.service import EncryptionService
 from src.core.task.connection.schema import (
     ConnectionMetrics,
     ConnectionQueue,
@@ -22,8 +23,9 @@ from src.core.task.schema import TaskState, TaskValidationModel
 
 
 class ConnectionQueueRepository:
-    def __init__(self, db: MongoDatabase):
+    def __init__(self, db: MongoDatabase, encryption_service: EncryptionService):
         self.db = db
+        self.encryption_service = encryption_service
 
     async def get_connection_queue(self, task: TaskValidationModel) -> ConnectionQueue:
         try:
@@ -166,6 +168,7 @@ class ConnectionQueueRepository:
                         "tasks": 1,
                         "sort_dict": {"$arrayElemAt": ["$connection_doc.sort_dict", 0]},
                         "content": {"$arrayElemAt": ["$connection_doc.content", 0]},
+                        "project_laui": {"$arrayElemAt": ["$connection_doc.project_laui", 0]},
                     }
                 },
             ]
@@ -174,7 +177,16 @@ class ConnectionQueueRepository:
                 await self.db.items.aggregate(pipeline=pipeline, session=session)
             ).to_list(length=None)
 
-            return [ConnectionWithTasks(**entry) for entry in result]
+            response = []
+
+            for item in result:
+                tasks = [self.encryption_service.decrypt_item(task) for task in item["tasks"]]
+                item.pop("tasks")
+                item["item_type"] = "connection"
+                connection = self.encryption_service.decrypt_item(item)
+                response.append(ConnectionWithTasks(**connection, tasks=tasks))
+
+            return response
         except Exception as e:
             log_error(
                 "API",

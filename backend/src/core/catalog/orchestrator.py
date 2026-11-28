@@ -3,6 +3,7 @@
 # LeastAction Sustainable Use License (see LICENSE.md) or, for files
 # marked EE, the LeastAction Enterprise Edition License (see LICENSE_EE.md).
 # Use of this file outside those terms is not permitted.
+import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
@@ -11,10 +12,18 @@ from fastapi import Request
 from pydantic_mongo import PydanticObjectId
 
 from src.common.context_vars.session_context import get_session_id
-from src.common.exceptions import UnprocessableEntityError
+from src.common.context_vars.user_context import get_user_laui
+from src.common.exceptions import (
+    AuthorizationError,
+    InvalidArgumentError,
+    NotFoundError,
+    UnprocessableEntityError,
+)
 from src.common.mutex import lock_pk
+from src.core.am.api_request import Decision
 from src.core.api.utils import convert_objectid_to_str
 from src.core.catalog.api_request import (
+    AgentActionRequest,
     BaseCreateItemRequest,
     CreateItemResponse,
     CreateLinkRequest,
@@ -25,12 +34,15 @@ from src.core.catalog.api_request import (
     MultipleTaskRequest,
     MultipleTaskResponse,
     SearchItemsFilter,
+    SearchItemsProjection,
     SearchItemsResponse,
     SearchLinksResponse,
     SearchRequest,
     TaskUpdateRequest,
 )
+from src.core.catalog.item.schema import CreateItem, ItemProjection
 from src.core.catalog.service import CatalogService
+from src.core.db.transaction import session_context, transactional
 from src.core.task.action.pre_action_manager import PreActionManager
 from src.core.task.action.schema import ActionItem, Actions
 from src.core.task.connection.connection_queue_manager import ConnectionQueueManager
@@ -103,7 +115,14 @@ class ItemOrchestrator:
             if base_type in ("operator", "action"):
                 codeblock = getattr(item_model, "codeblock", None)
                 if codeblock:
-                    result = self.codeblock_validator.validate(codeblock, item_model.item_type)
+                    # An update may change the code alone; its install script is then
+                    # the existing item's.
+                    bashblock = getattr(item_model, "bashblock", None) or getattr(
+                        existing_item, "bashblock", None
+                    )
+                    result = self.codeblock_validator.validate(
+                        codeblock, item_model.item_type, bashblock=bashblock
+                    )
                     if not result.valid:
                         raise UnprocessableEntityError(
                             message="Codeblock validation failed",
@@ -154,6 +173,14 @@ class ItemOrchestrator:
     async def search(self, request: SearchRequest) -> SearchItemsResponse | SearchLinksResponse:
         result = await self.catalog_service.search(request)
         return result
+
+    async def search_item(self, request: SearchRequest) -> ItemProjection:
+        result = await self.catalog_service.search(request)
+        if not isinstance(result, SearchItemsResponse):
+            raise InvalidArgumentError("item filters must be passed")
+        if not result.items:
+            raise NotFoundError("items not found with given filters")
+        return result.items[0]
 
     async def create_link(self, request: CreateLinkRequest):
         id: PydanticObjectId = await self.catalog_service.create_link(request)
@@ -313,6 +340,51 @@ class ItemOrchestrator:
             ),
             "supported_parent_types": self.catalog_service.get_supported_parent_types(item_type),
         }
+
+    async def run_agent_action(self, request: AgentActionRequest):
+        agent_action = await self.catalog_service.find_item(
+            item_laui=request.agent_action_laui, include_deleted=False
+        )
+        update_dict = agent_action.model_dump()
+        update_dict["status"] = request.decision
+        await self.catalog_service.update_existing_item(agent_action, CreateItem(**update_dict))
+        if request.decision == Decision.REJECT:
+            return
+
+    async def ensure_item_exists(self, request: BaseCreateItemRequest) -> PydanticObjectId:
+        items = (await self.search(
+            request=SearchRequest(
+                item_filter=SearchItemsFilter(
+                    **request.model_dump()
+                )
+            )
+        )).items
+        if items:
+            return ObjectId(items[0].laui)
+        laui = ObjectId((await self.create_item(request)).item_laui)
+        await self._wait_for_edit_grant(laui)
+        return laui
+
+    # Waits between checks for a new item's owner grant (about 6s in all).
+    _GRANT_WAITS = (0.2, 0.4, 0.8, 1.6, 3.2)
+
+    async def _wait_for_edit_grant(self, laui: PydanticObjectId) -> None:
+        """A new item's owner grant reaches Keto asynchronously (the keto access
+        writer follows the change stream), so writing a child under a folder that
+        was just created is refused "You do not have permission to edit this item"
+        until it lands. Every ensure_item_exists caller creates the folder to write
+        into it (the first update_wiki on a card failed this way every time), so wait,
+        bounded, until the grant is visible. Inside a transaction the item is not
+        committed yet and no grant can arrive, so there is nothing to wait for."""
+        if session_context.get() is not None:
+            return
+        access_reader = self.catalog_service.access_reader
+        for delay in self._GRANT_WAITS:
+            try:
+                await access_reader.check_item_edit_access(item_laui=str(laui), user_laui=get_user_laui())
+                return
+            except AuthorizationError:
+                await asyncio.sleep(delay)
 
     @staticmethod
     def _get_task_delta(original_task: Task, executed_task: Task) -> dict:

@@ -15,7 +15,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_mongo import PydanticObjectId
 
+from src.common.context_vars.catalog_context import get_schema_manager
 from src.common.exceptions import InvalidArgumentError, UnprocessableEntityError
+from src.core.am.api_request import Decision
 from src.core.api.common import PaginationRequest, PaginationResponse
 from src.core.catalog.config.schema.schema_manager import SchemaManager
 from src.core.catalog.item.repo import Item, ItemProjection
@@ -55,6 +57,7 @@ class CreateLinkResponse(BaseModel):
 class CreateLinkRequest(BaseModel):
     parent_laui: PydanticObjectId
     child_laui: PydanticObjectId
+    inherit: bool = True
 
 
 class FilterType(Enum):
@@ -172,12 +175,22 @@ class SearchItemsFilter(BaseModel):
     item_lauis: list[PydanticObjectId] | None = None
     project_laui: PydanticObjectId | None = None
     get_by_pk: bool | None = False
+    contains: list[str] | None = None
 
     @model_validator(mode="after")
     def coerce_fields(self):
         for key, value in self.model_dump(exclude_none=True).items():
             if key.endswith("_laui") and getattr(self, key, None):
-                setattr(self, key, PydanticObjectId(value))
+                # Declared reference fields (parent_laui, project_laui, ...) are
+                # already validated PydanticObjectIds by this point. Extra filter
+                # fields (extra="allow") reach here as raw values — some, like
+                # the AM engine's `thread_laui`/`created_by_thread_laui`, are
+                # non-catalog session ids that were never ObjectIds despite the
+                # name. Leave those as-is instead of failing the whole search.
+                try:
+                    setattr(self, key, PydanticObjectId(value))
+                except Exception:
+                    pass
             if (key.endswith("_at") or key.endswith("_date")) and getattr(self, key, None):
                 setattr(self, key, datetime.fromisoformat(value))
         return self
@@ -191,7 +204,7 @@ class SearchItemsFilter(BaseModel):
             )
         if self.get_by_pk:
             base_item_type = self.item_type.split(".")[0]
-            schema_manager = SchemaManager(item_type=base_item_type)
+            schema_manager = get_schema_manager(base_item_type)
             primary_keys = sorted(schema_manager.primary_keys)
             missing_keys = []
             pk_values_array = []
@@ -210,7 +223,7 @@ class SearchItemsFilter(BaseModel):
         if self.item_lauis:
             return {"_id": {"$in": self.item_lauis}}
 
-        item_filters = self.model_dump(exclude={"get_by_pk", "item_types"}, exclude_unset=True)
+        item_filters = self.model_dump(exclude={"get_by_pk", "item_types", "contains"}, exclude_unset=True)
         if self.item_types:
             patterns = "|".join(re.escape(t) for t in self.item_types)
             item_filters["item_type"] = {"$regex": f"^({patterns})(\\.|$)"}
@@ -227,6 +240,9 @@ class SearchItemsFilter(BaseModel):
                     pass
                 item_filters.pop("name", None)
                 item_filters["$or"] = or_clauses
+        if self.contains:
+            for key in self.contains:
+                item_filters[key] = {"$exists": True}
         item_filters["deleted_at"] = None
         return item_filters
 
@@ -258,6 +274,8 @@ class SearchRequest(BaseModel):
     link_filter: SearchLinksFilter | None = None
     pagination: PaginationRequest = PaginationRequest()
     projection: SearchItemsProjection | None = None
+    sort_by: str | None = None
+    sort_order: Literal["asc", "desc"] = "asc"
 
     @model_validator(mode="after")
     def validate_filters(self):
@@ -275,9 +293,11 @@ class SearchRequest(BaseModel):
 
     @property
     def projections_dict(self) -> dict[str, int]:
-        projections_dict = {"item_type": 1, "pk": 1}
+        projections_dict = {"item_type": 1, "pk": 1, "name": 1}
         if not self.projection:
             return projections_dict
+        if '*' in self.projection.include:
+            return {}
         if self.projection.include:
             for field in self.projection.include:
                 projections_dict[field] = 1
@@ -424,3 +444,8 @@ class SearchItemsFilter(BaseModel):
     def get_link_filters(self) -> Dict[str, Any]:
         return self.get_filters_by_type(FilterType.LINK)
 """
+
+
+class AgentActionRequest(BaseModel):
+    agent_action_laui: PydanticObjectId
+    decision: Decision

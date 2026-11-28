@@ -1,6 +1,6 @@
 {
     "columns": [
-        
+
     {
             "name": "name",
             "datatype": "string",
@@ -20,7 +20,10 @@
             "description": "Optional description of the AI session",
             "editorType": "textbox",
             "editorMonacoFormat": "text",
-            "tab": { "name": "Overview", "order": 2 }
+            "tab": { "name": "Overview", "order": 2 },
+            "encryption": {
+              "type": "random"
+            }
         },
         {
             "name": "created_item_type",
@@ -65,7 +68,10 @@
             "description": "Array of messages (prompts and responses) in the session",
             "editorType": "monaco",
             "editorMonacoFormat": "json",
-            "tab": { "name": "Overview", "order": 7 }
+            "tab": { "name": "Overview", "order": 7 },
+            "encryption": {
+              "type": "random"
+            }
         },
         {
             "name": "generated_content",
@@ -73,7 +79,10 @@
             "required": false,
             "description": "The latest generated content from the AI session",
             "editorType": "monaco",
-            "editorMonacoFormat": "json"
+            "editorMonacoFormat": "json",
+            "encryption": {
+              "type": "random"
+            }
         },
         {
             "name": "chat_laui",

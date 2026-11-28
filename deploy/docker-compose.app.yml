@@ -68,6 +68,8 @@ services:
       # otherwise the infra key-init service's generated keys/*.pem are used.
       PUBLIC_KEY: ${PUBLIC_KEY:-}
       PRIVATE_KEY: ${PRIVATE_KEY:-}
+      # Encrypts stored connection secrets; unset = keys/master_key from key-init.
+      MASTER_KEY: ${MASTER_KEY:-}
 
   celery-task-worker:
     <<: *backend-image
@@ -122,6 +124,33 @@ services:
       - leastaction_keys:/backend/keys:ro
     environment:
       <<: *backend-env
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # AM agent runs. `POST /api/v1/am/agent_task/{laui}/run` and
+  # `/thread/{id}/push` do not execute anything themselves — they mark the
+  # thread SCHEDULED and enqueue `am.execute_agent_task` on `la_agents`
+  # (src/am/client.py, src/am/config.py:AGENT_QUEUE). With nothing consuming
+  # that queue the API still answers 200 and the thread sits in `scheduled`
+  # forever, which reads from a client exactly like an agent that never
+  # replies. It runs `src.core.am.celery.app`, not `src.core.celery.app`.
+  am-agent-worker:
+    <<: *backend-image
+    user: celeryuser
+    restart: unless-stopped
+    command: >
+      .venv/bin/celery -A src.core.am.celery.app worker
+      -Q la_agents
+      --loglevel info
+      --hostname leastaction-am-agent@%h
+    working_dir: /backend
+    volumes:
+      - leastaction_logs:/logs
+      - leastaction_keys:/backend/keys:ro
+    environment:
+      <<: *backend-env
+      PYTHONFAULTHANDLER: "1"
     depends_on:
       backend:
         condition: service_healthy
@@ -189,6 +218,15 @@ services:
       ROOT_EMAIL: ${ROOT_EMAIL:-admin@example.com}
       ROOT_USERNAME: ${ROOT_USERNAME:-admin123}
       ROOT_PASSWORD: ${ROOT_PASSWORD:-admin123}
+      # Seeds the 'ClaudeApi' connection setup creates, so a seeded agent
+      # can answer on a fresh install. This service does NOT inherit
+      # *backend-env, so it has to be listed here or the key silently never
+      # lands on the connection — which reads to a client as an assistant
+      # with no API key on an install where one is plainly set.
+      CLAUDE_API_KEY: ${CLAUDE_API_KEY:-}
+      # The private Book, imported for Skill Master when given access (.env.example).
+      BOOK_GITHUB_TOKEN: ${BOOK_GITHUB_TOKEN:-}
+      BOOK_REPO_URL: ${BOOK_REPO_URL:-}
       # Optional: override the generated keypair (see backend service notes).
       PUBLIC_KEY: ${PUBLIC_KEY:-}
       PRIVATE_KEY: ${PRIVATE_KEY:-}

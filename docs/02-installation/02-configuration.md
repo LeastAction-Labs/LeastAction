@@ -47,5 +47,15 @@ the real value and protect the connection with catalog permissions. Full detail 
 
 The AI generation layer is itself a catalog `chat`/`agent` item pointing at a `connection` that holds your provider API key and model — no provider is hard-coded. See [AI overview](/path?laui=getting-started-06-ai-01-overview&itemtype=doc.file&itemname=Overview).
 
+Setup reads these from the root `.env` (see `.env.example`) for Data Desk and its connectors:
+
+| Variable | Purpose |
+|---|---|
+| `CLAUDE_API_KEY` | Fills the `ClaudeApi` connection the Data Desk agents run on. Setup only fills an empty field, so a key pasted in the UI survives a re-run. |
+| `BOOK_GITHUB_TOKEN`, `BOOK_REPO_URL`, `BOOK_DIR` | Access to the full Book (private; Chapter 14 ships). See [Skill Master and the Book](/path?laui=getting-started-06-ai-08-skill-master-and-the-book&itemtype=doc.file&itemname=Skill%20Master%20And%20The%20Book). |
+| `GOOGLE_OAUTH_*`, `GOOGLE_PICKER_API_KEY` | Gmail and Google Drive connectors. See [Google integration](/path?laui=getting-started-02-installation-04-google-integration&itemtype=doc.file&itemname=Google%20Integration). |
+| `MICROSOFT_OAUTH_*` | OneDrive connectors. See [Microsoft integration](/path?laui=getting-started-02-installation-05-microsoft-integration&itemtype=doc.file&itemname=Microsoft%20Integration). |
+| `MASTER_KEY` | Encrypts stored connection secrets. Leave it unset and `key-init` generates one into the keys volume on first install. Never change it once connections are saved, and back up the keys volume with the database: a new key cannot read secrets saved with the old one. |
+
 ## Next
 - [Production (Blue-Green)](/path?laui=getting-started-02-installation-03-production-blue-green&itemtype=doc.file&itemname=Production%20Blue%20Green) — zero-downtime deploys.

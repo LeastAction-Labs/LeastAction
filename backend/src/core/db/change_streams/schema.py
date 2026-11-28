@@ -98,6 +98,9 @@ class Link(BaseModel):
     parent_laui: PydanticObjectId | None = None
     child_laui: PydanticObjectId
     true_parent: bool
+    parent_type: str
+    child_type: str
+    inherit: bool
 
 
 class UpdateDescription(BaseModel):

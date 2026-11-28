@@ -1,7 +1,7 @@
 {
     "columns": [
-        
-        
+
+
         {
             "name": "name",
             "datatype": "string",
@@ -30,6 +30,9 @@
             "tab": {
                 "name": "Overview",
                 "order": 2
+            },
+            "encryption": {
+              "type": "random"
             }
         },
         {
@@ -39,7 +42,10 @@
             "max_length": 10000,
             "description": "Code to execute",
             "editorType": "monaco",
-            "editorMonacoFormat": "python"
+            "editorMonacoFormat": "python",
+            "encryption": {
+              "type": "random"
+            }
         },
         {
             "name": "bashblock",
@@ -48,7 +54,10 @@
             "max_length": 10000,
             "description": "Bash dependencies",
             "editorType": "monaco",
-            "editorMonacoFormat": "python"
+            "editorMonacoFormat": "python",
+            "encryption": {
+              "type": "random"
+            }
         },
         {
             "name": "connection",
@@ -57,7 +66,10 @@
             "max_length": 10000,
             "description": "LLM provider credentials \u2014 api_key, model, token_limit",
             "editorType": "monaco",
-            "editorMonacoFormat": "json"
+            "editorMonacoFormat": "json",
+            "encryption": {
+              "type": "random"
+            }
         },
         {
             "name": "version_compatibility",

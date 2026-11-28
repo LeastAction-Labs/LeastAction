@@ -8,12 +8,13 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 
 // Redirect bare "/" based on view mode preference.
-// Business users go to /explore; developers go to /path.
+// Business users go to /explore; agent users to /agents; developers to /path.
 export const Route = createFileRoute('/')({
   beforeLoad: () => {
     const mode = localStorage.getItem('la_view_mode');
+    const to = mode === 'business' ? '/explore' : mode === 'agent' ? '/agents' : '/path';
     // eslint-disable-next-line @typescript-eslint/only-throw-error
-    throw redirect({ to: mode === 'business' ? '/explore' : '/path', search: {} });
+    throw redirect({ to, search: {} });
   },
   component: () => null,
 });

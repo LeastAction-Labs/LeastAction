@@ -9,6 +9,7 @@ from fastapi import Request, Response
 from fastapi.responses import JSONResponse, Response
 from pydantic_mongo import PydanticObjectId
 
+from src.common.context_vars.thread_context import THREAD_HEADER, thread_context
 from src.common.context_vars.user_context import user_context
 from src.common.exceptions import LAException
 from src.core.ee.iam.session.service import get_session_service
@@ -28,6 +29,7 @@ async def auth_middleware(
         "/api/v1/action",
         "/api/v1/admin",
         "/api/v1/ai",
+        "/api/v1/am",
         "/api/v1/catalog/",
         "/api/v1/check/",
         "/api/v1/cron/",
@@ -63,12 +65,15 @@ async def auth_middleware(
         root_user = await user_repo.find_root_user()
         system_user = await user_repo.find_system_user()
         user = await user_repo.find_user(PydanticObjectId(claims.sub))
+        # Which agent conversation this is on behalf of, if any. Set for both hops
+        # (/mcp from the engine, /api/v1/am from an MCP tool) so downstream code can
+        # tag what it creates without the model having to pass a thread argument.
         with user_context(
             user=user,
             root_user_laui=root_user.laui if root_user else None,
             system_user_laui=system_user.laui,
             token=token,
-        ):
+        ), thread_context(request.headers.get(THREAD_HEADER)):
             return await call_next(request)
     except ValueError as e:
         return JSONResponse(

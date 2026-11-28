@@ -165,7 +165,7 @@ export default function CatalogTreeNode({
   const isMarketplaceCatalog = catalogType === CatalogType.MARKETPLACE;
 
   const hasChildren = node.children && node.children.length > 0;
-  const itemName = node.item?.data?.name || node.item?.name || 'Unnamed';
+  const itemName = node.item.folder_metadata?.alias || node.item?.data?.name || node.item?.name || 'Unnamed';
   const supportedTypes: string[] =
     (node.item as unknown as { supported_types?: string[] }).supported_types || [];
   const nonFolderSupportedTypes = supportedTypes.filter(

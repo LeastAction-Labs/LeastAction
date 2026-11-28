@@ -6,6 +6,7 @@
 from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from src.core.encrypt.schema import EncryptionType
 
 
 class DatatypeEnum(str, Enum):
@@ -21,12 +22,18 @@ class DatatypeEnum(str, Enum):
     ANY = "any"
 
 
+class EncryptionConfig(BaseModel):
+    type: EncryptionType
+    auth_tag_keys: list[str] | None = None
+
+
 class ColumnModel(BaseModel):
     model_config = ConfigDict(extra="allow")
     name: str
     datatype: DatatypeEnum
     required: bool
     enum_values: list[str] | None = None
+    encryption: EncryptionConfig | None = None
 
     @model_validator(mode="after")
     def _validate_enum(self):

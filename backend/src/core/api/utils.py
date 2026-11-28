@@ -11,7 +11,7 @@ from fastapi import Request
 from pydantic import BaseModel, ConfigDict
 
 from src.common.secrets import get_secret
-from src.core.ee.iam.auth.api_request import LoginSource
+from src.core.ee.iam.auth.api_request import Client, LoginSource
 from src.core.ee.iam.auth.credentials.credentials import Provider
 
 
@@ -20,6 +20,7 @@ class ClientRedirectParams(BaseModel):
     code: Optional[str] = None
     state: str
     login_source: LoginSource = LoginSource.NATIVE
+    email: Optional[str] = None
 
 
 class ClientRedirectQueryParams(BaseModel):
@@ -27,6 +28,7 @@ class ClientRedirectQueryParams(BaseModel):
     code: Optional[str] = None
     state: str
     provider: Provider = Provider.LEASTACTION
+    email: Optional[str] = None
 
 
 class RedirectHandler:
@@ -56,13 +58,13 @@ class RedirectHandler:
         print(f"SSO login URL: {self.sso_redirect_url}?{urlencode(query_params)}")
         return f"{self.sso_redirect_url}?{urlencode(query_params)}"
 
-    def get_frontend_login_url(self) -> str:
-        return f"{self.frontend_urls['login']}"
+    def get_frontend_login_url(self, client: Client) -> str:
+        return f"{self.frontend_urls['login']}?client={client.value}"
 
     def get_client_redirect_url(self, params: ClientRedirectParams) -> str:
         client_redirect_uri = urlsplit(params.redirect_uri)
         query_params = ClientRedirectQueryParams(
-            **params.model_dump(exclude_unset=True),
+            **params.model_dump(exclude_unset=True, exclude_none=True),
             provider=(
                 Provider.KEYCLOAK
                 if params.login_source == LoginSource.SSO

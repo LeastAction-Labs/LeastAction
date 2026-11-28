@@ -84,6 +84,8 @@ function RootComponent() {
 // beside the docked panel instead of letting it overlap.
 function AppShell({ timeZone, pathname }: { timeZone: string; pathname: string }) {
   const { reservedRight } = useChatDock();
+  let hideChatbotWidget = false
+  if(pathname.startsWith('/agents') || pathname.startsWith('/public')) hideChatbotWidget = true;
   return (
     <div
       key={timeZone}
@@ -99,8 +101,8 @@ function AppShell({ timeZone, pathname }: { timeZone: string; pathname: string }
         <Outlet />
       </main>
       {/* <SessionLogButton /> */}
-      {pathname !== '/explore' && <TourPanel />}
-      <ChatbotWidget />
+      {pathname !== '/explore' && !pathname.startsWith('/agents') && <TourPanel />}
+      {!hideChatbotWidget && <ChatbotWidget />}
     </div>
   );
 }

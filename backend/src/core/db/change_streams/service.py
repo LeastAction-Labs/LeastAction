@@ -129,6 +129,8 @@ def links_processing(change_stream: ChangeStream):
     link = Link(**link_data)
     if not link.parent_laui:
         return
+    if not link.inherit:
+        return
     return LinkPayload(
         item_laui=str(link.child_laui),
         parent_laui=str(link.parent_laui),

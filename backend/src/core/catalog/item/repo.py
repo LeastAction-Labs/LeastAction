@@ -30,14 +30,16 @@ from src.core.catalog.item.schema import (
 )
 from src.core.db.transaction import session_context
 from src.core.db.types import MongoDatabase
+from src.core.encrypt.service import EncryptionService
 from src.core.task.schema import Task
 
 
 class ItemRepository:
-    def __init__(self, db: MongoDatabase):
+    def __init__(self, db: MongoDatabase, encryption_service: EncryptionService):
         self.db = db
         self.collection_name = "items"
         self.account_laui = None
+        self.encryption_service = encryption_service
 
     async def create_index(self):
         indexes = get_indexes()
@@ -65,8 +67,9 @@ class ItemRepository:
                 created_by=PydanticObjectId(get_user_laui()),
                 last_session_id=get_session_id(),
             )
+            encryptyed_item = self.encryption_service.encrypt_item(item_db.model_dump())
             db_item = await self.db[self.collection_name].insert_one(
-                item_db.model_dump(), session=session
+                encryptyed_item, session=session
             )
             return db_item.inserted_id
         except Exception as e:
@@ -140,7 +143,7 @@ class ItemRepository:
                 )
                 raise NotFoundError(f"Item not found with laui: {item_laui}")
 
-            return Item(**item)
+            return Item(**self.encryption_service.decrypt_item(item))
 
         except Exception as e:
             error_string = traceback.format_exc()
@@ -167,12 +170,17 @@ class ItemRepository:
                 ObjectId(laui) if not isinstance(laui, ObjectId) else laui for laui in item_lauis
             ]
             query = {"_id": {"$in": normalized_lauis}}
+            if projections:
+                projections["project_laui"] = 1
             if not include_deleted:
                 query["deleted_at"] = None  # Exclude soft-deleted items
             items_cursor = self.db[self.collection_name].find(query, projections, session=session)
             items_list = await items_cursor.to_list(length=None)
 
-            return [ItemProjection(**item) for item in items_list]
+            return [
+                ItemProjection(**self.encryption_service.decrypt_item(item))
+                for item in items_list
+             ]
         except Exception as e:
             error_string = traceback.format_exc()
             log_error(
@@ -196,7 +204,7 @@ class ItemRepository:
             filter_object = {"pk": item_pk}
             db_item = await self.db[self.collection_name].find_one(filter_object, session=session)
             if db_item:
-                return Item(**db_item)
+                return Item(**self.encryption_service.decrypt_item(db_item))
             log_error(
                 "api",
                 "item_repository",
@@ -253,7 +261,7 @@ class ItemRepository:
                     f"Item not found with laui: {item_laui}",
                 )
                 raise NotFoundError(f"Item not found with laui: {item_laui}")
-            return ItemProjection(**item)
+            return ItemProjection(**self.encryption_service.decrypt_item(item))
         except Exception as e:
             error_string = traceback.format_exc()
             log_error(
@@ -276,7 +284,7 @@ class ItemRepository:
         filter: dict[str, Any],
         offset: int = 0,
         limit: int = 0,
-        projections: dict[str, int] | None = {},
+        projections: dict[str, int] = {},
         sort_by: str | None = None,
         sort_order: str | None = "asc",
     ) -> list[ItemProjection]:
@@ -284,6 +292,8 @@ class ItemRepository:
             session = session_context.get()
             sort_direction = 1 if sort_order != "desc" else -1
             sort_field = sort_by if sort_by else "created_at"
+            if projections:
+                projections["project_laui"] = 1
             items = (
                 await self.db[self.collection_name]
                 .find(filter, projections, session=session)
@@ -293,7 +303,7 @@ class ItemRepository:
                 .to_list(length=None)
             )
 
-            return [ItemProjection(**item) for item in items]
+            return [ItemProjection(**self.encryption_service.decrypt_item(item)) for item in items]
         except Exception as e:
             error_string = traceback.format_exc()
             log_error(
@@ -327,9 +337,14 @@ class ItemRepository:
                 normalized_laui = (
                     ObjectId(item.laui) if not isinstance(item.laui, ObjectId) else item.laui
                 )
+
+                update_dict = {"$set": update_item_dict | set_access_dict, "$unset": unset_access_dict}
+
+                update_dict["$set"] = self.encryption_service.encrypt_item(update_dict["$set"])
+
                 db_item = await self.db[self.collection_name].update_one(
                     {"_id": normalized_laui},
-                    {"$set": update_item_dict | set_access_dict, "$unset": unset_access_dict},
+                    update_dict,
                     session=session,
                 )
 
@@ -624,7 +639,10 @@ class ItemRepository:
             tasks_cursor = await self.db[self.collection_name].aggregate(pipeline, session=session)
             tasks_list = await tasks_cursor.to_list(length=None)
 
-            return [Task(**task) for task in tasks_list]
+            return [
+                Task(**self.encryption_service.decrypt_item(task))
+                for task in tasks_list
+            ]
         except Exception as e:
             error_string = traceback.format_exc()
             log_error(

@@ -1,7 +1,7 @@
 {
     "columns": [
-        
-        
+
+
         {
             "name": "name",
             "datatype": "string",
@@ -29,6 +29,9 @@
             "tab": {
                 "name": "Overview",
                 "order": 2
+            },
+            "encryption": {
+              "type": "random"
             }
         },
         {
@@ -43,6 +46,9 @@
             "tab": {
                 "name": "Overview",
                 "order": 3
+            },
+            "encryption": {
+              "type": "random"
             }
         },
         {
@@ -57,6 +63,9 @@
             "tab": {
                 "name": "Overview",
                 "order": 4
+            },
+            "encryption": {
+              "type": "random"
             }
         },
         {
@@ -71,6 +80,9 @@
             "tab": {
                 "name": "Overview",
                 "order": 5
+            },
+            "encryption": {
+              "type": "random"
             }
         },
         {
@@ -80,7 +92,10 @@
             "max_length": 200000,
             "description": "Code to execute",
             "editorType": "monaco",
-            "editorMonacoFormat": "python"
+            "editorMonacoFormat": "python",
+            "encryption": {
+              "type": "random"
+            }
         },
         {
             "name": "skills",
@@ -90,7 +105,10 @@
             "description": "skill to execute",
             "editorType": "monaco",
             "editorMonacoFormat": ".md",
-            "viewerType": "markdown"
+            "viewerType": "markdown",
+            "encryption": {
+              "type": "random"
+            }
         },
         {
             "name": "version_compatibility",

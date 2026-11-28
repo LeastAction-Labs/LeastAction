@@ -29,6 +29,24 @@ x-backend-image: &backend-image
 #   REDIS_URL   — read directly by change-streamer / keto writer / auth.
 #   MONGO_URI   — read by main.py (get_secret) and the change streamer.
 #   KETO_*      — read by the keto service.
+#   GOOGLE_OAUTH_* — read by AMConfig (src/core/am/config.py) for the Gmail/Drive connectors'
+#                 shared Google OAuth app. Only the `backend` API process actually needs
+#                 these (it owns the /am/connectors/oauth/google/* routes); the operators/
+#                 actions running in the Celery workers call that HTTP endpoint instead of
+#                 reading the client secret directly. Left unset, Google connectors are
+#                 simply unavailable (503) until configured — no other feature is affected.
+#   GOOGLE_PICKER_API_KEY — read by AMConfig for the Drive connector's folder picker
+#                 (GET /am/connectors/oauth/google/picker-config). Client-side-safe (referrer-
+#                 restricted in the GCP console), not a secret in the OAuth-client sense.
+#   MICROSOFT_OAUTH_* — read by AMConfig (src/core/am/config.py) for one shared Azure AD app,
+#                 used by both the OneDrive knowledge connector and the OneDrive storage
+#                 connector (backend/onboarding_setup/operators/OneDrive*), mirroring
+#                 GOOGLE_OAUTH_*. Only the `backend` API process needs these (it owns the
+#                 generic /am/connectors/oauth/{provider}/* routes, see
+#                 src/core/am/connectors/oauth/constants.py); operators/actions in the Celery
+#                 workers call that HTTP endpoint instead of reading the client secret
+#                 directly. Left unset, Microsoft connectors are simply unavailable (503)
+#                 until configured.
 # Celery broker/result URLs themselves live in config/system.yml, not here.
 x-backend-env: &backend-env
   PYTHONUNBUFFERED: "1"
@@ -38,9 +56,40 @@ x-backend-env: &backend-env
   KETO_READ_URL: http://keto:4466/relation-tuples
   KETO_WRITE_URL: http://keto:4467/admin/relation-tuples/
   MARKETPLACE_URL: ${MARKETPLACE_URL:-https://marketplace.leastactionlabs.com}
+  GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+  GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+  GOOGLE_OAUTH_REDIRECT_URI: ${GOOGLE_OAUTH_REDIRECT_URI:-}
+  GOOGLE_PICKER_API_KEY: ${GOOGLE_PICKER_API_KEY:-}
+  CLAUDE_API_KEY: ${CLAUDE_API_KEY:-}
+  # AWS Bedrock (agents on Qwen instead of Claude). Read by the QwenBedrockApi
+  # connection template at setup; unset, it falls back to its own defaults.
+  BEDROCK_QWEN_MODEL: ${BEDROCK_QWEN_MODEL:-}
+  BEDROCK_REGION: ${BEDROCK_REGION:-us-east-1}
+  BEDROCK_SERVICE_TIER: ${BEDROCK_SERVICE_TIER:-flex}
+  BEDROCK_TOKEN_LIMIT: ${BEDROCK_TOKEN_LIMIT:-8192}
+  # Copied onto the Bedrock connection. Leave empty on EC2/ECS to use the
+  # instance/task IAM role — the recommended setup.
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+  AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+  # See MICROSOFT_OAUTH_* note at the top of this block.
+  MICROSOFT_OAUTH_CLIENT_ID: ${MICROSOFT_OAUTH_CLIENT_ID:-}
+  MICROSOFT_OAUTH_CLIENT_SECRET: ${MICROSOFT_OAUTH_CLIENT_SECRET:-}
+  MICROSOFT_OAUTH_REDIRECT_URI: ${MICROSOFT_OAUTH_REDIRECT_URI:-}
+  # Gmail SMTP, read by EmailService via get_secret() — env first. Without these
+  # two the signup verification code and the TOTP mail cannot be sent at all:
+  # get_secret returns None and smtplib.login(None, None) raises, which surfaces
+  # as a 500 on POST /api/v1/signup. Host/port/secure live in config/system.yml.
+  # SMTP_PASS is a Google App Password (16 chars, no spaces), never the account
+  # password — Google stopped accepting those for SMTP in 2022.
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  AWS: ${AWS:-false}
+  EMAIL_OTP: ${EMAIL_OTP:-false}
   KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
   KEYCLOAK_REDIRECT_URL: http://localhost:8082/realms/leastaction/protocol/openid-connect/auth
   KEYCLOAK_SERVER_URL: http://keycloak:8080/
+  MASTER_KEY: ${MASTER_KEY:-}
 
 services:
   # ── Infrastructure ────────────────────────────────────────────────────────
@@ -135,6 +184,20 @@ services:
       timeout: 5s
       retries: 5
 
+  qdrant:
+    image: qdrant/qdrant:v1.9.5
+    hostname: qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   dbt-demo:
     build:
       context: ./dbt-server
@@ -200,7 +263,7 @@ services:
 
   # ── Identity Management ───────────────────────────────────────────────────
   keycloak:
-    image: quay.io/keycloak/keycloak:latest
+    image: quay.io/keycloak/keycloak:26.4  # 26.5+ needs postgres >= 14
     container_name: keycloak-dev
     command: start-dev --import-realm
     environment:
@@ -224,9 +287,10 @@ services:
         condition: service_healthy
 
   # ── Application ───────────────────────────────────────────────────────────
-  # Generate the RSA keypair used to sign JWTs, once, into a persistent volume.
-  # Runs only if the keys aren't already there — like n8n persisting its
-  # encryption key. The backend reads keys/{private,public}_key.pem at startup.
+  # Generate the RSA keypair used to sign JWTs and the MASTER_KEY that encrypts
+  # stored connection secrets, once, into a persistent volume. Each is made only
+  # if it isn't already there. The backend reads keys/{private,public}_key.pem and
+  # keys/master_key at startup; PRIVATE_KEY/PUBLIC_KEY/MASTER_KEY in .env win.
   key-init:
     image: alpine:3.20
     command: >
@@ -236,11 +300,16 @@ services:
         echo 'Generating RSA keypair...' &&
         openssl genrsa -out /keys/private_key.pem 2048 &&
         openssl rsa -in /keys/private_key.pem -pubout -out /keys/public_key.pem &&
-        chown -R 1000:1000 /keys &&
         echo 'Keys generated.';
       else
         echo 'Keys already present, skipping.';
-      fi"
+      fi &&
+      if [ ! -f /keys/master_key ]; then
+        openssl rand -base64 32 > /keys/master_key &&
+        chmod 600 /keys/master_key &&
+        echo 'Master key generated.';
+      fi &&
+      chown -R 1000:1000 /keys"
     volumes:
       - la_keys:/keys
 
@@ -267,7 +336,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      # A cold start takes ~35s (app import + catalog bootstrap); failures inside
+      # this window do not count, so dependents no longer give up on first boot.
+      start_period: 60s
     working_dir: /backend
     volumes:
       - la_logs:/logs
@@ -356,6 +427,29 @@ services:
       backend:
         condition: service_healthy
 
+  # Agent Manager (AM) worker — separate Celery app on its own queue (la_agents),
+  # same image + same Redis broker. Core's workers do not consume la_agents and
+  # core's app never imports AM. Remove this service for a Core/WM-only install.
+  am-agent-worker:
+    <<: *backend-image
+    user: celeryuser
+    restart: unless-stopped
+    command: >
+      .venv/bin/celery -A src.core.am.celery.app worker
+      -Q la_agents
+      --loglevel info
+      --hostname am-agent@%h
+    working_dir: /backend
+    volumes:
+      - la_logs:/logs
+      - la_keys:/backend/keys:ro
+    environment:
+      <<: *backend-env
+      PYTHONFAULTHANDLER: "1"
+    depends_on:
+      backend:
+        condition: service_healthy
+
   flower:
     <<: *backend-image
     restart: unless-stopped
@@ -427,12 +521,36 @@ services:
       ROOT_EMAIL: ${ROOT_EMAIL:-admin@example.com}
       ROOT_USERNAME: ${ROOT_USERNAME:-admin123}
       ROOT_PASSWORD: ${ROOT_PASSWORD:-admin123}
+      # Seeds the 'ClaudeApi' connection so agents can run immediately after
+      # a fresh `docker compose up` (setup reads it from the environment).
+      CLAUDE_API_KEY: ${CLAUDE_API_KEY:-}
+      # Same, for the 'QwenBedrockApi' connection template. This service does
+      # NOT inherit *backend-env, so these have to be listed here too or the
+      # template silently falls back to its defaults.
+      BEDROCK_QWEN_MODEL: ${BEDROCK_QWEN_MODEL:-}
+      BEDROCK_REGION: ${BEDROCK_REGION:-us-east-1}
+      BEDROCK_SERVICE_TIER: ${BEDROCK_SERVICE_TIER:-flex}
+      BEDROCK_TOKEN_LIMIT: ${BEDROCK_TOKEN_LIMIT:-8192}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      GOOGLE_OAUTH_REDIRECT_URI: ${GOOGLE_OAUTH_REDIRECT_URI:-}
+      GOOGLE_PICKER_API_KEY: ${GOOGLE_PICKER_API_KEY:-}
       # Optional: override the generated keypair (see backend service notes).
       PUBLIC_KEY: ${PUBLIC_KEY:-}
       PRIVATE_KEY: ${PRIVATE_KEY:-}
+      # The Book (private, see BOOK_* in .env.example). Setup imports it from
+      # the folder mounted at /book, else clones it with BOOK_GITHUB_TOKEN, else
+      # seeds a placeholder Book Index that says how to get it.
+      BOOK_DIR: /book
+      BOOK_GITHUB_TOKEN: ${BOOK_GITHUB_TOKEN:-}
+      BOOK_REPO_URL: ${BOOK_REPO_URL:-}
     volumes:
       - la_logs:/logs
       - la_keys:/backend/keys:ro
+      - ${BOOK_DIR:-./book}:/book:ro
     depends_on:
       backend:
         condition: service_healthy
@@ -573,5 +691,6 @@ volumes:
   mongodb_data:
   postgres_data:
   postgres_demo_data:
+  qdrant_data:
   la_logs:
   la_keys:

@@ -7,6 +7,10 @@ import asyncio
 import importlib.util
 import json
 import os
+import re
+import subprocess
+import sys
+import tempfile
 import time
 import traceback
 from datetime import UTC, datetime, timedelta
@@ -15,8 +19,10 @@ from pathlib import Path
 import requests
 from bson import ObjectId
 
+from src.common.context_vars.catalog_context import catalog_context
 from src.common.secrets import get_secret
 from src.common.utils import generate_password
+from src.core.catalog.config.catalog_loader import load_catalog_config
 from src.core.db.service import create_mongo_client
 from src.core.db.types import MongoDatabase
 from src.core.ee.iam.session.service import SessionService
@@ -260,24 +266,79 @@ async def create_item(item_body: dict) -> dict:
     url = f"{BACKEND_URL}/api/v1/catalog/create"
     if item_body.get("item_type") in ["task", "action"]:
         url = f"{BACKEND_URL}/api/v1/{item_body['item_type']}"
-    try:
-        item_response = requests.post(
-            url,
-            json=item_body,
-            headers={"Cookie": f"frontend_token={ACCESS_TOKEN}"},
-        )
-        item_response.raise_for_status()
-        time.sleep(0.1)
-        return item_response.json()
-    except requests.RequestException as e:
-        print(f"Error creating item: {e}")
-        print(f"Request payload: {json.dumps(item_body, indent=2, default=str)}")
-        if item_response is not None:
-            try:
-                print(f"Response body: {item_response.text}")
-            except Exception:
-                pass
-        raise
+
+    # The Keto owner-grant for a freshly-created parent folder is written
+    # asynchronously, so a child created immediately under it can transiently
+    # 403 ("Access denied") until that grant lands. Retry with backoff so a
+    # single seed run self-heals instead of aborting half-built.
+    max_attempts = 6
+    backoff = 0.5
+    for attempt in range(1, max_attempts + 1):
+        try:
+            item_response = requests.post(
+                url,
+                json=item_body,
+                headers={"Cookie": f"frontend_token={ACCESS_TOKEN}"},
+            )
+            item_response.raise_for_status()
+            time.sleep(0.1)
+            return item_response.json()
+        except requests.RequestException as e:
+            status = getattr(getattr(e, "response", None), "status_code", None)
+            retryable = status in (403, 401, 409, 502, 503, 504) or isinstance(
+                e, (requests.ConnectionError, requests.Timeout)
+            )
+            if retryable and attempt < max_attempts:
+                time.sleep(backoff)
+                backoff = min(backoff * 2, 4.0)
+                continue
+            print(f"Error creating item: {e}")
+            print(f"Request payload: {json.dumps(item_body, indent=2, default=str)}")
+            if item_response is not None:
+                try:
+                    print(f"Response body: {item_response.text}")
+                except Exception:
+                    pass
+            raise
+
+
+async def create_link(link_payload: dict) -> None:
+    item_response = None
+    url = f"{BACKEND_URL}/api/v1/catalog/create/link"
+
+    # The Keto owner-grant for a freshly-created parent folder is written
+    # asynchronously, so a child created immediately under it can transiently
+    # 403 ("Access denied") until that grant lands. Retry with backoff so a
+    # single seed run self-heals instead of aborting half-built.
+    max_attempts = 6
+    backoff = 0.5
+    for attempt in range(1, max_attempts + 1):
+        try:
+            link_response = requests.post(
+                url,
+                json=link_payload,
+                headers={"Cookie": f"frontend_token={ACCESS_TOKEN}"},
+            )
+            link_response.raise_for_status()
+            time.sleep(0.1)
+            return link_response.json()
+        except requests.RequestException as e:
+            status = getattr(getattr(e, "response", None), "status_code", None)
+            retryable = status in (403, 401, 409, 502, 503, 504) or isinstance(
+                e, (requests.ConnectionError, requests.Timeout)
+            )
+            if retryable and attempt < max_attempts:
+                time.sleep(backoff)
+                backoff = min(backoff * 2, 4.0)
+                continue
+            print(f"Error creating item: {e}")
+            print(f"Request payload: {json.dumps(link_payload, indent=2, default=str)}")
+            if item_response is not None:
+                try:
+                    print(f"Response body: {item_response.text}")
+                except Exception:
+                    pass
+            raise
 
 
 async def delete_item(item_laui: str, parent_laui: str) -> None:
@@ -338,7 +399,7 @@ async def get_or_create_users_folder(db, account_laui: str) -> str:
 
 
 async def get_or_create_user_folder(
-    db, users_folder_laui: str, username: str, account_laui: str
+    db, users_folder_laui: str, username: str, account_laui: str, user_laui: str | None = None
 ) -> str:
     """Create folder.user for the given username under folder.users."""
     response = await create_item(
@@ -347,6 +408,7 @@ async def get_or_create_user_folder(
             "name": username,
             "parent_laui": users_folder_laui,
             "account_laui": account_laui,
+            "access_patch": {"add": {"owners": {f"U{user_laui}": ""}}},
         }
     )
     laui = response.get("item_laui")
@@ -642,6 +704,8 @@ def build_ai_skill_item(
         "content": skill_data.get("content", ""),
         "parent_laui": parent_laui,
     }
+    if skill_data.get("learning_mode"):
+        item["learning_mode"] = skill_data["learning_mode"]
     if project_laui:
         item["project_laui"] = project_laui
     if account_laui:
@@ -698,6 +762,68 @@ ITEM_BUILDERS = {
 # ---------------------------------------------------------------------------
 
 
+SEED_FAILURES: list[tuple[str, str, str]] = []
+
+
+async def _keep_existing_connection_values(db, item_body: dict) -> dict:
+    """On a re-run, an existing connection keeps every value it has; the template only
+    fills fields that are missing or empty. Templates read secrets from the environment
+    (CLAUDE_API_KEY, ...), so re-seeding with an empty .env blanked a key pasted in the
+    UI, and template defaults reverted a model someone had changed. A key rotated in
+    .env therefore does not replace one already set: change it on the connection."""
+    existing = await find_item(
+        db,
+        {
+            "item_type": item_body["item_type"],
+            "name": item_body["name"],
+            "parent_laui": ObjectId(item_body["parent_laui"]),
+        },
+    )
+    if not existing:
+        return item_body
+    try:
+        response = requests.get(
+            f"{BACKEND_URL}/api/v1/catalog/get",
+            params={"item_laui": existing},
+            headers={"Cookie": f"frontend_token={ACCESS_TOKEN}"},
+            timeout=30,
+        )
+        response.raise_for_status()
+        current = response.json().get("content") or {}
+    except (requests.RequestException, ValueError) as e:
+        print(f"[setup] Could not read connection '{item_body['name']}' ({e}); leaving its content as it is.")
+        # An existing item is updated with only the fields sent, so leaving content
+        # out keeps what is stored.
+        return {k: v for k, v in item_body.items() if k != "content"}
+    template = item_body.get("content") or {}
+    if not isinstance(current, dict) or not isinstance(template, dict):
+        return item_body
+    kept = {k: v for k, v in current.items() if v not in ("", None)}
+    return {**item_body, "content": {**template, **kept}}
+
+
+async def _keep_existing_skill_content(db, item_body: dict) -> dict:
+    """On a re-run, an existing skill that people edit keeps its text. A ``suggest`` or
+    ``auto`` skill is filled in by the installer (the Data Desk context skills ship with
+    UNFILLED markers) and changed by approved refinements; setup runs again on every
+    upgrade, so re-sending the template wiped that work. A ``locked`` skill, or one with
+    no learning_mode, belongs to LeastAction and is still refreshed from the repo."""
+    if item_body.get("learning_mode") in (None, "", "locked"):
+        return item_body
+    existing = await find_item(
+        db,
+        {
+            "item_type": item_body["item_type"],
+            "name": item_body["name"],
+            "parent_laui": ObjectId(item_body["parent_laui"]),
+        },
+    )
+    if not existing:
+        return item_body
+    # An existing item is updated with only the fields sent.
+    return {k: v for k, v in item_body.items() if k not in ("content", "learning_mode")}
+
+
 async def _register_directory(
     db,
     dir_path: Path,
@@ -740,12 +866,17 @@ async def _register_directory(
                 account_laui=account_laui,
                 **extra_kwargs,
             )
+            if category_type == "connection":
+                item_body = await _keep_existing_connection_values(db, item_body)
+            elif category_type == "skill":
+                item_body = await _keep_existing_skill_content(db, item_body)
             response = await create_item(item_body)
             item_laui = response.get("item_laui")
             all_items[key] = item_laui
             print(f"[setup] Created {category_type} '{name}' with LAUI: {item_laui}")
         except Exception as e:
-            print(f"[setup] Warning: Failed to process {py_file}: {e}")
+            SEED_FAILURES.append((category_type, str(py_file), f"{type(e).__name__}: {e}"))
+            print(f"[setup] ERROR: Failed to seed {category_type} '{name}' from {py_file}: {e}")
             traceback.print_exc()
 
     # Recurse into subdirectories
@@ -1504,6 +1635,452 @@ async def get_or_create_workflow_config(
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# Data Desk: the agent team (Skill Master + Data Engineer) and the Book
+# ---------------------------------------------------------------------------
+
+DATA_DESK_TEAM = "Data Desk"
+
+# The Book is private: an install imports it only when it is given access.
+# BOOK_DIR (a local checkout) wins; else BOOK_GITHUB_TOKEN clones BOOK_REPO_URL.
+# Without either, setup imports the Chapter 14 bundled here (the templates Skill
+# Master writes to), and a later full import upserts onto the same items
+# (create upserts on name + parent).
+BOOK_REPO_URL = "https://github.com/LeastAction-Labs/LeastAction-FSDE-Book"
+BUNDLED_BOOK_DIR = ONBOARDING_DIR / "ai" / "book"
+# Stamped on every imported section and on the index, so the notice travels with
+# the text into each install's catalog.
+BOOK_COPYRIGHT = (
+    "© 2026 LeastAction Labs, Inc. All rights reserved. From the LeastAction Full-Stack "
+    "Data Engineering Book; not covered by LeastAction's licences (see "
+    "backend/onboarding_setup/ai/book/NOTICE.md)."
+)
+BOOK_INDEX_NAME = "Book Index"
+BOOK_SEARCH_NAME = "The Book (search)"
+BOOK_SEARCH_COLLECTION = "the_book"
+# An agent's tool result is cut at 30,000 characters (AMMCPClient._RESULT_MAX),
+# so every section document is kept well under it.
+BOOK_SECTION_MAX = 20000
+_BOOK_FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
+
+# Both agents may read anything, write a design document, and build inside an
+# approved step. create_catalog_item on a skill is always queued for a person's
+# approval (AMMCPClient._propose_skill), and run_action is approval-gated by
+# automation_mode, so nothing outward happens unreviewed.
+DATA_DESK_TOOLS = [
+    "search_catalog",
+    "get_catalog_item",
+    "get_children",
+    "get_item_by_pk",
+    "list_docs",
+    "get_doc",
+    "get_task_status",
+    "get_task_history",
+    "get_task_logs",
+    "list_session_log_files",
+    "read_log_file",
+    "inspect_data",
+    "search_marketplace",
+    "get_marketplace_item",
+    "search_wiki",
+    "update_wiki",
+    "refine_skill",
+    "create_catalog_item",
+    "create_task",
+    "run_task",
+    "reset_task",
+    "run_action",
+]
+
+
+def _scrub(text: str, secret: str) -> str:
+    return text.replace(secret, "***") if secret else text
+
+
+def _find_book_root(path: Path) -> Path | None:
+    """The folder holding the chapter files (``NN DOMAIN # Title.md``)."""
+    candidates = [path, *sorted(p for p in path.rglob("*") if p.is_dir() and ".git" not in p.parts)]
+    for folder in candidates:
+        if any(folder.glob("[0-9][0-9] *.md")):
+            return folder
+    return None
+
+
+def _book_source() -> tuple[Path | None, str]:
+    """Where to read the Book from, and a label for it; ``(None, reason)`` if nowhere."""
+    book_dir = os.getenv("BOOK_DIR", "").strip()
+    if book_dir:
+        root = _find_book_root(Path(book_dir)) if Path(book_dir).is_dir() else None
+        if root:
+            return root, f"local checkout ({book_dir})"
+        if Path(book_dir).is_dir() and any(Path(book_dir).iterdir()):
+            print(f"[setup] BOOK_DIR={book_dir} holds no Book chapters; ignoring it.")
+    token = os.getenv("BOOK_GITHUB_TOKEN", "").strip()
+    url = os.getenv("BOOK_REPO_URL", "").strip() or BOOK_REPO_URL
+    if not token:
+        return None, "BOOK_DIR and BOOK_GITHUB_TOKEN are not set"
+    dest = Path(tempfile.mkdtemp(prefix="book-"))
+    authed = url.replace("https://", f"https://x-access-token:{token}@", 1)
+    try:
+        subprocess.run(
+            ["git", "clone", "--depth", "1", "--quiet", authed, str(dest)],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=300,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        )
+    except (subprocess.SubprocessError, OSError) as e:
+        detail = (getattr(e, "stderr", None) or "").strip() or type(e).__name__
+        print(f"[setup] Could not clone the Book from {url}: {_scrub(detail, token)}")
+        return None, f"cloning {url} failed"
+    root = _find_book_root(dest)
+    return (root, url) if root else (None, f"{url} holds no Book chapters")
+
+
+def _book_chapters(root: Path) -> list[dict]:
+    """The chapters plus the glossary, with their front matter. The chapter
+    template, the generated single-file build and the images are not read."""
+    files = sorted(root.glob("[0-9][0-9] *.md"))
+    if (root / "GLOSSARY.md").is_file():
+        files.append(root / "GLOSSARY.md")
+    chapters = []
+    for f in files:
+        text = f.read_text(encoding="utf-8").replace("\r\n", "\n")
+        meta: dict = {}
+        m = _BOOK_FRONT_MATTER.match(text)
+        if m:
+            for line in m.group(1).splitlines():
+                key, _, value = line.partition(":")
+                meta[key.strip()] = value.strip()
+            text = text[m.end() :]
+        stem = f.name[: -len(".md")]
+        number, _, rest = stem.partition(" ")
+        if not number.isdigit():
+            number, rest = "GL", "GLOSSARY # Glossary"
+        domain, _, title = rest.partition(" # ")
+        chapters.append(
+            {
+                "file": f.name,
+                "number": str(meta.get("chapter") or number).zfill(2) if number.isdigit() else number,
+                "domain": meta.get("domain") or domain or stem,
+                "title": meta.get("title") or title or stem,
+                "status": meta.get("status") or "written",
+                "topics": meta.get("topics", "").strip("[] "),
+                "body": text,
+            }
+        )
+    return chapters
+
+
+def _book_sections(body: str) -> list[tuple[str, str]]:
+    """Split a chapter at its ``## `` headings. ``##`` inside a fenced block is
+    not a heading: Chapter 14's templates are fences full of ``## 1.`` lines. A
+    section longer than BOOK_SECTION_MAX is split at paragraph breaks into parts."""
+    sections: list[tuple[str, str]] = []
+    title, buf, fence = "Introduction", [], False
+    for line in body.splitlines(keepends=True):
+        if line.lstrip().startswith(("```", "~~~")):
+            fence = not fence
+        if not fence and line.startswith("## "):
+            if "".join(buf).strip():
+                sections.append((title, "".join(buf)))
+            title, buf = line[3:].strip(), [line]
+        else:
+            buf.append(line)
+    if "".join(buf).strip():
+        sections.append((title, "".join(buf)))
+
+    out: list[tuple[str, str]] = []
+    for title, text in sections:
+        if len(text) <= BOOK_SECTION_MAX:
+            out.append((title, text))
+            continue
+        parts, cur = [], ""
+        for para in text.split("\n\n"):
+            while len(para) > BOOK_SECTION_MAX:
+                parts.append(para[:BOOK_SECTION_MAX])
+                para = para[BOOK_SECTION_MAX:]
+            if cur and len(cur) + len(para) + 2 > BOOK_SECTION_MAX:
+                parts.append(cur)
+                cur = ""
+            cur = f"{cur}\n\n{para}" if cur else para
+        if cur:
+            parts.append(cur)
+        out.extend((f"{title} (part {i} of {len(parts)})", p) for i, p in enumerate(parts, 1))
+    return out
+
+
+def _book_access(reason: str) -> str:
+    """How to install the whole Book, for the Book Index."""
+    url = os.getenv("BOOK_REPO_URL", "").strip() or BOOK_REPO_URL
+    return f"""Chapters 1 to 13 and the glossary are kept in a private repository: {url}. Ask
+LeastAction Labs for access. To install them, set one of these in `.env` and run setup again
+(`docker compose run --rm setup-helper`):
+
+- `BOOK_GITHUB_TOKEN`: a GitHub token that can read the repository. Setup clones it.
+- `BOOK_DIR`: a folder holding a local checkout, mounted into the setup container.
+
+Setup then imports every chapter into this folder and rewrites this index in place.
+Not installed because: {reason}.
+"""
+
+
+def _ingest_book_search(team_laui: str, documents: list[dict]) -> str | None:
+    """Vectorise the whole Book into one searchable knowledge card (search_wiki),
+    reusing the AM ingest path. Returns the card's laui, or None if it failed."""
+    try:
+        response = requests.post(
+            f"{BACKEND_URL}/api/v1/am/wiki/ingest",
+            json={
+                "name": BOOK_SEARCH_NAME,
+                "documents": documents,
+                "collection_name": BOOK_SEARCH_COLLECTION,
+                "team_laui": team_laui,
+                "recreate": True,
+                "source": "book",
+            },
+            headers={"Cookie": f"frontend_token={ACCESS_TOKEN}"},
+            timeout=900,
+        )
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError) as e:
+        print(f"[setup] Book search index failed: {e}")
+        return None
+    if data.get("error"):
+        print(f"[setup] Book search index failed: {data['error']}")
+        return None
+    print(f"[setup] Book search index: {data.get('chunk_count')} chunks in '{BOOK_SEARCH_COLLECTION}'")
+    return data.get("wiki_laui")
+
+
+async def seed_book(team_laui: str, knowledge_laui: str, base: dict) -> str | None:
+    """Import the Book into the team's Knowledge folder and write the Book Index
+    last, from the documents actually created. Returns the Book Index laui."""
+    root, source = _book_source()
+    missing = None  # why only the bundled chapter is installed
+    if root is None and _find_book_root(BUNDLED_BOOK_DIR):
+        missing, root, source = source, BUNDLED_BOOK_DIR, "the Chapter 14 bundled with LeastAction"
+    index_doc = {
+        "item_type": "doc_wiki",
+        "name": BOOK_INDEX_NAME,
+        "parent_laui": knowledge_laui,
+        **base,
+        "kind": "knowledge",
+        "status": "done",
+        "source": "book",
+        "team_laui": team_laui,
+    }
+    if root is None:
+        print(f"[setup] The Book is not installed ({source}); seeding the Book Index placeholder.")
+        index_doc["body"] = "# Book Index: the Book is not installed\n\n" + _book_access(source)
+        index_doc["summary"] = "The Book is not installed. This page says how to get it."
+        return (await create_item(index_doc)).get("item_laui")
+
+    book_folder = (
+        await create_item(
+            {
+                "item_type": "folder.ai",
+                "name": "The Book",
+                "parent_laui": knowledge_laui,
+                **base,
+                "description": "The Book, one document per section. Start at the Book Index.",
+            }
+        )
+    ).get("item_laui")
+
+    chapters = _book_chapters(root)
+    index_parts: list[str] = []
+    search_docs: list[dict] = []
+    for chapter in chapters:
+        label = f"{chapter['number']} {chapter['domain']}"
+        folder = (
+            await create_item(
+                {
+                    "item_type": "folder.ai",
+                    "name": f"{label} - {chapter['title']}".replace("/", "-")[:255],
+                    "parent_laui": book_folder,
+                    **base,
+                    "description": f"status: {chapter['status']}. Topics: {chapter['topics'] or 'none listed'}",
+                }
+            )
+        ).get("item_laui")
+        lines = [f"\n## {label} - {chapter['title']} ({chapter['status']})"]
+        if chapter["topics"]:
+            lines.append(f"Topics: {chapter['topics']}")
+        for i, (title, text) in enumerate(_book_sections(chapter["body"])):
+            name = f"Book {label} §{i:02d} {title}".replace("/", "-")[:255]
+            laui = (
+                await create_item(
+                    {
+                        "item_type": "doc_wiki",
+                        "name": name,
+                        "parent_laui": folder,
+                        **base,
+                        "kind": "knowledge",
+                        "status": "done",
+                        "source": "book",
+                        "source_ref": f"{chapter['file']}#{i}",
+                        "team_laui": team_laui,
+                        "summary": f"The Book, chapter {label}: {title}",
+                        "body": f"{text.rstrip()}\n\n---\n{BOOK_COPYRIGHT}\n",
+                    }
+                )
+            ).get("item_laui")
+            lines.append(f"- §{i:02d} {title} · `{laui}` · {len(text) // 1000 + 1}k")
+            search_docs.append({"key": name, "text": text})
+        index_parts.extend(lines)
+        print(f"[setup] Book {label}: {len(lines) - 1} sections")
+
+    search_laui = _ingest_book_search(team_laui, search_docs)
+    search_line = (
+        f'Search the whole Book: `search_wiki(wiki_laui="{search_laui}", query=...)`.'
+        if search_laui
+        else "The search card could not be built; read sections by laui."
+    )
+    partial = (
+        "\n**Only Chapter 14 is installed.** Its templates cite topics in other chapters (STD, APX, ING, ...);\n"
+        "those are not available here, so say so once and list what they would have decided as open questions.\n\n"
+        + _book_access(missing)
+        if missing
+        else ""
+    )
+    index_doc["body"] = (
+        "# Book Index\n\n"
+        "The data-engineering standard Skill Master writes against. Read one section with\n"
+        f"`get_catalog_item(<laui>)`; never read a whole chapter. {search_line}\n"
+        "Chapter 14 (TMP) holds the templates. A chapter marked draft is unfinished: do not cite it as settled.\n\n"
+        f"Imported from {source} on {datetime.now(UTC).date().isoformat()}; "
+        f"{len(chapters)} chapters, {len(search_docs)} sections.\n{partial}" + "\n".join(index_parts) + "\n"
+        f"\n---\n{BOOK_COPYRIGHT}\n"
+    )
+    index_doc["summary"] = f"Index of the Book: {len(chapters)} chapters, {len(search_docs)} sections."
+    index_laui = (await create_item(index_doc)).get("item_laui")
+    print(f"[setup] Book imported from {source}: {len(search_docs)} sections, index {index_laui}")
+    return index_laui
+
+
+async def seed_data_desk(active_db, ai_folder_laui: str, skill_items: dict, project_laui: str, account_laui: str):
+    """The Data Desk team: Skill Master, which turns new source data into an
+    approved design and writes skills, and Data Engineer, the agent that owns the
+    pipelines and receives those skills. Plus the Book in the team's Knowledge
+    folder. Skill text lives in onboarding_setup/ai/skills/skills/DataDesk/."""
+    base = {"project_laui": project_laui, "account_laui": account_laui}
+
+    def skill(name: str) -> str:
+        laui = skill_items.get(f"skills/DataDesk/{name}.md")
+        if not laui:
+            raise RuntimeError(f"skill DataDesk/{name}.md was not registered")
+        return laui
+
+    connection = await find_item(active_db, {"item_type": "connection.anthropic", "name": "ClaudeApi"})
+    if not connection:
+        raise RuntimeError("no ClaudeApi connection to run the agents on")
+
+    team = (
+        await create_item(
+            {
+                "item_type": "folder.agent_team",
+                "name": DATA_DESK_TEAM,
+                "parent_laui": ai_folder_laui,
+                **base,
+                "description": "Skill Master onboards new source data into an approved design; Data Engineer owns the pipelines.",
+            }
+        )
+    ).get("item_laui")
+    knowledge = (
+        await create_item(
+            {
+                "item_type": "folder.ai",
+                "name": "Knowledge",
+                "parent_laui": team,
+                **base,
+                "description": "The Book (the standard Skill Master writes against) and the team's knowledge.",
+            }
+        )
+    ).get("item_laui")
+    try:
+        await seed_book(team, knowledge, base)
+    except Exception as e:
+        SEED_FAILURES.append(("book", "seed_book", f"{type(e).__name__}: {e}"))
+        print(f"[setup] ERROR: Book import failed: {e}")
+        traceback.print_exc()
+
+    # The run_model both agents use: the bundled Claude agent_task template.
+    template = load_module_from_file(ONBOARDING_DIR / "ai" / "agent_task" / "Anthropic" / "ClaudeAgent.py")
+    agent = {
+        "item_type": "agent_task",
+        "parent_laui": team,
+        **base,
+        "connection_laui": connection,
+        "mcp_tools": True,
+        "auto_memory_enabled": True,
+        "engine": "legacy",
+        "automation_mode": "manual_confirmation",
+        "tool_allowlist": [{"name": t} for t in DATA_DESK_TOOLS],
+        "codeblock": template.codeblock,
+        "bashblock": template.bashblock,
+        "tool_timeout_seconds": 180,
+        "max_wall_seconds": 1800,
+        "max_total_wall_seconds": 36000,
+        "idle_timeout_seconds": 1800,
+        "push_rate_limit_per_min": 6,
+        "cost_ceiling_thread_usd": 5,
+    }
+
+    async def seed_agent(body: dict) -> str | None:
+        # Setup runs again on every upgrade. An agent that exists belongs to its owner
+        # (model connection, automation mode, limits, skills), so it is left as it is.
+        existing = await find_item(
+            active_db,
+            {"item_type": "agent_task", "name": body["name"], "parent_laui": ObjectId(team)},
+        )
+        if existing:
+            print(f"[setup] Agent '{body['name']}' exists; keeping its settings.")
+            return existing
+        return (await create_item(body)).get("item_laui")
+
+    guide = skill("am_operating_guide")
+    data_engineer_role = skill("data_engineer")
+    data_engineer = await seed_agent(
+        {
+            **agent,
+            "name": "Data Engineer",
+            "description": "Owns this workspace's pipelines: builds approved design steps, operates and debugs what runs.",
+            "skill_laui": data_engineer_role,
+            "skill_lauis": [
+                data_engineer_role,
+                guide,
+                skill("infra_and_stack"),
+                skill("connections_and_access"),
+                skill("naming_and_conventions"),
+                skill("domain_and_measures"),
+            ],
+            "max_turns": 50,
+            "max_tool_calls": 100,
+            "tags": ["data-desk", "data-engineer"],
+        }
+    )
+    master_role = skill("skill_master")
+    # The ceilings sit one notch above the Deep budget the role skill sets
+    # (80 tool calls), so a run that obeys the skill never hits the cap.
+    skill_master = await seed_agent(
+        {
+            **agent,
+            "name": "Skill Master",
+            "description": "Point it at new source data: it proposes the ingestion, model, pipeline, checks, alarms and reports as one design you approve step by step, then writes Data Engineer's skills for approval.",
+            "skill_laui": master_role,
+            "skill_lauis": [master_role, guide, skill("pipeline_skill_template")],
+            "max_turns": 40,
+            "max_tool_calls": 90,
+            "tags": ["data-desk", "skill-master"],
+        }
+    )
+    print(f"[setup] Data Desk team {team}: Data Engineer {data_engineer}, Skill Master {skill_master}")
+    return team
+
+
 async def setup():
     """
     Setup: always creates all items on every run, regardless of whether they
@@ -1544,6 +2121,7 @@ async def setup():
     await get_or_create_trash_folder(active_db, account_laui)
     users_folder_laui = await get_or_create_users_folder(active_db, account_laui)
     await get_or_create_user_folder(active_db, users_folder_laui, "System", account_laui)
+    await get_or_create_user_folder(active_db, users_folder_laui, get_secret("ROOT_USERNAME"), account_laui, root_user_laui)
     project_laui = await get_or_create_project_folder(active_db, account_laui)
     folders = await get_or_create_organizational_folders(active_db, project_laui, account_laui)
 
@@ -1673,6 +2251,14 @@ async def setup():
         account_laui=account_laui,
     )
 
+    print("\n--- Data Desk ---")
+    try:
+        await seed_data_desk(active_db, folders["ai"], skill_items, project_laui, account_laui)
+    except Exception as e:
+        SEED_FAILURES.append(("agent_team", DATA_DESK_TEAM, f"{type(e).__name__}: {e}"))
+        print(f"[setup] ERROR: Data Desk seeding failed: {e}")
+        traceback.print_exc()
+
     print("\n" + "=" * 60)
     print("SETUP SUMMARY")
     print("=" * 60)
@@ -1684,17 +2270,29 @@ async def setup():
         print(f"\n  {category_type}s:")
         for name, laui in items.items():
             print(f"    {name}: {laui}")
+    if SEED_FAILURES:
+        print("\n  !! ITEMS THAT FAILED TO SEED — these are MISSING from the catalog:")
+        for category_type, path, error in SEED_FAILURES:
+            print(f"    [{category_type}] {path}\n        {error}")
     print("=" * 60 + "\n")
 
 
 async def setup_with_retry(max_retries: int = 2):
+    if os.getenv("EARLY_RETURN") == "true":
+        return
     for attempt in range(max_retries):
         try:
-            await setup()
-            print(f"\n{'=' * 60}")
-            print("SETUP COMPLETED SUCCESSFULLY!")
-            print(f"{'=' * 60}")
-            return
+            catalog_config = load_catalog_config()
+            with catalog_context(config=catalog_config):
+                await setup()
+                print(f"\n{'=' * 60}")
+                if SEED_FAILURES:
+                    print(f"SETUP COMPLETED WITH {len(SEED_FAILURES)} FAILED ITEM(S)")
+                    for category_type, path, error in SEED_FAILURES:
+                        print(f"  [{category_type}] {path}: {error}")
+                print("SETUP COMPLETED SUCCESSFULLY!")
+                print(f"{'=' * 60}")
+                return
         except Exception as e:
             print(f"\n{'=' * 60}")
             print(f"Attempt {attempt + 1}/{max_retries} failed: {e}")
@@ -1711,3 +2309,5 @@ async def setup_with_retry(max_retries: int = 2):
 
 if __name__ == "__main__":
     asyncio.run(setup_with_retry())
+    # if SEED_FAILURES:
+    #     sys.exit(f"[setup] {len(SEED_FAILURES)} item(s) failed to seed — see the summary above.")

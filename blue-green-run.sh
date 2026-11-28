@@ -356,6 +356,14 @@ drain_old() {
     drain_worker_soft "$slot" celery-task-worker
     drain_worker_soft "$slot" celery-action-worker
 
+    # The AM agent worker drains last and gets the same graceful treatment. Its
+    # in-flight task is a live agent turn someone is watching in a chat window,
+    # so a hard kill loses the reply mid-sentence and leaves the thread stuck in
+    # `running` until the stale-heartbeat reconciler moves it to `error`. It is
+    # last because an agent turn calls back into the API for its catalog reads,
+    # and by this point traffic already belongs to the new slot.
+    drain_worker_soft "$slot" am-agent-worker
+
     log "Removing old slot leastaction-$slot..."
     app_compose "$slot" down --remove-orphans
     log "Old slot removed (image leastaction-backend:$slot kept for rollback; run 'docker image prune' to reclaim space)"

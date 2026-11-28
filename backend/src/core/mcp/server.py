@@ -12,6 +12,7 @@ from typing import Any
 from fastmcp import FastMCP
 
 from src.common.context_vars.session_context import generate_session_id
+from src.common.context_vars.thread_context import stamp_thread_provenance
 from src.core.ai.prompts import AGENT_SYSTEM_PROMPT
 from src.core.dataplane.executors import (
     _ROW_LIMIT,
@@ -57,6 +58,39 @@ async def _resolve_connection_via_api(connection_laui: str) -> tuple[str, dict]:
     return item_type, data
 
 
+# Item fields not worth an agent's context. ``body`` is the stored file ITSELF,
+# base64-encoded — up to 500 KB of it (``am.storage.util.BODY_MAX``), which is
+# ~125k tokens spent on a payload no model can read. Every item type's
+# ``projection_fields`` already leaves it out, so search and children replies
+# never carried it; ``/catalog/get`` returns the raw item by design, and this
+# tool was a bare passthrough of that. An agent that wants what a document SAYS
+# searches it with search_wiki; the bytes are for the server.
+#
+# Only a stored file is opaque. A deliverable version, a plan or a knowledge
+# document keeps its markdown in ``body`` with no ``content_type`` (and an
+# inline copy whose original was too big keeps its extracted text as
+# text/plain), so those pass through: they are the text the agent must read.
+_OPAQUE_ITEM_FIELDS = ("body",)
+
+
+def _holds_file_bytes(item: dict) -> bool:
+    content_type = str(item.get("content_type") or "").lower()
+    return bool(content_type) and not content_type.startswith("text/")
+
+
+def _drop_opaque_fields(item: Any) -> Any:
+    """Swap an item's binary payloads for a line saying how to read the document."""
+    if not isinstance(item, dict) or not _holds_file_bytes(item):
+        return item
+    for field in _OPAQUE_ITEM_FIELDS:
+        if item.get(field):
+            item[field] = (
+                f"<{field} omitted: the stored file itself, base64-encoded. "
+                "Call search_wiki(wiki_laui, query) to read what it says.>"
+            )
+    return item
+
+
 # Native LeastAction platform tools (proxy the catalog API via mcp_api), plus the
 # cross-cloud inspect_data SQL tool. Per-cloud service tools are added below from
 # the executor/azure tables so the registry and admin UI can group them.
@@ -76,7 +110,6 @@ _LEASTACTION_TOOLS = [
     "create_link",
     "delete_item",
     "restore_item",
-    "update_task",
     "create_task",
     "run_task",
     "create_action",
@@ -251,7 +284,9 @@ def create_mcp_server(orchestrator, proxy: McpProxyManager | None = None) -> Fas
         """Get a single item's full details by its LAUI (unique identifier)."""
         if err := _check_tool_access("get_catalog_item"):
             return err
-        return await mcp_api("GET", "catalog/get", params={"item_laui": item_laui})
+        return _drop_opaque_fields(
+            await mcp_api("GET", "catalog/get", params={"item_laui": item_laui})
+        )
 
     @mcp.tool()
     async def get_item_by_pk(
@@ -345,29 +380,47 @@ def create_mcp_server(orchestrator, proxy: McpProxyManager | None = None) -> Fas
         parent_laui: str,
         extra_fields: dict | None = None,
     ) -> dict:
-        """Create a new catalog item. BEFORE calling this, read the creation rules:
-        get_doc(path="item_creation_rules.md", category="ai_prompts") for naming, required fields, code signatures, validation, and examples.
-        Also call get_item_schema(item_type) to see all available fields.
+        """Create a new catalog item.
 
         name: item name — operators must end with .operator, actions with .action, usecases with .usecase
-        item_type: e.g. task, operator, operator.python, action, connection, payload, config, folder.workflow, skill
+        item_type: e.g. task, operator, operator.python, action, connection, payload, config, folder.workflow, skill, doc_wiki
         parent_laui: LAUI of the parent folder/item
         extra_fields: additional fields as a flat dict (codeblock, bashblock, description, operator_laui, etc.)
 
-        Quick summary (full rules in item_creation_rules.md):
+        Required per type:
         - Operators need codeblock with main.py (4 functions: initialize, run, check_completion, finish) + bashblock
         - Actions need codeblock with main.py (1 function: def run(obj, **kwargs) -> bool) + bashblock
         - Tasks need project_laui, account_laui, operator_laui, connection_laui
+        - doc_wiki needs project_laui and account_laui; leave them out and they are
+          taken from parent_laui's own. Set ``kind``: "knowledge" for text that is
+          only read and searched. Put the document itself in ``body``.
         - All code is validated: no async, no subprocess/pickle/threading, no logging module, no secret leaks
+
+        For anything beyond the above — naming rules, code signatures, worked
+        examples — read get_doc(path="item_creation_rules.md", category="ai_prompts")
+        and get_item_schema(item_type) IF you have those tools. Do not stop to ask
+        the user for a field you were not given: name the field you are missing.
         """
         if err := _check_tool_access("create_catalog_item"):
             return err
-        payload = {
+        payload = stamp_thread_provenance({
             "name": name,
             "item_type": item_type,
             "parent_laui": parent_laui,
             **(extra_fields or {}),
-        }
+        })
+        # project_laui/account_laui are not inferred server-side, and every other
+        # caller (wiki.ingest, wiki.manage, the frontend's uploadReferenceFile)
+        # resolves them the same way: off the parent folder. Doing it here too
+        # means an agent that was given a parent and nothing else can create,
+        # instead of stopping mid-run to ask the user for a project id it has no
+        # tool to look up.
+        if not all(payload.get(k) for k in ("project_laui", "account_laui")):
+            parent = await mcp_api("GET", "catalog/get", params={"item_laui": parent_laui})
+            if isinstance(parent, dict):
+                for k in ("project_laui", "account_laui"):
+                    if not payload.get(k) and parent.get(k):
+                        payload[k] = parent[k]
         return await mcp_api("POST", "catalog/create", json=payload)
 
     @mcp.tool()
@@ -836,7 +889,8 @@ def create_mcp_server(orchestrator, proxy: McpProxyManager | None = None) -> Fas
         sql: SELECT or WITH query — INSERT/UPDATE/DELETE/DDL are blocked; session is read-only
 
         Supported connection types: PostgreSQL, MySQL, AWS Athena, AWS Redshift,
-        BigQuery, S3 (connection.s3), GCS (connection.gcs), Azure Blob (connection.azure)
+        BigQuery, S3 (connection.AWS, read with DuckDB), GCS (connection.gcp), Azure Blob
+        (connection.azure)
 
         Returns: {"columns": [...], "rows": [[...], ...], "row_count": N, "truncated": bool}
         Max 10,000 rows. Returns error dict on connection failure or SQL error.
@@ -899,7 +953,14 @@ def create_mcp_server(orchestrator, proxy: McpProxyManager | None = None) -> Fas
 
         action_laui: LAUI of an existing action to execute
         item_type: action type (default 'action')
-        connection_laui: optional connection to use for the action
+        connection_laui: the connection the action authenticates through. Every
+            third-party service is a ``connection.<service>`` catalog item — e.g.
+            GitHub is ``connection.github``, Jira ``connection.jira``, Slack
+            ``connection.slack``, Gmail ``connection.gmail``, Drive
+            ``connection.gdrive``. Find the right one with
+            ``search_catalog(item_type="connection.<service>")`` (or
+            ``item_type="connection"`` to list them all) and pass its laui — do not
+            ask the user which connection to use; resolve it from the catalog.
         action_variables: optional variables to pass to the action
 
         Returns a dict that always includes a `session_id` — the id this run's logs
@@ -1021,6 +1082,17 @@ def create_mcp_server(orchestrator, proxy: McpProxyManager | None = None) -> Fas
             return convert_objectid_to_str(resp.json())
         except Exception as e:
             return {"error": str(e)}
+
+    # Optional Agent Manager (AM) tools. The ONLY place the MCP server
+    # references AM, and it is guarded: a Core/WM-only install (no `src.core.am`
+    # package) simply skips it. AM tools call the /api/v1/am HTTP endpoints via
+    # `mcp_api`, so there is no Python import of AM internals here.
+    try:
+        from src.core.am.mcp.tools import register_am_tools
+
+        register_am_tools(mcp, ALL_MCP_TOOLS, _check_tool_access)
+    except ImportError:
+        pass
 
     # ── Cloud per-service tools (one tool per service, gated individually) ──────
     # Generated from the server/service tables so each registers under its own

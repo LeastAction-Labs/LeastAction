@@ -33,6 +33,7 @@ class SchemaManager:
             self.user_update_fields = set(self._schema_model.user_update_fields)
             self.system_update_fields = set(self._schema_model.system_update_fields)
             self.CreateItemRequest_model = model_creator.create_item_model(self._schema_model)
+            self.encryption_dict = {column.name: column.encryption for column in self._schema_model.columns if column.encryption}
 
         except SchemaError as e:
             log_error(

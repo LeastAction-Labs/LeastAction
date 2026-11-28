@@ -30,3 +30,9 @@ backend/tokens/access_token.txt
 deploy/.runtime/
 deploy/.deploy_state
 !deploy/.env.example
+
+# The Book (private; see BOOK_* in .env.example). A local checkout setup can import.
+/book/
+
+# Internal planning docs (private: names, paths, live ids). Never commit.
+/plans/

@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch {
           setAuthState({
             isAuthenticated: true,
-            user: null,
+            user: user,
             isAdmin: false,
             systemAttributes: null,
           });
@@ -103,31 +103,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          height: '100vh',
-          backgroundColor: 'var(--bg-primary, #fff)',
-          color: 'var(--text-primary, #333)',
-          flexDirection: 'column',
-          gap: '16px',
-        }}
-      >
         <div
           style={{
-            width: '36px',
-            height: '36px',
-            border: '3px solid currentColor',
-            borderTopColor: 'transparent',
-            borderRadius: '50%',
-            animation: 'spin 0.8s linear infinite',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            height: '100vh',
+            backgroundColor: '#ffffff',
           }}
-        />
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-      </div>
-    );
+        >
+          <div
+            style={{
+              width: '32px',
+              height: '32px',
+              border: '3px solid #e5e7eb',
+              borderTopColor: '#6b7280',
+              borderRadius: '50%',
+              animation: 'spin 0.8s linear infinite',
+            }}
+          />
+          <style>{`
+            @keyframes spin {
+              to {
+                transform: rotate(360deg);
+              }
+            }
+          `}</style>
+        </div>
+      );
   }
 
   return (

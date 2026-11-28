@@ -1,7 +1,7 @@
 {
     "columns": [
-        
-        
+
+
         {
             "name": "name",
             "datatype": "string",
@@ -19,7 +19,10 @@
             "max_length": 1000,
             "description": "Optional report description",
             "editorType": "textbox",
-            "editorMonacoFormat": "text"
+            "editorMonacoFormat": "text",
+            "encryption": {
+              "type": "random"
+            }
         },
         {
             "name": "connection_laui",
@@ -56,7 +59,10 @@
             "max_length": 2000,
             "description": "Recent notes or context about this report — shown to users in the viewer",
             "editorType": "textbox",
-            "editorMonacoFormat": "text"
+            "editorMonacoFormat": "text",
+            "encryption": {
+              "type": "random"
+            }
         },
         {
             "name": "tags",

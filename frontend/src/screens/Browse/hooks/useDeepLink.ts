@@ -7,7 +7,7 @@
  */
 import { startTransition, useEffect, useRef } from 'react';
 
-import type { CatalogItem, CatalogNode } from '@/components/browse/types';
+import type { CatalogItem, CatalogNode, Pagination } from '@/components/browse/types';
 import { useCatalog } from '@/contexts/CatalogContext';
 import { CatalogType, useGlobal } from '@/contexts/GlobalContext';
 import {
@@ -78,6 +78,7 @@ export function useDeepLink({
     setLastFilterType,
     setLastFilteredFromItem,
     setItemNotFound,
+    setChildrenPagination
   } = catalogState;
 
   const isMarketplaceCatalog = catalogType === CatalogType.MARKETPLACE;
@@ -193,6 +194,8 @@ export function useDeepLink({
           laui: targetItem.laui,
           name: targetItem.name,
           item_type: targetItem.item_type,
+          // Carried so ItemDetails can pick the right doc_wiki viewer.
+          kind: (targetItem as { kind?: string }).kind,
           permission: targetItem.permission ?? 'view',
           supported_types: targetItem.supported_types,
           deleted_at: targetItem.deleted_at ?? undefined,
@@ -238,7 +241,7 @@ export function useDeepLink({
         // Fetch all children in parallel — none of these calls depend on each other
         const fetchChildren = ({ id, perm }: { id: string; perm: string }) =>
           getChildCatalogNodes(id, perm, isMarketplaceCatalog, 1, 10, 'folder').then(
-            ({ items }) => ({ id, items }),
+            ({ items, pagination }) => ({ id, items, pagination }),
           );
         const fetchResults = await Promise.all(nodesToFetch.map(fetchChildren));
 
@@ -250,6 +253,12 @@ export function useDeepLink({
           loadedIds.add(id);
         }
 
+        // pagination state
+        const childrenPagination = fetchResults.reduce((acc, { id, pagination }) => {
+          acc[id] = pagination;
+          return acc;
+        }, {} as Record<string, Pagination>);
+
         // Path from root to current context (folder or filter parent) for breadcrumb; include target for non-folder
         const pathItems = ancestorsOrdered.map((n) => n.item);
         const breadcrumbPathForView = itemtype.startsWith('folder')
@@ -259,6 +268,7 @@ export function useDeepLink({
         // Batch all state updates so sidebar gets new tree and expanded set in one render
         startTransition(() => {
           setItems(tree);
+          setChildrenPagination(childrenPagination);
           setLoadedChildren((prev) => new Set([...prev, ...loadedIds]));
           setExpandedItems(new Set(expandedSet));
           setDeepLinkBreadcrumbPath(breadcrumbPathForView);

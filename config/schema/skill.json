@@ -1,7 +1,7 @@
 {
     "columns": [
-        
-        
+
+
         {
             "name": "name",
             "datatype": "string",
@@ -30,6 +30,9 @@
             "tab": {
                 "name": "Overview",
                 "order": 2
+            },
+            "encryption": {
+              "type": "random"
             }
         },
         {
@@ -43,6 +46,25 @@
             "tab": {
                 "name": "Overview",
                 "order": 3
+            },
+            "encryption": {
+              "type": "random"
+            }
+        },
+        {
+            "name": "learning_mode",
+            "datatype": "string",
+            "required": false,
+            "default": "suggest",
+            "description": "How this skill evolves (agent_design.md §3.6): 'locked' = human-curated only, the agent never proposes changes (e.g. team/infra docs); 'suggest' = the agent proposes refinements, a human approves before they apply (e.g. analyst role, prod pipeline); 'auto' = the agent applies its own changes and records a refinement (build/greenfield phase); 'auto_silent' = the agent applies changes with no record. Flip 'auto'→'suggest' to lock a skill down once it's in production.",
+            "editorType": "textbox",
+            "editorMonacoFormat": "text",
+            "tab": {
+                "name": "Overview",
+                "order": 4
+            },
+            "encryption": {
+              "type": "random"
             }
         },
         {

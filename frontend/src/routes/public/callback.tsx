@@ -19,18 +19,21 @@ function RouteComponent() {
 
   const [code, setCode] = useState('')
   const [provider, setProvider] = useState('leastaction')
-  const [loading,setLoading] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [email, setEmail] = useState('')
 
   useEffect(()=>{
     const queryString = window.location.search
     const params = new URLSearchParams(queryString)
     const codeFromQuery = params.get('code')
     const providerFromQuery = params.get('provider')
+    const emailFromQuery = params.get('email')
     if(providerFromQuery) setProvider(providerFromQuery)
     if(codeFromQuery && codeFromQuery !== code ){
       setCode(codeFromQuery)
       return
     }
+    if(emailFromQuery) setEmail(emailFromQuery)
     if(codeFromQuery === code) void handleSubmitCode()
   },[code])
 
@@ -98,11 +101,31 @@ function RouteComponent() {
           }}
         >
           <Typography
-            component="h1"
-            variant="h4"
-            sx={{ mb: 3, fontWeight: "bold" }}
+            component="h2"
+            variant="h5"
+            sx={{
+              mb: 3,
+              fontWeight: 700,
+              letterSpacing: "-0.02em",
+              color: "text.primary",
+            }}
           >
-            Enter verfication code
+            Enter verification code
+            {email && (
+              <Typography
+                component="span"
+                display="block"
+                variant="body1"
+                sx={{
+                  color: "text.secondary",
+                  fontWeight: 400,
+                  mt: 0.5,
+                  wordBreak: "break-all", // Prevents overflow on mobile screens
+                }}
+              >
+                sent to <strong>{email}</strong>
+              </Typography>
+            )}
           </Typography>
 
           <Box sx={{ width: "100%" }}>
@@ -139,3 +162,4 @@ function RouteComponent() {
     </Container>
   )
 }
+

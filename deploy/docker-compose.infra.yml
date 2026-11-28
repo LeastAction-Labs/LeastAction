@@ -197,9 +197,10 @@ services:
       timeout: 5s
       retries: 5
 
-  # Generate the RSA keypair used to sign JWTs, once, into a persistent volume.
-  # Runs only if the keys aren't already there. The backend reads
-  # keys/{private,public}_key.pem at startup.
+  # Generate the RSA keypair used to sign JWTs and the MASTER_KEY that encrypts
+  # stored connection secrets, once, into a persistent volume. Each is made only
+  # if it isn't already there. The backend reads keys/{private,public}_key.pem and
+  # keys/master_key at startup; PRIVATE_KEY/PUBLIC_KEY/MASTER_KEY in .env win.
   key-init:
     image: alpine:3.20
     command: >
@@ -209,11 +210,16 @@ services:
         echo 'Generating RSA keypair...' &&
         openssl genrsa -out /keys/private_key.pem 2048 &&
         openssl rsa -in /keys/private_key.pem -pubout -out /keys/public_key.pem &&
-        chown -R 1000:1000 /keys &&
         echo 'Keys generated.';
       else
         echo 'Keys already present, skipping.';
-      fi"
+      fi &&
+      if [ ! -f /keys/master_key ]; then
+        openssl rand -base64 32 > /keys/master_key &&
+        chmod 600 /keys/master_key &&
+        echo 'Master key generated.';
+      fi &&
+      chown -R 1000:1000 /keys"
     volumes:
       - leastaction_keys:/keys
 

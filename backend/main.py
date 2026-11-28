@@ -3,6 +3,7 @@
 # LeastAction Sustainable Use License (see LICENSE.md) or, for files
 # marked EE, the LeastAction Enterprise Edition License (see LICENSE_EE.md).
 # Use of this file outside those terms is not permitted.
+import asyncio
 import os
 import sys
 from contextlib import asynccontextmanager
@@ -20,6 +21,16 @@ from src.common.secrets import get_secret
 from src.common.utils import transform_validation_errors
 from src.core.admin.service import AdminService
 from src.core.ai.service import AIService
+from src.core.am.connectors.oauth.service import ConnectorOAuthService
+from src.core.am.connectors.service import ConnectorService
+from src.core.am.service import AgentManager
+from src.core.am.skill_refinement.repo import SkillRefinementRepository
+from src.core.am.skill_refinement.service import SkillRefinementService
+from src.core.am.storage.service import StorageService
+from src.core.am.thread.repo import ThreadRepository
+from src.core.am.thread.service import ThreadService
+from src.core.am.transcript.repo import TranscriptRepository
+from src.core.am.wiki.service import WikiService
 from src.core.api.middleware.admin import admin_middleware
 from src.core.api.middleware.auth import auth_middleware
 from src.core.api.middleware.catalog import catalog_middleware
@@ -55,6 +66,7 @@ from src.core.ee.keto.service import KetoClient
 from src.core.ee.license.repo import LicenseRepository
 from src.core.ee.license.service import LicenseService
 from src.core.email.service import EmailService
+from src.core.encrypt.service import EncryptionService
 from src.core.task.action.pre_action_manager import PreActionManager
 from src.core.task.celery_orchestrator import CeleryOrchestrator
 from src.core.task.config.config_manager import ConfigManager
@@ -81,6 +93,7 @@ async def lifespan(app: FastAPI):
     private_key = SessionService.load_private_key()
     app.state.session_service = SessionService(public_key, private_key)
 
+    app.state.encryption_service = EncryptionService()
     app.state.mongo_client = await create_mongo_client(database_uri)
     db_name = "LeastAction"
     if get_env() == ENV.TEST:
@@ -97,23 +110,13 @@ async def lifespan(app: FastAPI):
     app.state.user_service = UserService(
         user_repo=app.state.user_repo, license_service=app.state.license_service
     )
-    app.state.admin_service = AdminService(
-        license_service=app.state.license_service, user_service=app.state.user_service
-    )
     app.state.group_repo = GroupRepository(active_db)
     app.state.refresh_token_repo = RefreshTokenRepository(active_db)
     app.state.refresh_token_service = RefreshTokenService(
         refresh_token_repo=app.state.refresh_token_repo
     )
-    app.state.auth_service = AuthService(
-        user_service=app.state.user_service,
-        session_service=app.state.session_service,
-        refresh_token_service=app.state.refresh_token_service,
-        auth_code_dict=app.state.auth_code_dict,
-        admin_service=app.state.admin_service,
-    )
     app.state.transaction_manager = TransactionManager(app.state.mongo_client)
-    app.state.item_repo = ItemRepository(active_db)
+    app.state.item_repo = ItemRepository(active_db, encryption_service=app.state.encryption_service)
     await app.state.item_repo.create_index()
     app.state.link_repo = LinkRepository(active_db)
     await app.state.link_repo.create_index()
@@ -153,7 +156,7 @@ async def lifespan(app: FastAPI):
         app.state.celery_orchestrator, app.state.catalog_manager
     )
 
-    app.state.connection_queue_repo = ConnectionQueueRepository(db=active_db)
+    app.state.connection_queue_repo = ConnectionQueueRepository(db=active_db, encryption_service=app.state.encryption_service)
     app.state.connection_queue_manager = ConnectionQueueManager(
         connection_queue_repo=app.state.connection_queue_repo
     )
@@ -180,6 +183,35 @@ async def lifespan(app: FastAPI):
         app.state.codeblock_validator,
         app.state.version_manager,
     )
+    app.state.admin_service = AdminService(
+        license_service=app.state.license_service, user_service=app.state.user_service, item_orchestrator=app.state.item_orchestrator
+    )
+    app.state.auth_service = AuthService(
+        user_service=app.state.user_service,
+        session_service=app.state.session_service,
+        refresh_token_service=app.state.refresh_token_service,
+        auth_code_dict=app.state.auth_code_dict,
+        admin_service=app.state.admin_service,
+    )
+    app.state.connector_service = ConnectorService(
+        item_orchestrator=app.state.item_orchestrator
+    )
+    app.state.connector_oauth_service = ConnectorOAuthService()
+    app.state.skill_refinement_repo = SkillRefinementRepository(active_db)
+    app.state.skill_refinement_service = SkillRefinementService(
+        item_orchestrator=app.state.item_orchestrator,
+        skill_refinement_repo=app.state.skill_refinement_repo
+    )
+    app.state.wiki_service = WikiService(item_orchestrator=app.state.item_orchestrator)
+    app.state.storage_service = StorageService(
+        item_orchestrator=app.state.item_orchestrator,
+        wiki_service=app.state.wiki_service,
+        connector_oauth_service=app.state.connector_oauth_service
+    )
+    app.state.thread_repo = ThreadRepository(active_db, app.state.encryption_service)
+    app.state.transcript_repo = TranscriptRepository(active_db)
+    app.state.thread_service = ThreadService(app.state.thread_repo, app.state.transcript_repo)
+    app.state.agent_manager = AgentManager(app.state.thread_service, app.state.wiki_service, app.state.item_orchestrator, app.state.celery_orchestrator)
 
     from src.core.dataplane.mcp_proxy import McpProxyManager
     from src.core.mcp.server import create_mcp_server
@@ -225,6 +257,7 @@ async def _mcp_oauth_discovery():
 _cors_origins = [
     "http://localhost:5173",
     "http://localhost:5174",
+    "http://localhost:8080",
     "http://localhost:80",
     "http://localhost",
 ]
@@ -281,5 +314,4 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 
 if __name__ == "__main__":
     import uvicorn
-
     uvicorn.run(app, host="0.0.0.0", port=8000)
