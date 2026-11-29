@@ -196,7 +196,7 @@ const styles = {
     '& .MuiOutlinedInput-root': {
       backgroundColor: 'var(--bg-tertiary)',
       color: 'var(--text-primary)',
-      fontFamily: 'monospace',
+      fontFamily: 'var(--font-mono)',
       fontSize: FONT_SIZES.BASE,
       '& textarea': {
         fontSize: FONT_SIZES.BASE,
@@ -1183,7 +1183,7 @@ export default function TabView({ sidebar }: { sidebar?: ReactNode }) {
                 </Tooltip>
               </Typography>
               <Typography
-                sx={{ fontSize: '12px', color: 'var(--text-primary)', fontFamily: 'monospace' }}
+                sx={{ fontSize: '12px', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}
               >
                 v{currentVersion}
               </Typography>
@@ -1196,7 +1196,7 @@ export default function TabView({ sidebar }: { sidebar?: ReactNode }) {
                 </Tooltip>
               </Typography>
               <Typography
-                sx={{ fontSize: '12px', color: 'var(--text-primary)', fontFamily: 'monospace' }}
+                sx={{ fontSize: '12px', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}
               >
                 {formatCorePatterns(corePatterns)}
               </Typography>

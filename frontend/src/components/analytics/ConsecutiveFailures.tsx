@@ -88,7 +88,7 @@ export default function ConsecutiveFailures({ streaks }: ConsecutiveFailuresProp
                   sx={{
                     fontSize: FONT_SIZES.XXS,
                     color: 'var(--text-secondary)',
-                    fontFamily: 'monospace',
+                    fontFamily: 'var(--font-mono)',
                     mt: 0.25,
                   }}
                 >

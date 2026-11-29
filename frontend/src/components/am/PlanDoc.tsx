@@ -154,7 +154,7 @@ export function StepBar({ step: s, steps, canAct, revising, onApprove, onReject,
             disabled={busy}
             startIcon={<RateReviewOutlinedIcon sx={{ fontSize: 14 }} />}
             onClick={() => { setRejecting((v) => !v); setText(''); }}
-            sx={{ textTransform: 'none', color: '#8b5cf6', fontSize: '0.72rem' }}
+            sx={{ textTransform: 'none', color: 'var(--text-secondary)', fontSize: '0.72rem' }}
           >
             Reject with feedback
           </Button>
@@ -165,7 +165,7 @@ export function StepBar({ step: s, steps, canAct, revising, onApprove, onReject,
               disabled={busy}
               startIcon={<FastForwardIcon sx={{ fontSize: 14 }} />}
               onClick={() => void run(() => onApprove(s, true))}
-              sx={{ textTransform: 'none', fontSize: '0.72rem', color: '#16a34a', borderColor: '#16a34a80' }}
+              sx={{ textTransform: 'none', fontSize: '0.72rem', color: 'var(--text-primary)', borderColor: 'var(--border)' }}
             >
               Approve remaining ({remaining})
             </Button>
@@ -176,7 +176,7 @@ export function StepBar({ step: s, steps, canAct, revising, onApprove, onReject,
             disabled={busy}
             startIcon={busy ? <CircularProgress size={12} /> : s.status === 'failed' ? <ReplayIcon sx={{ fontSize: 14 }} /> : <PlayArrowIcon sx={{ fontSize: 14 }} />}
             onClick={() => void run(() => onApprove(s, false))}
-            sx={{ textTransform: 'none', fontSize: '0.72rem', bgcolor: '#16a34a', '&:hover': { bgcolor: '#15803d' } }}
+            sx={{ textTransform: 'none', fontSize: '0.72rem' }}
           >
             {s.status === 'failed' ? 'Retry' : 'Approve & run'}
           </Button>
@@ -308,8 +308,8 @@ export function usePlanSteps(wikiLaui: string | undefined, refreshKey: number) {
 /** The plan inline in agent chat (plan mode). */
 export function ChatPlanCard({ body, note, ...actions }: StepActions & { body: string; note?: string }) {
   return (
-    <Box sx={{ border: '1px solid var(--border-color, rgba(0,0,0,0.12))', borderRadius: 2, overflow: 'hidden', mb: 3 }}>
-      <Box sx={{ px: 2, py: 1, bgcolor: 'var(--bg-secondary, rgba(0,0,0,0.03))', borderBottom: '1px solid var(--border-color, rgba(0,0,0,0.08))' }}>
+    <Box sx={{ border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.12))', borderRadius: 2, overflow: 'hidden', mb: 3 }}>
+      <Box sx={{ px: 2, py: 1, bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.03))', borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))' }}>
         <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.06em', color: 'var(--accent, #7c3aed)' }}>
           PLAN — review each step, then approve it to run
         </Typography>

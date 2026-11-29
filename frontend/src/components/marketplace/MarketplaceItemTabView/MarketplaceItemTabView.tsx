@@ -248,7 +248,7 @@ export default function MarketplaceItemTabView({ item }: MarketplaceItemTabViewP
             sx={{
               color: 'var(--text-primary)',
               fontSize: '12px',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               bgcolor: 'var(--bg-secondary)',
               p: 2,
               borderRadius: 1,

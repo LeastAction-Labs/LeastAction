@@ -2360,7 +2360,7 @@ export default function TaskView({ selectedItem }: TaskViewProps) {
                       <Typography
                         component="span"
                         sx={{
-                          fontFamily: 'monospace',
+                          fontFamily: 'var(--font-mono)',
                           fontSize: FONT_SIZES.XS,
                           color: 'var(--accent)',
                         }}

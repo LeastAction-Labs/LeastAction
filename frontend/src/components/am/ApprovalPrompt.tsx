@@ -79,7 +79,7 @@ export default function ApprovalPrompt({ agentTaskLaui, threadId, actions, onRes
               sx={{
                 m: 0,
                 mt: 0.4,
-                fontFamily: 'monospace',
+                fontFamily: 'var(--font-mono)',
                 fontSize: '0.68rem',
                 color: 'var(--text-secondary)',
                 whiteSpace: 'pre-wrap',

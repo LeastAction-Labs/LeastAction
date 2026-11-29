@@ -122,11 +122,11 @@ export default function CreateSubagentDialog({
     return (
       <Box
         key={t.name}
-        sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.4, borderBottom: '1px solid rgba(0,0,0,0.06)' }}
+        sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.4, borderBottom: '1px solid rgba(var(--color-text-base), 0.06)' }}
       >
         <Checkbox size="small" checked={included(t.name)} onChange={(e) => toggleTool(t.name, e.target.checked)} />
         <Tooltip title={t.description ?? ''}>
-          <Typography sx={{ fontSize: '0.8rem', fontFamily: 'monospace', flex: 1 }}>{t.name}</Typography>
+          <Typography sx={{ fontSize: '0.8rem', fontFamily: 'var(--font-mono)', flex: 1 }}>{t.name}</Typography>
         </Tooltip>
         <FormControlLabel
           control={

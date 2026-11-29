@@ -60,7 +60,7 @@ Your existing BI dashboards from Power BI, Looker, QuickSight, and Tableau are a
 
 The **Report Explorer** is where users read, navigate, and act on reports.
 
-> **Branding tip:** The Report Explorer header logo and title are configurable in `config/system.yml` under `explore_view`. Set `logo_url` to any publicly accessible image (your company logo, a generated avatar, etc.) and `name` to whatever you want to display. Changes take effect on the next page load — no restart required.
+> **Branding tip:** The Explorer header's logo and label are configurable in `config/system.yml` under `explore_view`. Left empty, `logo_url` shows the LeastAction logo; set it to any publicly accessible image (your company logo, a generated avatar, etc.) to replace the logo and wordmark. `name` is the label shown next to it. The file is built into the backend image, so a change needs `docker compose build backend && docker compose up -d`.
 
 Reports are organized into folders — by project, team, or topic — and you browse them the same way you would files.
 

@@ -99,7 +99,7 @@ export default function SubagentActivityBlock({ subagentName, turns, running }: 
             <Box
               key={`${t.thread_laui}-${t.turn_index}`}
               sx={{
-                fontFamily: 'monospace',
+                fontFamily: 'var(--font-mono)',
                 fontSize: '0.7rem',
                 color: 'var(--text-secondary)',
                 whiteSpace: 'pre-wrap',
@@ -114,7 +114,7 @@ export default function SubagentActivityBlock({ subagentName, turns, running }: 
               sx={{
                 mt: 0.5,
                 pt: 0.5,
-                borderTop: '1px dashed var(--border-color, rgba(0,0,0,0.1))',
+                borderTop: '1px dashed var(--border-color, rgba(var(--color-text-base), 0.1))',
                 fontSize: '0.75rem',
                 color: 'var(--text-primary)',
                 whiteSpace: 'pre-wrap',

@@ -240,7 +240,7 @@ export function AgentActionsSidebar({
   return (
     <Box
       sx={{
-        borderTop: '1px solid var(--border-color, rgba(0,0,0,0.08))',
+        borderTop: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
         display: 'flex',
         flexDirection: 'column',
         maxHeight: 320,
@@ -453,7 +453,7 @@ export default function AgentActions({ agents, selectedAgentLaui, onBack, onOpen
             py: 0.6,
             borderRadius: 2,
             bgcolor: 'var(--bg-secondary, #fafafa)',
-            border: '1px solid var(--border-color, rgba(0,0,0,0.12))',
+            border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.12))',
             maxWidth: 520,
             '&:focus-within': { borderColor: SCROLL_BRAND },
           }}
@@ -473,7 +473,7 @@ export default function AgentActions({ agents, selectedAgentLaui, onBack, onOpen
           sx={{
             mt: 1,
             minHeight: 38,
-            borderBottom: '1px solid var(--border-color, rgba(0,0,0,0.08))',
+            borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
             '& .MuiTab-root': {
               minHeight: 38,
               textTransform: 'none',
@@ -571,7 +571,7 @@ function ActionRow({
         p: 1.5,
         mb: 1,
         borderRadius: 2,
-        border: '1px solid var(--border-color, rgba(0,0,0,0.08))',
+        border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
         bgcolor: 'var(--bg-secondary, #fafafa)',
         transition: 'border-color 0.15s, box-shadow 0.15s',
         '&:hover': { borderColor: svcColor, boxShadow: `0 1px 8px ${svcColor}22` },
@@ -725,8 +725,8 @@ export function PendingActionCard({
               px: 1.5,
               py: 0.45,
               borderRadius: 1.5,
-              bgcolor: '#ea580c',
-              color: '#fff',
+              bgcolor: 'var(--text-primary)',
+              color: 'var(--bg-secondary)',
               fontSize: '0.74rem',
               fontWeight: 700,
               opacity: busy ? 0.6 : 1,
@@ -745,7 +745,7 @@ export function PendingActionCard({
               py: 0.45,
               borderRadius: 1.5,
               bgcolor: 'transparent',
-              border: '1px solid var(--border-color, rgba(0,0,0,0.2))',
+              border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.2))',
               color: 'var(--text-secondary)',
               fontSize: '0.74rem',
               fontWeight: 700,
@@ -879,7 +879,7 @@ function StatTable({ title, rows }: { title: string; rows: [string, number][] })
         minWidth: 260,
         p: 2,
         borderRadius: 2,
-        border: '1px solid var(--border-color, rgba(0,0,0,0.08))',
+        border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
         bgcolor: 'var(--bg-secondary, #fafafa)',
       }}
     >
@@ -905,7 +905,7 @@ function StatTable({ title, rows }: { title: string; rows: [string, number][] })
                 sx={{
                   fontSize: '0.8rem',
                   color: 'var(--text-primary)',
-                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                  fontFamily: 'var(--font-mono)',
                 }}
                 noWrap
               >

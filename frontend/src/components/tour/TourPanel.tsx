@@ -742,7 +742,7 @@ export default function TourPanel() {
               border: '1px solid var(--border)',
               borderRadius: 1,
               p: 1.5,
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               fontSize: '0.7rem',
               color: 'var(--text-primary)',
               whiteSpace: 'pre-wrap',

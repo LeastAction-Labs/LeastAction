@@ -15,6 +15,7 @@ import {
 import { Box, CircularProgress, Collapse, Typography } from '@mui/material';
 import { IconButton } from '@mui/material';
 
+import EmptyState from '@/components/ui/EmptyState';
 import { COLORS, FONT_SIZES, FONT_WEIGHTS } from '@/constants';
 import { STATUS_COLORS } from '@/constants/logConstants';
 import { formatDateOnly, formatDateTimeFull } from '@/utils/timeFormat';
@@ -285,7 +286,7 @@ export default function TaskHistoryView({
                         sx={{
                           fontSize: FONT_SIZES.XS,
                           color: 'var(--text-primary)',
-                          fontFamily: 'monospace',
+                          fontFamily: 'var(--font-mono)',
                         }}
                       >
                         {label}
@@ -325,11 +326,10 @@ export default function TaskHistoryView({
             <CircularProgress size={24} sx={{ color: 'var(--text-secondary)' }} />
           </Box>
         ) : filteredEntries.length === 0 ? (
-          <Box sx={{ py: 4, textAlign: 'center' }}>
-            <Typography sx={{ color: 'var(--text-secondary)', fontSize: FONT_SIZES.SM }}>
-              No executions found for the selected date range
-            </Typography>
-          </Box>
+          <EmptyState
+            message="No executions in this date range"
+            hint="Pick an earlier From date, or run the task."
+          />
         ) : (
           groupedEntries.map((group, groupIdx) => {
             const isMulti = group.entries.length > 1;
@@ -394,7 +394,7 @@ export default function TaskHistoryView({
                                   fontSize: FONT_SIZES.XS,
                                   fontWeight: FONT_WEIGHTS.WEIGHT_600,
                                   color: 'var(--text-primary)',
-                                  fontFamily: 'monospace',
+                                  fontFamily: 'var(--font-mono)',
                                   textAlign: 'center',
                                   lineHeight: 1.3,
                                 }}
@@ -405,7 +405,7 @@ export default function TaskHistoryView({
                                 sx={{
                                   fontSize: '0.65rem',
                                   color: 'var(--text-secondary)',
-                                  fontFamily: 'monospace',
+                                  fontFamily: 'var(--font-mono)',
                                   textAlign: 'center',
                                   mt: 0.25,
                                 }}
@@ -546,7 +546,7 @@ export default function TaskHistoryView({
                                     sx={{
                                       fontSize: FONT_SIZES.XS,
                                       color: 'var(--text-primary)',
-                                      fontFamily: 'monospace',
+                                      fontFamily: 'var(--font-mono)',
                                       overflow: 'hidden',
                                       textOverflow: 'ellipsis',
                                       whiteSpace: 'nowrap',
@@ -574,7 +574,7 @@ export default function TaskHistoryView({
                                   sx={{
                                     fontSize: FONT_SIZES.XS,
                                     color: COLORS.RED,
-                                    fontFamily: 'monospace',
+                                    fontFamily: 'var(--font-mono)',
                                     whiteSpace: 'pre-wrap',
                                     wordBreak: 'break-word',
                                   }}

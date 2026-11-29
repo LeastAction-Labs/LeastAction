@@ -14,6 +14,7 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import { FONT_FAMILIES, FONT_SIZES } from '@/constants';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface TocEntry {
   id: string;
@@ -31,16 +32,61 @@ interface MarkdownRendererProps {
 
 let mermaidSeq = 0;
 
+// Mermaid draws with fixed colors, so give it the app theme's: without this,
+// edges and labels are dark grey and vanish on the dark theme.
+const MERMAID_THEME = {
+  black: {
+    darkMode: true,
+    background: '#000000',
+    primaryColor: '#1e1e1e',
+    primaryTextColor: '#ffffff',
+    primaryBorderColor: '#4a4a4e',
+    secondaryColor: '#141414',
+    tertiaryColor: '#141414',
+    lineColor: '#c8c8c8',
+    textColor: '#e6e6e6',
+    edgeLabelBackground: '#141414',
+    clusterBkg: '#0c0c0c',
+    clusterBorder: '#3c3c3f',
+    noteBkgColor: '#1e1e1e',
+    noteTextColor: '#e6e6e6',
+    noteBorderColor: '#4a4a4e',
+  },
+  white: {
+    darkMode: false,
+    background: '#ffffff',
+    primaryColor: '#f2f2f4',
+    primaryTextColor: '#1d1d1f',
+    primaryBorderColor: '#cfd0d8',
+    secondaryColor: '#ffffff',
+    tertiaryColor: '#fafafa',
+    lineColor: '#6e6e73',
+    textColor: '#1d1d1f',
+    edgeLabelBackground: '#ffffff',
+    clusterBkg: '#fafafa',
+    clusterBorder: '#e3e3e6',
+    noteBkgColor: '#f2f2f4',
+    noteTextColor: '#1d1d1f',
+    noteBorderColor: '#cfd0d8',
+  },
+} as const;
+
 // ```mermaid fences → diagram. Loaded on first use so the library stays out of the
 // main bundle; on a parse error the source is shown as a plain code block.
 function Mermaid({ chart }: { chart: string }) {
+  const { theme } = useTheme();
   const [svg, setSvg] = useState('');
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
     import('mermaid')
       .then(async ({ default: mermaid }) => {
-        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' });
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: 'strict',
+          theme: 'base',
+          themeVariables: { ...MERMAID_THEME[theme], fontFamily: FONT_FAMILIES.PRIMARY },
+        });
         const out = await mermaid.render(`mermaid-${++mermaidSeq}`, chart);
         if (live) setSvg(out.svg);
       })
@@ -48,7 +94,7 @@ function Mermaid({ chart }: { chart: string }) {
     return () => {
       live = false;
     };
-  }, [chart]);
+  }, [chart, theme]);
   if (failed) {
     return (
       <pre>
@@ -102,11 +148,14 @@ const styles = {
     maxWidth: '900px',
     mx: 'auto',
     fontFamily: FONT_FAMILIES.PRIMARY,
+    // Everything inherits 14px (lists included), the same scale as chat replies.
+    fontSize: FONT_SIZES.BASE,
+    lineHeight: 1.65,
 
     '& h1': {
       color: 'var(--text-primary)',
-      fontSize: FONT_SIZES.LG,
-      fontWeight: 700,
+      fontSize: FONT_SIZES.XL,
+      fontWeight: 600,
       mb: 2,
       mt: 3,
       pb: 1,
@@ -115,7 +164,7 @@ const styles = {
     },
     '& h2': {
       color: 'var(--text-primary)',
-      fontSize: FONT_SIZES.MD,
+      fontSize: '1.0625rem',
       fontWeight: 600,
       mb: 1.5,
       mt: 2.5,
@@ -124,7 +173,7 @@ const styles = {
     },
     '& h3': {
       color: 'var(--text-primary)',
-      fontSize: FONT_SIZES.BASE,
+      fontSize: '0.9375rem',
       fontWeight: 600,
       mb: 1,
       mt: 2,
@@ -177,7 +226,7 @@ const styles = {
       px: 0.75,
       py: 0.25,
       borderRadius: '3px',
-      fontSize: FONT_SIZES.BASE,
+      fontSize: '0.86em',
       fontFamily: FONT_FAMILIES.MONOSPACE,
     },
     '& pre': {
@@ -190,7 +239,7 @@ const styles = {
         bgcolor: 'transparent',
         color: 'var(--text-primary)',
         p: 0,
-        fontSize: FONT_SIZES.BASE,
+        fontSize: '0.8rem',
       },
     },
     '& a': {

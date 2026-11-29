@@ -180,7 +180,7 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
           alignItems: 'center',
           gap: 1,
           py: 0.5,
-          borderBottom: '1px solid var(--border-color, rgba(0,0,0,0.06))',
+          borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.06))',
         }}
       >
         <Checkbox
@@ -190,7 +190,7 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
           onChange={(e) => toggleTool(t.name, e.target.checked)}
         />
         <Tooltip title={t.description ?? ''}>
-          <Typography sx={{ fontSize: '0.8rem', fontFamily: 'monospace' }}>{t.name}</Typography>
+          <Typography sx={{ fontSize: '0.8rem', fontFamily: 'var(--font-mono)' }}>{t.name}</Typography>
         </Tooltip>
         {gate && (
           <Tooltip title={gate.detail}>

@@ -135,7 +135,7 @@ function EntryRow({
         component="span"
         sx={{
           color,
-          fontFamily: 'monospace',
+          fontFamily: 'var(--font-mono)',
           fontWeight: 600,
           mr: 1,
           whiteSpace: 'nowrap',
@@ -148,7 +148,7 @@ function EntryRow({
         {loc && (
           <Box
             component="span"
-            sx={{ ml: 1, color: 'var(--text-secondary)', fontFamily: 'monospace' }}
+            sx={{ ml: 1, color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}
           >
             — {loc}
           </Box>

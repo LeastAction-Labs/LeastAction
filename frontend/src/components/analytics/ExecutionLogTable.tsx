@@ -62,7 +62,7 @@ export default function ExecutionLogTable({ entries, onSessionClick }: Execution
             }
             sx={{
               fontSize: FONT_SIZES.XXS,
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               color: hasLink ? COLORS.BLUE : 'var(--text-primary)',
               cursor: hasLink ? 'pointer' : 'default',
               textDecoration: hasLink ? 'underline' : 'none',
@@ -134,7 +134,7 @@ export default function ExecutionLogTable({ entries, onSessionClick }: Execution
               title={displayText}
               sx={{
                 fontSize: FONT_SIZES.XXS,
-                fontFamily: 'monospace',
+                fontFamily: 'var(--font-mono)',
                 color: errMsg ? COLORS.RED : 'var(--text-secondary)',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -215,7 +215,7 @@ export default function ExecutionLogTable({ entries, onSessionClick }: Execution
             '& .MuiDataGrid-cell': {
               borderBottom: '1px solid var(--border)',
               color: 'var(--text-primary)',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               fontSize: FONT_SIZES.XXS,
             },
             '& .MuiDataGrid-row:hover': {

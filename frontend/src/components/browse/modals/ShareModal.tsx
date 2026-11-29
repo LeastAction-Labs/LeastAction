@@ -550,7 +550,7 @@ export default function ShareModal() {
                             variant="caption"
                             sx={{
                               color: 'var(--text-secondary)',
-                              fontFamily: 'monospace',
+                              fontFamily: 'var(--font-mono)',
                             }}
                           >
                             {displayId}{' '}

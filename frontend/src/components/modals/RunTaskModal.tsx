@@ -1679,7 +1679,7 @@ export default function RunTaskModal() {
                   }
                   inputProps={{
                     style: {
-                      fontFamily: 'monospace',
+                      fontFamily: 'var(--font-mono)',
                       fontSize: '12px',
                       color: 'var(--text-primary)',
                     },
@@ -1750,7 +1750,7 @@ export default function RunTaskModal() {
                   error={!!error && !formData.payload.trim()}
                   inputProps={{
                     style: {
-                      fontFamily: 'monospace',
+                      fontFamily: 'var(--font-mono)',
                       fontSize: '12px',
                       color: 'var(--text-primary)',
                     },
@@ -2213,7 +2213,7 @@ export default function RunTaskModal() {
                               sx={{
                                 fontSize: '11px',
                                 color: 'var(--accent)',
-                                fontFamily: 'monospace',
+                                fontFamily: 'var(--font-mono)',
                                 bgcolor: 'var(--bg-primary)',
                                 px: 0.75,
                                 py: 0.25,
@@ -2252,7 +2252,7 @@ export default function RunTaskModal() {
                           inputProps={{
                             ...params.inputProps,
                             style: {
-                              fontFamily: 'monospace',
+                              fontFamily: 'var(--font-mono)',
                               fontSize: '13px',
                               color: 'var(--text-primary)',
                             },

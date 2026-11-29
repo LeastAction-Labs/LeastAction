@@ -270,24 +270,24 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
           flexShrink: 0,
           display: 'flex',
           flexDirection: 'column',
-          borderRight: '1px solid var(--border-color, rgba(0,0,0,0.08))',
+          borderRight: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
           bgcolor: 'var(--bg-secondary, #fafafa)',
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1.25 }}>
           <Typography sx={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>Inbox</Typography>
-          <Chip label={`${pending.length}`} size="small" sx={{ height: 20, fontSize: '0.64rem', bgcolor: '#fff', border: '1px solid rgba(0,0,0,0.1)' }} />
+          <Chip label={`${pending.length}`} size="small" sx={{ height: 20, fontSize: '0.64rem', bgcolor: 'var(--bg-secondary)', border: '1px solid rgba(var(--color-text-base), 0.1)' }} />
           <Box sx={{ flex: 1 }} />
           {/* the two ways to read the same cards */}
-          <Box sx={{ display: 'flex', borderRadius: 1, overflow: 'hidden', border: '1px solid rgba(0,0,0,0.12)', flexShrink: 0 }}>
+          <Box sx={{ display: 'flex', borderRadius: 1, overflow: 'hidden', border: '1px solid rgba(var(--color-text-base), 0.12)', flexShrink: 0 }}>
             {(['recent', 'tags'] as const).map((m) => (
               <Box
                 key={m}
                 onClick={() => { setViewMode(m); onNav?.({ mode: m }); }}
                 sx={{
                   px: 1, py: 0.35, cursor: 'pointer', fontSize: '0.7rem', fontWeight: viewMode === m ? 700 : 500,
-                  bgcolor: viewMode === m ? SCROLL_BRAND : 'transparent',
-                  color: viewMode === m ? '#fff' : 'var(--text-secondary)',
+                  bgcolor: viewMode === m ? 'var(--accent-soft)' : 'transparent',
+                  color: viewMode === m ? 'var(--text-primary)' : 'var(--text-secondary)',
                 }}
               >
                 {m === 'recent' ? 'Recent' : 'Tags'}
@@ -309,8 +309,8 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
             px: 1,
             py: 0.5,
             borderRadius: 1.5,
-            bgcolor: '#fff',
-            border: '1px solid rgba(0,0,0,0.1)',
+            bgcolor: 'var(--bg-secondary)',
+            border: '1px solid rgba(var(--color-text-base), 0.1)',
           }}
         >
           <SearchIcon sx={{ fontSize: 16, color: 'var(--text-secondary)' }} />
@@ -328,13 +328,13 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
         </Box>
 
         {viewMode === 'recent' ? (
-          <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth" sx={{ minHeight: 36, borderBottom: '1px solid rgba(0,0,0,0.06)', '& .MuiTabs-indicator': { backgroundColor: SCROLL_BRAND } }}>
+          <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth" sx={{ minHeight: 36, borderBottom: '1px solid rgba(var(--color-text-base), 0.06)', '& .MuiTabs-indicator': { backgroundColor: SCROLL_BRAND } }}>
             <Tab value="pending" label="Pending" sx={{ minHeight: 36, textTransform: 'none', fontSize: '0.78rem' }} />
             <Tab value="done" label="Done" sx={{ minHeight: 36, textTransform: 'none', fontSize: '0.78rem' }} />
             <Tab value="stats" label="Stats" sx={{ minHeight: 36, textTransform: 'none', fontSize: '0.78rem' }} />
           </Tabs>
         ) : (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, px: 1.5, py: 1, borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, px: 1.5, py: 1, borderBottom: '1px solid rgba(var(--color-text-base), 0.06)' }}>
             {tagGroups.length === 0 ? (
               <Typography sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
                 {teamLaui ? 'No tags yet — add tags to cards in Recent view.' : 'Select a team to browse tags.'}
@@ -350,8 +350,9 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
                     onClick={() => { setActiveTag(g.laui); onNav?.({ tag: g.name }); }}
                     sx={{
                       height: 22, fontSize: '0.66rem', fontWeight: on ? 700 : 600, cursor: 'pointer',
-                      bgcolor: on ? SCROLL_BRAND : tagStyle(g.name).bg,
-                      color: on ? '#fff' : tagStyle(g.name).fg,
+                      bgcolor: tagStyle(g.name).bg,
+                      color: tagStyle(g.name).fg,
+                      outline: on ? `1.5px solid ${tagStyle(g.name).fg}` : 'none',
                     }}
                   />
                 );
@@ -391,11 +392,11 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
                     mb: 1,
                     borderRadius: 2,
                     cursor: 'pointer',
-                    bgcolor: active ? '#fff' : 'transparent',
-                    border: active ? `1px solid ${SCROLL_BRAND}` : '1px solid rgba(0,0,0,0.08)',
+                    bgcolor: active ? 'var(--bg-secondary)' : 'transparent',
+                    border: active ? `1px solid ${SCROLL_BRAND}` : '1px solid rgba(var(--color-text-base), 0.08)',
                     boxShadow: active ? '0 2px 10px rgba(242,107,74,0.12)' : 'none',
                     transition: 'all 0.12s',
-                    '&:hover': { borderColor: SCROLL_BRAND, bgcolor: '#fff' },
+                    '&:hover': { borderColor: SCROLL_BRAND, bgcolor: 'var(--bg-secondary)' },
                   }}
                 >
                   <Box sx={{ color: SCROLL_BRAND, mt: 0.25 }}>{sourceIcon(c.source)}</Box>
@@ -474,7 +475,7 @@ function StatsView({ pending, done, all }: { pending: DocWikiCard[]; done: DocWi
       {row('Pending', pending.length)}
       {row('Done', done.length)}
       {row('Total', all.length)}
-      <Box sx={{ my: 1, borderTop: '1px solid rgba(0,0,0,0.08)' }} />
+      <Box sx={{ my: 1, borderTop: '1px solid rgba(var(--color-text-base), 0.08)' }} />
       <Typography sx={{ px: 2, fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 0.5 }}>By kind</Typography>
       {byKind.map(([k, n]) => row(k, n))}
     </Box>

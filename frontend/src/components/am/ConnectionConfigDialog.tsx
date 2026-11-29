@@ -304,8 +304,6 @@ export default function ConnectionConfigDialog({
           startIcon={saving ? <CircularProgress size={14} color="inherit" /> : null}
           sx={{
             textTransform: 'none',
-            bgcolor: '#f26522',
-            '&:hover': { bgcolor: '#e15a3a' }
           }}
         >
           {saving ? 'Saving...' : 'Save Changes'}

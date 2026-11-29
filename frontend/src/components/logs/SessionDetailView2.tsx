@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Refresh as RefreshIcon } from '@mui/icons-material';
 import { Box, CircularProgress, IconButton, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 
+import EmptyState from '@/components/ui/EmptyState';
 import { COLORS, FONT_SIZES, FONT_WEIGHTS } from '@/constants';
 import { CATEGORY_LABELS } from '@/constants/logConstants';
 import { buildLogApiUrl, consumeSSE } from '@/services/sseHelper';
@@ -32,14 +33,14 @@ interface CategoryState {
 
 function extractYMD(dateStr: string) {
   if (!dateStr) {
-      const today = new Date();
+    const today = new Date();
 
-      return {
-        y: today.getFullYear().toString(),
-        m: String(today.getMonth() + 1).padStart(2, '0'),
-        d: String(today.getDate()).padStart(2, '0'),
-      };
-    }
+    return {
+      y: today.getFullYear().toString(),
+      m: String(today.getMonth() + 1).padStart(2, '0'),
+      d: String(today.getDate()).padStart(2, '0'),
+    };
+  }
 
   const [y = '', m = '01', d = '01'] = (dateStr || '').split('-');
   return { y, m: m.padStart(2, '0'), d: d.padStart(2, '0') };
@@ -225,7 +226,7 @@ export default function SessionDetailView({
             fontSize: FONT_SIZES.SM,
             fontWeight: FONT_WEIGHTS.WEIGHT_600,
             color: 'var(--text-primary)',
-            fontFamily: 'monospace',
+            fontFamily: 'var(--font-mono)',
           }}
         >
           {sessionId?.substring(0, 8) ?? 'N/A'}…
@@ -328,11 +329,7 @@ export default function SessionDetailView({
             </Typography>
           </Box>
         ) : !currentCategory || currentCategory.filePaths.length === 0 ? (
-          <Box sx={{ p: 4, textAlign: 'center' }}>
-            <Typography sx={{ color: 'var(--text-secondary)', fontSize: FONT_SIZES.SM }}>
-              No structural logs found inside the {currentCategory?.name} directory tree.
-            </Typography>
-          </Box>
+          <EmptyState message={`No logs found in ${currentCategory?.name ?? 'this'} directory.`} />
         ) : (
           /* 🛠️ Map over every path file variant discovered in the collection */
           currentCategory.filePaths.map((path) => {

@@ -57,7 +57,7 @@ function CopyableBlock({ content, label }: { content: string; label: string }) {
           border: '1px solid var(--border)',
           borderRadius: 1,
           p: 1.5,
-          fontFamily: 'monospace',
+          fontFamily: 'var(--font-mono)',
           fontSize: '0.78rem',
           whiteSpace: 'pre',
           overflowX: 'auto',
@@ -144,7 +144,7 @@ function McpTokenPage() {
           </Box>
           <Typography variant="body2" sx={{ color: 'var(--text-secondary)', mb: 3 }}>
             Connect Claude Code to this LeastAction instance. Copy the snippet below into your{' '}
-            <code style={{ fontFamily: 'monospace' }}>.mcp.json</code> at the project root, then
+            <code style={{ fontFamily: 'var(--font-mono)' }}>.mcp.json</code> at the project root, then
             restart Claude Code.
           </Typography>
 

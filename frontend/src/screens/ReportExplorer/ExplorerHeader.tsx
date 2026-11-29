@@ -7,112 +7,51 @@
  */
 import { useEffect, useState } from 'react';
 
-import DarkModeIcon from '@mui/icons-material/DarkMode';
 import HomeIcon from '@mui/icons-material/Home';
-import LightModeIcon from '@mui/icons-material/LightMode';
-import LogoutIcon from '@mui/icons-material/Logout';
-import { Box, Chip, IconButton, Tooltip, Typography } from '@mui/material';
+import { Box, Chip, Typography } from '@mui/material';
 import axios from 'axios';
 
 import type { CatalogItem } from '@/components/browse/types';
+import { AppBrand, HEADER_SX, HeaderActions } from '@/components/ui/AppHeader';
 import { CORE_BACKEND_URL } from '@/config/urls';
-import { useTheme } from '@/contexts/ThemeContext';
 
 interface ExplorerHeaderProps {
   folderPath: CatalogItem[];
   onNavigateTo: (item: CatalogItem | null, index: number) => void;
 }
 
+// Branding for the Explorer (config/system.yml explore_view): a custom logo
+// replaces the LeastAction logo and wordmark; `name` is the view's label.
 interface ExploreViewConfig {
-  name: string;
-  logo_url: string;
-  logo_width: string;
-  logo_height: string;
+  name?: string;
+  logo_url?: string;
 }
 
 const formatName = (name: string) =>
   name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 export default function ExplorerHeader({ folderPath, onNavigateTo }: ExplorerHeaderProps) {
-  const { theme, setTheme } = useTheme();
-  const [branding, setBranding] = useState<ExploreViewConfig>({
-    name: 'Report Explorer',
-    logo_url: '',
-    logo_width: 'auto',
-    logo_height: '24',
-  });
+  const [branding, setBranding] = useState<ExploreViewConfig>({});
 
   useEffect(() => {
     axios
-      .get(`${CORE_BACKEND_URL}/api/v1/system/info`, { withCredentials: true })
+      .get<{ explore_view?: ExploreViewConfig }>(`${CORE_BACKEND_URL}/api/v1/system/info`, {
+        withCredentials: true,
+      })
       .then((res) => {
         if (res.data?.explore_view) setBranding(res.data.explore_view);
       })
       .catch(() => {});
   }, []);
 
-  const handleLogout = async () => {
-    await axios.post(`${CORE_BACKEND_URL}/api/v1/logout`, {}, { withCredentials: true });
-    localStorage.removeItem('la_access_token');
-    localStorage.removeItem('la_state');
-    localStorage.removeItem('auth_request_started');
-    window.location.replace('/public/login');
-  };
-
   return (
-    <Box
-      sx={{
-        height: 52,
-        display: 'flex',
-        alignItems: 'center',
-        px: 2.5,
-        gap: 2,
-        bgcolor: 'var(--bg-secondary)',
-        borderBottom: '1px solid var(--border)',
-        flexShrink: 0,
-      }}
-    >
-      {/* Logo + title */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-        {branding.logo_url ? (
-          <img
-            src={branding.logo_url}
-            alt="logo"
-            style={{
-              width: branding.logo_width === 'auto' ? 'auto' : `${branding.logo_width}px`,
-              height: `${branding.logo_height}px`,
-              objectFit: 'contain',
-              display: 'block',
-            }}
-          />
-        ) : (
-          <Typography
-            sx={{
-              fontWeight: 700,
-              fontSize: '1rem',
-              color: 'var(--text-primary)',
-              letterSpacing: '-0.02em',
-            }}
-          >
-            LA
-          </Typography>
-        )}
-        <Typography sx={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-          {branding.name}
-        </Typography>
-        <Chip
-          label="Experimental Preview"
-          size="small"
-          sx={{
-            height: 16,
-            fontSize: '0.58rem',
-            fontWeight: 600,
-            bgcolor: 'var(--accent, #7c3aed)',
-            color: '#fff',
-            letterSpacing: '0.03em',
-          }}
-        />
-      </Box>
+    <Box sx={HEADER_SX}>
+      <AppBrand
+        view="business"
+        label={branding.name || undefined}
+        logoUrl={branding.logo_url || undefined}
+        preview
+      />
 
       {/* Breadcrumb */}
       <Box
@@ -166,59 +105,7 @@ export default function ExplorerHeader({ folderPath, onNavigateTo }: ExplorerHea
         ))}
       </Box>
 
-      {/* Actions */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-        <Tooltip title={theme === 'black' ? 'Switch to light theme' : 'Switch to dark theme'}>
-          <IconButton
-            size="small"
-            onClick={() => setTheme(theme === 'black' ? 'white' : 'black')}
-            sx={{
-              color: 'var(--text-secondary)',
-              p: 0.75,
-              '&:hover': { color: 'var(--text-primary)' },
-            }}
-          >
-            {theme === 'black' ? (
-              <LightModeIcon sx={{ fontSize: 18 }} />
-            ) : (
-              <DarkModeIcon sx={{ fontSize: 18 }} />
-            )}
-          </IconButton>
-        </Tooltip>
-        {/* <Tooltip title="SQL Query Editor (Experimental Preview)">
-          <IconButton
-            size="small"
-            onClick={() => navigate({ to: '/query' })}
-            sx={{ color: 'var(--text-secondary)', p: 0.75, '&:hover': { color: 'var(--text-primary)' } }}
-          >
-            <TerminalIcon sx={{ fontSize: 18 }} />
-          </IconButton>
-        </Tooltip> */}
-        {/* <Button
-          size="small"
-          startIcon={<CodeIcon sx={{ fontSize: 14 }} />}
-          onClick={handleSwitchToDeveloper}
-          sx={{
-            textTransform: 'none',
-            fontSize: '0.72rem',
-            color: 'var(--text-secondary)',
-            borderColor: 'var(--border)',
-            '&:hover': { color: 'var(--text-primary)' },
-          }}
-          variant="outlined"
-        >
-          Developer View
-        </Button> */}
-        <Tooltip title="Logout">
-          <IconButton
-            size="small"
-            onClick={() => void handleLogout()}
-            sx={{ color: 'var(--text-secondary)', p: 0.75 }}
-          >
-            <LogoutIcon sx={{ fontSize: 18 }} />
-          </IconButton>
-        </Tooltip>
-      </Box>
+      <HeaderActions view="business" />
     </Box>
   );
 }

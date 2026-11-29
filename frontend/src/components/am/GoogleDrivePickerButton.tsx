@@ -11,7 +11,7 @@ import { Box, Button, CircularProgress, Typography } from '@mui/material';
 
 import { ensurePickerAboveDialogs, loadGooglePicker } from './googlePicker';
 
-const BRAND = '#ff6f4d';
+const BRAND = 'var(--accent)';
 
 interface Props {
   /** live Google OAuth access token (drive.readonly scope) from the connected account */
@@ -93,7 +93,7 @@ export default function GoogleDrivePickerButton({
           textTransform: 'none',
           ...(count > 0
             ? { color: BRAND, borderColor: BRAND }
-            : { bgcolor: BRAND, '&:hover': { bgcolor: '#e15a3a' } }),
+            : {}),
         }}
       >
         {count > 0 ? 'Change selection' : `${label ?? 'Choose files or folders'}${required ? ' *' : ''}`}

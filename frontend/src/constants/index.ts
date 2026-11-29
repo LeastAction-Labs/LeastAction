@@ -111,9 +111,9 @@ export const COLORS = {
   ON_ACCENT_DARK: 'rgba(0,0,0,0.82)',
 
   // Surface overlays — hover, selected, focus states
-  HOVER: 'rgba(0, 0, 0, 0.08)',
-  SELECTED: 'rgba(0, 0, 0, 0.12)',
-  SELECTED_HOVER: 'rgba(0, 0, 0, 0.16)',
+  HOVER: 'rgba(var(--color-text-base), 0.08)',
+  SELECTED: 'rgba(var(--color-text-base), 0.12)',
+  SELECTED_HOVER: 'rgba(var(--color-text-base), 0.16)',
 
   // Neutral gray overlay — scrollbar thumbs, muted dividers (theme-agnostic)
   SCROLLBAR_THUMB: 'rgba(150, 150, 150, 0.35)',

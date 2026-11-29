@@ -79,7 +79,7 @@ export default function KpiCards({ data, maxFailStreak, maxSuccessStreak = 0 }: 
               fontSize: FONT_SIZES.XL,
               fontWeight: FONT_WEIGHTS.BOLD,
               color: item.color || 'var(--text-primary)',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               lineHeight: 1.2,
             }}
           >
@@ -124,7 +124,7 @@ export default function KpiCards({ data, maxFailStreak, maxSuccessStreak = 0 }: 
             fontSize: FONT_SIZES.XL,
             fontWeight: FONT_WEIGHTS.BOLD,
             color: maxFailStreak ? COLORS.RED : COLORS.GREEN,
-            fontFamily: 'monospace',
+            fontFamily: 'var(--font-mono)',
             lineHeight: 1.2,
           }}
         >
@@ -151,7 +151,7 @@ export default function KpiCards({ data, maxFailStreak, maxSuccessStreak = 0 }: 
             fontSize: FONT_SIZES.XL,
             fontWeight: FONT_WEIGHTS.BOLD,
             color: maxSuccessStreak > 0 ? COLORS.GREEN : 'var(--text-primary)',
-            fontFamily: 'monospace',
+            fontFamily: 'var(--font-mono)',
             lineHeight: 1.2,
           }}
         >

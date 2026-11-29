@@ -93,7 +93,7 @@ import { QuickSearch } from '../../ui';
 import { groupTasksByDependency } from '../Flows/WorkflowDiagram';
 import Pagination from '../Pagination';
 import type { CatalogItem } from '../types';
-import EmptyState from './EmptyState';
+import EmptyState from '@/components/ui/EmptyState';
 import RecentRunsStrip from './RecentRunsStrip';
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100];

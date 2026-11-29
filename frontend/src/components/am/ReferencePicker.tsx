@@ -225,7 +225,7 @@ export default function ReferencePicker({
             onPick(chosen);
             onClose();
           }}
-          sx={{ textTransform: 'none', bgcolor: SCROLL_BRAND }}
+          sx={{ textTransform: 'none' }}
         >
           Add
         </Button>

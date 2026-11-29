@@ -235,13 +235,13 @@ export default function DocEditorPanel({ open, onClose, card, onSent }: Props) {
             minHeight: 220,
             maxHeight: 340,
             overflow: 'auto',
-            border: '1px solid rgba(0,0,0,0.15)',
+            border: '1px solid rgba(var(--color-text-base), 0.15)',
             borderRadius: 1,
             p: 1.5,
             fontSize: '0.9rem',
             lineHeight: 1.5,
-            bgcolor: '#fff',
-            color: '#1f2937',
+            bgcolor: 'var(--bg-secondary)',
+            color: 'var(--text-primary)',
             '&:focus': { outline: `2px solid ${SCROLL_BRAND}`, outlineOffset: -1 },
             '& h1': { fontSize: '1.3rem', fontWeight: 700, m: '0.4em 0' },
             '& h2': { fontSize: '1.1rem', fontWeight: 700, m: '0.4em 0' },
@@ -300,7 +300,7 @@ export default function DocEditorPanel({ open, onClose, card, onSent }: Props) {
           disabled={running}
           onClick={() => void send('send')}
           startIcon={busy === 'send' ? <CircularProgress size={14} /> : <SendIcon />}
-          sx={{ textTransform: 'none', bgcolor: SCROLL_BRAND, '&:hover': { bgcolor: '#e15a3a' } }}
+          sx={{ textTransform: 'none' }}
         >
           Attach &amp; send
         </Button>

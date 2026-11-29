@@ -13,7 +13,7 @@ import { mintMicrosoftAccessToken } from '@/services/am.service';
 
 import { openOneDrivePicker } from './oneDrivePicker';
 
-const BRAND = '#ff6f4d';
+const BRAND = 'var(--accent)';
 
 interface Props {
   /** stored Microsoft refresh token from the connected account (the microsoft_auth field) */
@@ -76,7 +76,7 @@ export default function OneDriveFilePickerButton({ refreshToken, value, onChange
           textTransform: 'none',
           ...(count > 0
             ? { color: BRAND, borderColor: BRAND }
-            : { bgcolor: BRAND, '&:hover': { bgcolor: '#e15a3a' } }),
+            : {}),
         }}
       >
         {count > 0 ? 'Change selection' : `Choose files or folders${required ? ' *' : ''}`}

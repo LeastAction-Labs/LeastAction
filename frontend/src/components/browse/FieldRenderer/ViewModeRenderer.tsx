@@ -83,7 +83,7 @@ const styles = {
     fontSize: '12px',
     color: 'var(--text-secondary)',
     mb: 0.5,
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font-mono)',
   },
   csvTableContainer: {
     maxHeight: 400,
@@ -254,7 +254,7 @@ function S3PathDisplay({ path }: Readonly<{ path: string }>) {
   return (
     <Box
       sx={{
-        fontFamily: 'monospace',
+        fontFamily: 'var(--font-mono)',
         fontSize: '12px',
         bgcolor: 'var(--bg-tertiary)',
         border: '1px solid var(--border)',

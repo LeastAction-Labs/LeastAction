@@ -98,7 +98,7 @@ const styles = {
     flexDirection: 'column',
     bgcolor: 'var(--bg-primary)',
     color: 'var(--text-primary)',
-    fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
+    fontFamily: 'var(--font-sans)',
   },
   mainContent: {
     display: 'flex',

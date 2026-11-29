@@ -316,7 +316,7 @@ export default function AgentChatTabs({
           gap: 0.5,
           px: 1,
           py: 0.5,
-          borderBottom: '1px solid var(--border-color, rgba(0,0,0,0.08))',
+          borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
           overflowX: 'auto',
         }}
       >
@@ -341,7 +341,7 @@ export default function AgentChatTabs({
                 flexShrink: 0,
                 maxWidth: 200,
                 bgcolor: active ? 'var(--accent-soft, rgba(124,58,237,0.12))' : 'transparent',
-                '&:hover': { bgcolor: active ? undefined : 'var(--bg-hover, rgba(0,0,0,0.04))' },
+                '&:hover': { bgcolor: active ? undefined : 'var(--bg-hover, rgba(var(--color-text-base), 0.04))' },
               }}
             >
               <Box

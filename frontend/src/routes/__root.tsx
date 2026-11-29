@@ -8,25 +8,20 @@
 import { Navigate, Outlet, createRootRoute, useRouterState } from '@tanstack/react-router';
 
 import Backdrop from '@mui/material/Backdrop';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 
 import ChatbotWidget from '../components/chatbot/ChatbotWidget';
 import NotFound from '../components/errors/NotFound';
-import NotFoundGravity from '../components/errors/NotFoundGravity';
 import TourPanel from '../components/tour/TourPanel';
+import OrbitMark from '../components/ui/OrbitMark';
 import { useAuth } from '../contexts/AuthContext';
 import { ChatDockProvider, useChatDock } from '../contexts/ChatDockContext';
-import { useTheme } from '../contexts/ThemeContext';
 import { useTimeFormat } from '../contexts/TimeFormatContext';
 
 // import SessionLogButton from "../components/SessionLogButton";
-
-function ThemedNotFound() {
-  const { theme } = useTheme();
-  return theme === 'black' ? <NotFound /> : <NotFoundGravity />;
-}
 
 function RootComponent() {
   const { authState, sessionExpired, logout } = useAuth();
@@ -63,14 +58,31 @@ function RootComponent() {
               color: 'var(--text-primary)',
             }}
           >
-            <Typography variant="h6" gutterBottom sx={{ color: 'var(--text-primary)' }}>
-              Session Expired
+            <Box
+              sx={{
+                display: 'flex',
+                justifyContent: 'center',
+                color: 'var(--text-secondary)',
+                mb: 1.5,
+              }}
+            >
+              <OrbitMark size={48} />
+            </Box>
+            <Typography
+              sx={{ fontSize: '1.05rem', fontWeight: 600, mb: 0.5, color: 'var(--text-primary)' }}
+            >
+              Session expired
             </Typography>
-            <Typography variant="body2" sx={{ mb: 3, color: 'var(--text-secondary, #666)' }}>
-              Your session has expired. Please log in again to continue.
+            <Typography sx={{ fontSize: '0.875rem', mb: 0.5, color: 'var(--text-secondary)' }}>
+              Sign in again to continue.
+            </Typography>
+            <Typography
+              sx={{ fontSize: '0.78rem', fontStyle: 'italic', mb: 3, color: 'var(--text-dim)' }}
+            >
+              Your session reached its half-life.
             </Typography>
             <Button variant="contained" onClick={goToLogin} fullWidth>
-              Login
+              Sign in
             </Button>
           </Paper>
         </Backdrop>
@@ -84,8 +96,8 @@ function RootComponent() {
 // beside the docked panel instead of letting it overlap.
 function AppShell({ timeZone, pathname }: { timeZone: string; pathname: string }) {
   const { reservedRight } = useChatDock();
-  let hideChatbotWidget = false
-  if(pathname.startsWith('/agents') || pathname.startsWith('/public')) hideChatbotWidget = true;
+  let hideChatbotWidget = false;
+  if (pathname.startsWith('/agents') || pathname.startsWith('/public')) hideChatbotWidget = true;
   return (
     <div
       key={timeZone}
@@ -108,6 +120,6 @@ function AppShell({ timeZone, pathname }: { timeZone: string; pathname: string }
 }
 
 export const Route = createRootRoute({
-  notFoundComponent: ThemedNotFound,
+  notFoundComponent: NotFound,
   component: RootComponent,
 });

@@ -184,7 +184,7 @@ export default function AIConfig() {
               sx={{
                 fontSize: FONT_SIZES.XS,
                 color: 'var(--text-primary)',
-                fontFamily: 'monospace',
+                fontFamily: 'var(--font-mono)',
                 wordBreak: 'break-all',
                 lineHeight: 1.4,
               }}
@@ -242,7 +242,7 @@ export default function AIConfig() {
               sx={{
                 fontSize: FONT_SIZES.XS,
                 color: 'var(--text-primary)',
-                fontFamily: 'monospace',
+                fontFamily: 'var(--font-mono)',
                 wordBreak: 'break-all',
                 lineHeight: 1.4,
               }}

@@ -166,7 +166,7 @@ function LogViewer({ taskId, sessionId }: LogViewerProps = {}) {
         sx={{
           flex: 1,
           overflow: 'auto',
-          backgroundColor: '#f5f5f5',
+          backgroundColor: 'var(--bg-tertiary)',
           padding: 2,
           borderRadius: 1,
         }}
@@ -174,7 +174,7 @@ function LogViewer({ taskId, sessionId }: LogViewerProps = {}) {
         {error ? (
           <Box
             component="div"
-            sx={{ color: 'error.main', fontFamily: 'monospace', fontSize: '0.875rem' }}
+            sx={{ color: 'error.main', fontFamily: 'var(--font-mono)', fontSize: '0.875rem' }}
           >
             Error: {error}
           </Box>
@@ -183,7 +183,7 @@ function LogViewer({ taskId, sessionId }: LogViewerProps = {}) {
             component="pre"
             sx={{
               margin: 0,
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               whiteSpace: 'pre-wrap',
               wordBreak: 'break-word',
               fontSize: '0.875rem',
@@ -199,7 +199,7 @@ function LogViewer({ taskId, sessionId }: LogViewerProps = {}) {
             sx={{
               color: 'text.secondary',
               fontStyle: 'italic',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               fontSize: '0.875rem',
             }}
           >

@@ -352,7 +352,7 @@ const LogsExplorer = ({
           <Box
             key={index}
             sx={{
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               fontSize: FONT_SIZES.SM,
               padding: 1,
               borderBottom: '1px solid var(--bg-tertiary)',
@@ -406,7 +406,7 @@ const LogsExplorer = ({
               variant="caption"
               sx={{
                 color: 'var(--text-secondary)',
-                fontFamily: 'monospace',
+                fontFamily: 'var(--font-mono)',
                 fontSize: FONT_SIZES.XS,
               }}
             >
@@ -429,7 +429,7 @@ const LogsExplorer = ({
               variant="caption"
               sx={{
                 color: 'var(--text-secondary)',
-                fontFamily: 'monospace',
+                fontFamily: 'var(--font-mono)',
                 fontSize: FONT_SIZES.XS,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -467,7 +467,7 @@ const LogsExplorer = ({
                     sx={{
                       color: '#64b5f6',
                       fontWeight: FONT_WEIGHTS.BOLD,
-                      fontFamily: 'monospace',
+                      fontFamily: 'var(--font-mono)',
                       fontSize: FONT_SIZES.SM,
                       minWidth: '150px',
                     }}
@@ -479,7 +479,7 @@ const LogsExplorer = ({
                     component="span"
                     sx={{
                       color: 'var(--text-primary)',
-                      fontFamily: 'monospace',
+                      fontFamily: 'var(--font-mono)',
                       fontSize: FONT_SIZES.SM,
                       wordBreak: 'break-word',
                       flex: 1,
@@ -499,7 +499,7 @@ const LogsExplorer = ({
                 padding: 1.5,
                 borderRadius: 1,
                 borderLeft: `3px solid ${levelColor}`,
-                fontFamily: 'monospace',
+                fontFamily: 'var(--font-mono)',
                 fontSize: FONT_SIZES.SM,
                 color: 'var(--text-primary)',
                 whiteSpace: 'pre-wrap',

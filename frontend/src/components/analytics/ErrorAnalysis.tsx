@@ -231,7 +231,7 @@ export default function ErrorAnalysis({ entries, onSessionClick }: ErrorAnalysis
                           sx={{
                             color: 'var(--text-primary)',
                             fontSize: FONT_SIZES.XXS,
-                            fontFamily: 'monospace',
+                            fontFamily: 'var(--font-mono)',
                             borderBottom: '1px solid var(--border)',
                             whiteSpace: 'nowrap',
                           }}
@@ -241,7 +241,7 @@ export default function ErrorAnalysis({ entries, onSessionClick }: ErrorAnalysis
                         <TableCell
                           sx={{
                             fontSize: FONT_SIZES.XXS,
-                            fontFamily: 'monospace',
+                            fontFamily: 'var(--font-mono)',
                             borderBottom: '1px solid var(--border)',
                             whiteSpace: 'nowrap',
                           }}
@@ -254,7 +254,7 @@ export default function ErrorAnalysis({ entries, onSessionClick }: ErrorAnalysis
                             }
                             sx={{
                               fontSize: FONT_SIZES.XXS,
-                              fontFamily: 'monospace',
+                              fontFamily: 'var(--font-mono)',
                               color:
                                 onSessionClick && item.sessionId
                                   ? '#3b82f6'
@@ -273,7 +273,7 @@ export default function ErrorAnalysis({ entries, onSessionClick }: ErrorAnalysis
                           sx={{
                             color: 'var(--text-primary)',
                             fontSize: FONT_SIZES.XXS,
-                            fontFamily: 'monospace',
+                            fontFamily: 'var(--font-mono)',
                             borderBottom: '1px solid var(--border)',
                             textAlign: 'center',
                           }}
@@ -284,7 +284,7 @@ export default function ErrorAnalysis({ entries, onSessionClick }: ErrorAnalysis
                           sx={{
                             color: COLORS.RED,
                             fontSize: FONT_SIZES.XXS,
-                            fontFamily: 'monospace',
+                            fontFamily: 'var(--font-mono)',
                             borderBottom: '1px solid var(--border)',
                             maxWidth: 400,
                             overflow: 'hidden',

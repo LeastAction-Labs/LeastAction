@@ -108,7 +108,7 @@ const getThemeStyles = () => ({
   logContainer: {
     maxHeight: 400,
     overflow: 'auto',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font-mono)',
     fontSize: FONT_SIZES.XS,
     color: 'var(--text-primary)',
     transition: 'color 0.3s ease',

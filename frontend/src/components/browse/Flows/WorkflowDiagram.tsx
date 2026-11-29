@@ -817,7 +817,7 @@ const WorkflowNode = ({ data }: { data: NodeData }) => {
               {data.name}
             </Typography>
             <Typography
-              sx={{ fontSize: '10px', color: 'var(--text-dim)', fontFamily: 'monospace' }}
+              sx={{ fontSize: '10px', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}
             >
               {data.operator}
             </Typography>

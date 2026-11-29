@@ -233,7 +233,7 @@ export default function QueryEditor() {
                       style={{
                         fontSize: '0.65rem',
                         color: 'var(--text-secondary)',
-                        fontFamily: 'monospace',
+                        fontFamily: 'var(--font-mono)',
                         flexShrink: 0,
                       }}
                     >

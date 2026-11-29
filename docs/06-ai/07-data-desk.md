@@ -54,7 +54,7 @@ Only a person can approve a step. A later step shows what it is waiting on until
 | Creates a new skill | **Agent actions** | Always queued; the new skill is never created directly |
 | Changes an existing skill | **Skills**, as a pending refinement | The skill's `learning_mode` (below) |
 | Runs an action (`run_action`: email, Slack, webhooks) | **Agent actions** | The agent's `automation_mode` |
-| Calls a tool marked `requires_approval` | **Agent actions** | The agent's `tool_allowlist` |
+| Calls a tool marked `requires_approval` | The chat, as an approve or reject prompt | The agent's `tool_allowlist`. Enforced by the `deep` engine only; the `legacy` engine, which the Data Desk agents use, ignores it. |
 
 `automation_mode` is `manual_confirmation` by default: every action waits for you to approve or decline it. With `automatic`, actions run straight away. Use that only for an agent nobody sits in front of (one a connector wakes, below), and keep its tool allowlist tight.
 

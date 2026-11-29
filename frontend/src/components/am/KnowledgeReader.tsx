@@ -107,7 +107,7 @@ export default function KnowledgeReader({ card }: { card: DocWikiCard | null }) 
   return (
     <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       {/* header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2.5, py: 1.5, borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2.5, py: 1.5, borderBottom: '1px solid rgba(var(--color-text-base), 0.06)' }}>
         <Box sx={{ color: meta ? '#7c3aed' : SCROLL_BRAND, display: 'flex' }}>
           {meta ? <PsychologyOutlinedIcon sx={{ fontSize: 22 }} /> : <ArticleOutlinedIcon sx={{ fontSize: 22 }} />}
         </Box>
@@ -148,14 +148,14 @@ export default function KnowledgeReader({ card }: { card: DocWikiCard | null }) 
       <Box sx={{ flex: 1, overflow: 'auto', p: 2.5 }}>
         {/* Semantic search — only for vectorised (full) knowledge */}
         {!meta && card.collection_name && (
-          <Box sx={{ mb: 2.5, p: 1.5, borderRadius: 2, border: '1px solid rgba(0,0,0,0.08)', bgcolor: 'var(--bg-secondary, #fafafa)' }}>
+          <Box sx={{ mb: 2.5, p: 1.5, borderRadius: 2, border: '1px solid rgba(var(--color-text-base), 0.08)', bgcolor: 'var(--bg-secondary, #fafafa)' }}>
             <Typography sx={{ fontSize: '0.76rem', fontWeight: 700, mb: 1 }}>Ask this knowledge base</Typography>
             <Box sx={{ display: 'flex', gap: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.5, flex: 1, borderRadius: 1.5, bgcolor: '#fff', border: '1px solid rgba(0,0,0,0.1)' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.5, flex: 1, borderRadius: 1.5, bgcolor: 'var(--bg-secondary)', border: '1px solid rgba(var(--color-text-base), 0.1)' }}>
                 <SearchIcon sx={{ fontSize: 18, color: 'var(--text-secondary)' }} />
                 <InputBase placeholder="Search by meaning…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void runSearch(); }} sx={{ flex: 1, fontSize: '0.82rem' }} />
               </Box>
-              <Button variant="contained" size="small" onClick={() => void runSearch()} disabled={searching || !query.trim()} startIcon={searching ? <CircularProgress size={14} /> : <SearchIcon />} sx={{ textTransform: 'none', bgcolor: SCROLL_BRAND, '&:hover': { bgcolor: '#e15a3a' } }}>
+              <Button variant="contained" size="small" onClick={() => void runSearch()} disabled={searching || !query.trim()} startIcon={searching ? <CircularProgress size={14} /> : <SearchIcon />} sx={{ textTransform: 'none' }}>
                 Search
               </Button>
             </Box>
@@ -163,7 +163,7 @@ export default function KnowledgeReader({ card }: { card: DocWikiCard | null }) 
               <Typography sx={{ fontSize: '0.74rem', color: 'var(--text-secondary)', mt: 1 }}>No matches.</Typography>
             )}
             {hits && hits.map((h, i) => (
-              <Box key={i} sx={{ mt: 1, p: 1.25, borderRadius: 1.5, bgcolor: '#fff', border: '1px solid rgba(0,0,0,0.08)' }}>
+              <Box key={i} sx={{ mt: 1, p: 1.25, borderRadius: 1.5, bgcolor: 'var(--bg-secondary)', border: '1px solid rgba(var(--color-text-base), 0.08)' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   <Chip label={h.key} size="small" sx={{ height: 18, fontSize: '0.6rem' }} />
                   <Box sx={{ flex: 1 }} />

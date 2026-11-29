@@ -592,11 +592,11 @@ export default function ChatbotWidget() {
             bottom: fabPos.bottom,
             right: fabPos.right,
             zIndex: 1300,
-            bgcolor: '#8b5cf6',
-            color: '#fff',
+            bgcolor: 'var(--text-primary)',
+            color: 'var(--bg-primary)',
             cursor: 'grab',
             '&:active': { cursor: 'grabbing' },
-            '&:hover': { bgcolor: '#7c3aed' },
+            '&:hover': { bgcolor: 'var(--text-secondary)' },
           }}
         >
           <Box

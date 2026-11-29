@@ -286,7 +286,7 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
                         mt: 1,
                         pt: 1,
                         borderTop: '1px solid rgba(255, 255, 255, 0.3)',
-                        fontFamily: 'monospace',
+                        fontFamily: 'var(--font-mono)',
                         fontSize: '0.85em',
                         whiteSpace: 'pre-wrap',
                         wordBreak: 'break-word',

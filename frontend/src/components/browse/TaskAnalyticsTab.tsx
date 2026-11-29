@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react';
 
 import { Box, CircularProgress, Typography } from '@mui/material';
 
+import EmptyState from '@/components/ui/EmptyState';
 import { FONT_SIZES, FONT_WEIGHTS } from '@/constants';
 import { useTheme } from '@/contexts/ThemeContext';
 import { parseDate, today, useTaskHistory } from '@/hooks/useTaskHistory';
@@ -177,11 +178,10 @@ export default function TaskAnalyticsTab({
           <CircularProgress size={32} sx={{ color: 'var(--text-secondary)' }} />
         </Box>
       ) : filteredEntries.length === 0 ? (
-        <Box sx={{ py: 8, textAlign: 'center' }}>
-          <Typography sx={{ fontSize: FONT_SIZES.SM, color: 'var(--text-secondary)' }}>
-            No executions found for the selected date range
-          </Typography>
-        </Box>
+        <EmptyState
+          message="No executions in this date range"
+          hint="Pick an earlier From date, or run the task."
+        />
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
           {/* KPI Cards */}

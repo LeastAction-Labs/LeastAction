@@ -134,7 +134,7 @@ export default function UserSearch({
                       variant="caption"
                       sx={{
                         color: 'var(--text-secondary)',
-                        fontFamily: 'monospace',
+                        fontFamily: 'var(--font-mono)',
                       }}
                     >
                       {displayId} {u.email ? `• ${u.email}` : ''}

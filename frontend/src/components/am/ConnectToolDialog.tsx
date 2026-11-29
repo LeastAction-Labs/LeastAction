@@ -47,7 +47,7 @@ import ConnectionConfigDialog from './ConnectionConfigDialog';
 import { runTask } from '@/services';
 import { useAuth } from '@/contexts/AuthContext';
 
-const BRAND = '#ff6f4d';
+const BRAND = 'var(--accent)';
 
 // OAuth fields declare a `provider` (see registry.py's render_form); this maps each to the
 // backend start-endpoint + popup/postMessage source name it uses. Unknown providers fall
@@ -530,7 +530,7 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
               Connected
             </Typography>
             {existing.map((c) => (
-              <Box key={c.laui} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5, borderBottom: '1px solid rgba(0,0,0,0.05)' }}>
+              <Box key={c.laui} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5, borderBottom: '1px solid rgba(var(--color-text-base), 0.05)' }}>
                 <Typography sx={{ fontSize: '0.82rem', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</Typography>
                 {syncMsg[c.laui] && (
                   <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{syncMsg[c.laui]}</Typography>
@@ -603,7 +603,7 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
             </Box>
 
             {(selected.target === 'requests' || selected.target === 'knowledge') && (
-              <Box sx={{ mb: 2, p: 1.5, border: '1px solid rgba(0,0,0,0.08)', borderRadius: 1 }}>
+              <Box sx={{ mb: 2, p: 1.5, border: '1px solid rgba(var(--color-text-base), 0.08)', borderRadius: 1 }}>
                 <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, mb: 0.25 }}>
                   After each sync (optional)
                 </Typography>
@@ -712,7 +712,7 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
                       textTransform: 'none',
                       ...(oauthInfo[f.key]
                         ? { color: BRAND, borderColor: BRAND }
-                        : { bgcolor: BRAND, '&:hover': { bgcolor: '#e15a3a' } }),
+                        : {}),
                     }}
                   >
                     {reusableIndividualConnection && f.destination === 'connection'
@@ -822,7 +822,7 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
             onClick={() => void connect()}
             disabled={busy || missingRequired || !team}
             startIcon={busy ? <CircularProgress size={14} /> : undefined}
-            sx={{ textTransform: 'none', bgcolor: BRAND, '&:hover': { bgcolor: '#e15a3a' } }}
+            sx={{ textTransform: 'none' }}
           >
             {busy ? 'Connecting…' : 'Connect'}
           </Button>

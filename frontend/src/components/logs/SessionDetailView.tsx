@@ -526,7 +526,7 @@ export default function SessionDetailView({
             fontSize: FONT_SIZES.SM,
             fontWeight: FONT_WEIGHTS.WEIGHT_600,
             color: 'var(--text-primary)',
-            fontFamily: 'monospace',
+            fontFamily: 'var(--font-mono)',
           }}
         >
           {sessionId?.substring(0, 8) ?? 'N/A'}…
@@ -712,7 +712,7 @@ export default function SessionDetailView({
                       fontSize: FONT_SIZES.XS,
                       fontWeight: FONT_WEIGHTS.WEIGHT_600,
                       color: 'var(--text-primary)',
-                      fontFamily: 'monospace',
+                      fontFamily: 'var(--font-mono)',
                     }}
                   >
                     {file.name}

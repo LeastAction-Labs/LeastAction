@@ -11,15 +11,11 @@ import AddIcon from '@mui/icons-material/Add';
 import ChatOutlinedIcon from '@mui/icons-material/ChatOutlined';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined';
 import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
-import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import PsychologyOutlinedIcon from '@mui/icons-material/PsychologyOutlined';
 import SchoolOutlinedIcon from '@mui/icons-material/SchoolOutlined';
-import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
-import TerminalOutlinedIcon from '@mui/icons-material/TerminalOutlined';
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import ViewDayOutlinedIcon from '@mui/icons-material/ViewDayOutlined';
 import {
@@ -31,14 +27,10 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
   FormControl,
   FormControlLabel,
   IconButton,
   InputLabel,
-  ListItemIcon,
-  ListSubheader,
-  Menu,
   MenuItem,
   Select,
   Switch,
@@ -47,9 +39,8 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { useNavigate } from '@tanstack/react-router';
 
-import { useAuth } from '@/contexts/AuthContext';
+import { AppBrand, HEADER_SX, HeaderActions } from '@/components/ui/AppHeader';
 import { createAgentTask, listThreads, type ThreadSummary } from '@/services/am.service';
 import { searchCatalogItems } from '@/services/catalog.service';
 
@@ -376,10 +367,6 @@ function CreateAgentDialog({
              type="submit"
              variant="contained"
              disabled={isSubmitDisabled}
-             sx={{
-               bgcolor: SCROLL_BRAND,
-               '&:hover': { bgcolor: '#e15a3a' },
-             }}
            >
              {submitting ? <CircularProgress size={20} color="inherit" /> : 'Create Agent'}
            </Button>
@@ -431,27 +418,11 @@ export default function AgentExplorer({
   // agent list does.
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [railOpen, setRailOpen] = useState(true);
-  const [settingsAnchor, setSettingsAnchor] = useState<null | HTMLElement>(null);
   // Bumped by the sidebar's "New chat"; AgentChatTabs opens a fresh tab on change.
   const [newChatSignal, setNewChatSignal] = useState(0);
-  const navigate = useNavigate();
-  const { logout } = useAuth();
 
   // Precompute the custom view once so rendering it does not mount/fetch twice.
   const viewNode = renderView?.(view);
-
-  // Settings menu: switch to another surface (persists the preference so the
-  // bare "/" landing remembers it) or sign out.
-  const switchView = (mode: 'business' | 'developer', to: '/explore' | '/path') => {
-    localStorage.setItem('la_view_mode', mode);
-    setSettingsAnchor(null);
-    void navigate({ to, search: {} });
-  };
-  const handleLogout = async () => {
-    setSettingsAnchor(null);
-    await logout();
-    void navigate({ to: '/public/login', search: {} });
-  };
 
   useEffect(() => {
     const load = async () => {
@@ -550,20 +521,8 @@ export default function AgentExplorer({
       }}
     >
       {/* Header */}
-      <Box
-        sx={{
-          px: 2.5,
-          py: 1.5,
-          borderBottom: '1px solid var(--border-color, rgba(0,0,0,0.08))',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-        }}
-      >
-        <ForumOutlinedIcon sx={{ fontSize: 20, color: SCROLL_BRAND }} />
-        <Typography sx={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-          {title}
-        </Typography>
+      <Box sx={{ ...HEADER_SX, gap: 1 }}>
+        <AppBrand view="agent" label={title} preview />
         {/* Shared team picker — same dropdown across Config / Inbox / Document.
             Teams only (agents can be hundreds); pick the agent in the Config
             sidebar. Switching team clears the selected agent. */}
@@ -648,9 +607,9 @@ export default function AgentExplorer({
           sx={{
             ml: 1.5,
             '& .MuiToggleButton-root.Mui-selected': {
-              color: '#fff',
-              bgcolor: SCROLL_BRAND,
-              '&:hover': { bgcolor: '#e15a3a' },
+              color: 'var(--text-primary)',
+              bgcolor: 'var(--accent-soft)',
+              '&:hover': { bgcolor: 'var(--accent-soft)' },
             },
           }}
         >
@@ -671,38 +630,9 @@ export default function AgentExplorer({
           ))}
         </ToggleButtonGroup>
 
-        {/* Settings — change surface / sign out */}
-        <IconButton
-          size="small"
-          onClick={(e) => setSettingsAnchor(e.currentTarget)}
-          sx={{ ml: 1, color: 'var(--text-secondary)' }}
-        >
-          <SettingsOutlinedIcon sx={{ fontSize: 20 }} />
-        </IconButton>
-        <Menu
-          anchorEl={settingsAnchor}
-          open={Boolean(settingsAnchor)}
-          onClose={() => setSettingsAnchor(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        >
-          <ListSubheader sx={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', lineHeight: 2.4, bgcolor: 'transparent' }}>
-            Change view
-          </ListSubheader>
-          <MenuItem onClick={() => switchView('business', '/explore')} sx={{ fontSize: '0.85rem' }}>
-            <ListItemIcon><ExploreOutlinedIcon sx={{ fontSize: 18 }} /></ListItemIcon>
-            Explorer view
-          </MenuItem>
-          <MenuItem onClick={() => switchView('developer', '/path')} sx={{ fontSize: '0.85rem' }}>
-            <ListItemIcon><TerminalOutlinedIcon sx={{ fontSize: 18 }} /></ListItemIcon>
-            Developer view
-          </MenuItem>
-          <Divider />
-          <MenuItem onClick={() => void handleLogout()} sx={{ fontSize: '0.85rem' }}>
-            <ListItemIcon><LogoutOutlinedIcon sx={{ fontSize: 18 }} /></ListItemIcon>
-            Log out
-          </MenuItem>
-        </Menu>
+        <Box sx={{ ml: 1 }}>
+          <HeaderActions view="agent" />
+        </Box>
       </Box>
 
       {viewNode ? (
@@ -747,7 +677,7 @@ export default function AgentExplorer({
           sx={{
             width: sidebarOpen ? 320 : 34,
             flexShrink: 0,
-            borderRight: '1px solid var(--border-color, rgba(0,0,0,0.08))',
+            borderRight: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
             bgcolor: 'var(--bg-secondary, #fafafa)',
             display: 'flex',
             flexDirection: 'column',
@@ -781,7 +711,7 @@ export default function AgentExplorer({
           {sidebarOpen && (
           <>
           {/* Create new agent task button */}
-          <Box sx={{ p: 1.5, borderBottom: '1px solid var(--border-color, rgba(0,0,0,0.08))' }}>
+          <Box sx={{ p: 1.5, borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))' }}>
             <Button
               fullWidth
               variant="outlined"
@@ -795,7 +725,7 @@ export default function AgentExplorer({
                 fontWeight: 600,
                 fontSize: '0.82rem',
                 '&:hover': {
-                  borderColor: '#e15a3a',
+                  borderColor: SCROLL_BRAND,
                   bgcolor: 'rgba(235, 94, 62, 0.04)',
                 },
               }}
@@ -919,7 +849,7 @@ export default function AgentExplorer({
               sx={{
                 width: 30,
                 flexShrink: 0,
-                borderLeft: '1px solid var(--border-color, rgba(0,0,0,0.08))',
+                borderLeft: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
                 bgcolor: 'var(--bg-secondary, #fafafa)',
                 display: 'flex',
                 justifyContent: 'center',
@@ -1153,7 +1083,7 @@ function HomeView({
                   width: 280,
                   p: 2,
                   borderRadius: 2,
-                  border: '1px solid var(--border-color, rgba(0,0,0,0.08))',
+                  border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
                   cursor: 'pointer',
                   transition: 'all 0.15s',
                   '&:hover': {

@@ -18,7 +18,7 @@ import { isDocItem } from '@/utils/docsTree';
 import { FONT_SIZES, FONT_WEIGHTS } from '../../../constants';
 import { getCatalogItemById } from '../../../services/catalog.service';
 import type { FullItemData } from '../types';
-import EmptyState from './EmptyState';
+import EmptyState from '@/components/ui/EmptyState';
 
 const styles = {
   container: {
@@ -51,7 +51,7 @@ const styles = {
     p: 2,
     overflow: 'auto',
     maxHeight: '400px',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font-mono)',
     fontSize: FONT_SIZES.XS,
     border: '1px solid var(--border-primary)',
   },

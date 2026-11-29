@@ -117,15 +117,16 @@ smtp:
 
 # Explorer View (Report Explorer) branding
 explore_view:
-  name: "Report Explorer"
-  # logo_url: URL to an image shown in the Report Explorer header.
-  # Any publicly accessible image works. Default uses ui-avatars.com
-  # which generates a letter-based avatar — no account required.
+  name: "Explorer"
+  # logo_url: URL to an image shown in the Explorer header. Any publicly
+  # accessible image works.
   # Examples:
   #   logo_url: "https://ui-avatars.com/api/?name=Acme&background=7c3aed&color=fff&size=32&bold=true&rounded=true"
   #   logo_url: "https://logo.clearbit.com/yourcompany.com"
   #   logo_url: "https://your-cdn.com/logo.png"
-  logo_url: "https://placehold.co/80x32/7c3aed/ffffff?text=YourLogo&font=sans"
+  # Empty: the header shows the LeastAction logo. A custom logo replaces the logo
+  # and wordmark; `name` stays as the view's label.
+  logo_url: ""
   logo_width: "100" # px value (e.g. "80") or "auto" to preserve aspect ratio
   logo_height: "40" # px value for the logo height in the header
 

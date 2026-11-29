@@ -12,13 +12,14 @@ import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import MenuIcon from '@mui/icons-material/Menu';
 import { Box, Drawer, IconButton, Typography, useMediaQuery, useTheme } from '@mui/material';
 
+import EmptyState from '@/components/ui/EmptyState';
 import { addDocTag, getThread, removeDocTag } from '@/services/am.service';
 
 import DocWikiDetailPanel from './DocWikiDetailPanel';
 import KnowledgeReader from './KnowledgeReader';
 import MailboxFolderRail, { type FolderKey } from './MailboxFolderRail';
 import MailboxList, { DEFAULT_VIEW, type MailboxView } from './MailboxList';
-import { OPEN_STATUSES, cardKind, type DocWikiCard } from './scrollFeedShared';
+import { type DocWikiCard, OPEN_STATUSES, cardKind } from './scrollFeedShared';
 import { useMailboxData } from './useMailboxData';
 
 interface AgentOption {
@@ -60,19 +61,37 @@ function loadView(): MailboxView {
  * (arrange/group/sort/filter/search) │ reading pane (polymorphic by card kind). One
  * team at a time; collapses to a stacked list→item + burger drawer on small screens.
  */
-export default function Mailbox({ agents, teams, teamLaui, folder, card, docTab, onNav, reloadSignal, railFooter, mainOverride }: Props) {
+export default function Mailbox({
+  agents,
+  teams,
+  teamLaui,
+  folder,
+  card,
+  docTab,
+  onNav,
+  reloadSignal,
+  railFooter,
+  mainOverride,
+}: Props) {
   const theme = useTheme();
   const railInline = useMediaQuery(theme.breakpoints.up('lg')); // rail is a column, else a drawer
   const singlePane = useMediaQuery(theme.breakpoints.down('md')); // one of list/reader at a time
   const [railOpen, setRailOpen] = useState(false);
 
-  const { requests, knowledge, tagGroups, loading, tagsLoading, reload } = useMailboxData(teamLaui, reloadSignal);
+  const { requests, knowledge, tagGroups, loading, tagsLoading, reload } = useMailboxData(
+    teamLaui,
+    reloadSignal,
+  );
 
   const [view, setView] = useState<MailboxView>(loadView);
   const updateView = useCallback((partial: Partial<MailboxView>) => {
     setView((v) => {
       const next = { ...v, ...partial };
-      try { localStorage.setItem(VIEW_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      try {
+        localStorage.setItem(VIEW_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
       return next;
     });
   }, []);
@@ -81,8 +100,15 @@ export default function Mailbox({ agents, teams, teamLaui, folder, card, docTab,
   const [widths, setWidths] = useState<{ rail: number; list: number }>(() => {
     try {
       const raw = localStorage.getItem(WIDTHS_KEY);
-      if (raw) return { rail: 260, list: 340, ...(JSON.parse(raw) as Partial<{ rail: number; list: number }>) };
-    } catch { /* ignore */ }
+      if (raw)
+        return {
+          rail: 260,
+          list: 340,
+          ...(JSON.parse(raw) as Partial<{ rail: number; list: number }>),
+        };
+    } catch {
+      /* ignore */
+    }
     return { rail: 260, list: 340 };
   });
   const resize = useCallback((key: 'rail' | 'list', dx: number) => {
@@ -90,7 +116,11 @@ export default function Mailbox({ agents, teams, teamLaui, folder, card, docTab,
       const min = key === 'rail' ? 180 : 260;
       const max = key === 'rail' ? 440 : 680;
       const next = { ...w, [key]: Math.min(max, Math.max(min, w[key] + dx)) };
-      try { localStorage.setItem(WIDTHS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      try {
+        localStorage.setItem(WIDTHS_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
       return next;
     });
   }, []);
@@ -115,41 +145,57 @@ export default function Mailbox({ agents, teams, teamLaui, folder, card, docTab,
   const [dragIds, setDragIds] = useState<Set<string> | null>(null);
   const [tagBusy, setTagBusy] = useState(false);
   // clear the selection whenever the folder changes
-  useEffect(() => { setSelection(new Set()); }, [selectedFolder]);
+  useEffect(() => {
+    setSelection(new Set());
+  }, [selectedFolder]);
 
-  const applyTags = useCallback(async (ids: string[], add: string | null, remove: string | null) => {
-    if (!teamLaui || !ids.length || (!add && !remove) || add === remove) return;
-    setTagBusy(true);
-    try {
-      await Promise.all(ids.flatMap((id) => {
-        const ops: Promise<unknown>[] = [];
-        if (remove) ops.push(removeDocTag(id, remove, teamLaui).catch(() => undefined));
-        if (add) ops.push(addDocTag(id, add, teamLaui).catch(() => undefined));
-        return ops;
-      }));
-    } finally {
-      setTagBusy(false);
-      setSelection(new Set());
-      reload();
-    }
-  }, [teamLaui, reload]);
+  const applyTags = useCallback(
+    async (ids: string[], add: string | null, remove: string | null) => {
+      if (!teamLaui || !ids.length || (!add && !remove) || add === remove) return;
+      setTagBusy(true);
+      try {
+        await Promise.all(
+          ids.flatMap((id) => {
+            const ops: Promise<unknown>[] = [];
+            if (remove) ops.push(removeDocTag(id, remove, teamLaui).catch(() => undefined));
+            if (add) ops.push(addDocTag(id, add, teamLaui).catch(() => undefined));
+            return ops;
+          }),
+        );
+      } finally {
+        setTagBusy(false);
+        setSelection(new Set());
+        reload();
+      }
+    },
+    [teamLaui, reload],
+  );
 
   // bulk toolbar: move = add target + drop the current tag; add = add only; remove = untag.
-  const onBulk = useCallback((kind: 'move' | 'add' | 'remove', tag: string) => {
-    const ids = [...selection];
-    if (kind === 'remove') void applyTags(ids, null, tag);
-    else void applyTags(ids, tag, kind === 'move' ? sourceTag : null);
-  }, [selection, sourceTag, applyTags]);
+  const onBulk = useCallback(
+    (kind: 'move' | 'add' | 'remove', tag: string) => {
+      const ids = [...selection];
+      if (kind === 'remove') void applyTags(ids, null, tag);
+      else void applyTags(ids, tag, kind === 'move' ? sourceTag : null);
+    },
+    [selection, sourceTag, applyTags],
+  );
 
   // drop the dragged cards onto a rail tag (plain = move out of current tag, ctrl/alt = copy)
-  const onDropOnTag = useCallback((targetTag: string, copy: boolean) => {
-    const ids = [...(dragIds ?? selection)];
-    setDragIds(null);
-    if (targetTag === sourceTag) return;
-    void applyTags(ids, targetTag, !copy && sourceTag ? sourceTag : null);
-  }, [dragIds, selection, sourceTag, applyTags]);
+  const onDropOnTag = useCallback(
+    (targetTag: string, copy: boolean) => {
+      const ids = [...(dragIds ?? selection)];
+      setDragIds(null);
+      if (targetTag === sourceTag) return;
+      void applyTags(ids, targetTag, !copy && sourceTag ? sourceTag : null);
+    },
+    [dragIds, selection, sourceTag, applyTags],
+  );
 
-  const selectFolder = (f: FolderKey) => { onNav({ folder: f, card: undefined }); setRailOpen(false); };
+  const selectFolder = (f: FolderKey) => {
+    onNav({ folder: f, card: undefined });
+    setRailOpen(false);
+  };
 
   // the folder's scoped card list + its title
   const { listCards, listTitle } = useMemo(() => {
@@ -169,13 +215,19 @@ export default function Mailbox({ agents, teams, teamLaui, folder, card, docTab,
   );
   const selectedCard = useMemo(() => pool.find((c) => c.laui === card) ?? null, [pool, card]);
 
-  const requestsUnread = useMemo(() => requests.filter((c) => OPEN_STATUSES.has(c.status ?? 'new')).length, [requests]);
+  const requestsUnread = useMemo(
+    () => requests.filter((c) => OPEN_STATUSES.has(c.status ?? 'new')).length,
+    [requests],
+  );
 
   // live "🔧 working…" line: poll in-progress request threads for the last tool turn
   const [activity, setActivity] = useState<Record<string, string>>({});
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wasRunningRef = useRef(false);
-  const working = useMemo(() => requests.filter((c) => c.status === 'in_progress' && c.thread_laui), [requests]);
+  const working = useMemo(
+    () => requests.filter((c) => c.status === 'in_progress' && c.thread_laui),
+    [requests],
+  );
   useEffect(() => {
     let cancelled = false;
     // must match AgentChatSurface's TERMINAL set, or a thread parked on
@@ -200,7 +252,9 @@ export default function Mailbox({ agents, teams, teamLaui, folder, card, docTab,
             const lastTool = [...t.turns].reverse().find((x) => x.role === 'tool');
             if (lastTool) next[c.laui] = lastTool.content;
             if (!TERMINAL.includes(t.state)) anyRunning = true;
-          } catch { /* ignore */ }
+          } catch {
+            /* ignore */
+          }
         }),
       );
       if (cancelled) return;
@@ -216,7 +270,10 @@ export default function Mailbox({ agents, teams, teamLaui, folder, card, docTab,
       }
     };
     if (working.length) void tick();
-    return () => { cancelled = true; if (pollRef.current) clearTimeout(pollRef.current); };
+    return () => {
+      cancelled = true;
+      if (pollRef.current) clearTimeout(pollRef.current);
+    };
   }, [working, reload]);
 
   const onChanged = useCallback(() => reload(), [reload]);
@@ -278,27 +335,54 @@ export default function Mailbox({ agents, teams, teamLaui, folder, card, docTab,
   // no team chosen (user picked "All teams") — the rail has no folder tree
   if (!teamLaui && !mainOverride) {
     return (
-      <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1.5, color: 'var(--text-secondary)' }}>
+      <Box
+        sx={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 1.5,
+          color: 'var(--text-secondary)',
+        }}
+      >
         <GroupsOutlinedIcon sx={{ fontSize: 44, opacity: 0.35 }} />
         <Typography sx={{ fontSize: '0.9rem' }}>Pick a team to open its mailbox.</Typography>
       </Box>
     );
   }
 
-  const borderR = '1px solid var(--border-color, rgba(0,0,0,0.08))';
+  const borderR = '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))';
   const railDrawer = (
-    <Drawer open={railOpen} onClose={() => setRailOpen(false)} PaperProps={{ sx: { width: 280, bgcolor: 'var(--bg-secondary, #fafafa)' } }}>
+    <Drawer
+      open={railOpen}
+      onClose={() => setRailOpen(false)}
+      PaperProps={{ sx: { width: 280, bgcolor: 'var(--bg-secondary, #fafafa)' } }}
+    >
       {rail}
     </Drawer>
   );
 
   // compact top bar (burger + context) when the rail isn't an inline column
   const compactBar = !railInline && (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.5, borderBottom: borderR }}>
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 0.5,
+        px: 1,
+        py: 0.5,
+        borderBottom: borderR,
+      }}
+    >
       {singlePane && card ? (
-        <IconButton size="small" onClick={() => onNav({ card: undefined })}><ArrowBackIcon sx={{ fontSize: 20 }} /></IconButton>
+        <IconButton size="small" onClick={() => onNav({ card: undefined })}>
+          <ArrowBackIcon sx={{ fontSize: 20 }} />
+        </IconButton>
       ) : (
-        <IconButton size="small" onClick={() => setRailOpen(true)}><MenuIcon sx={{ fontSize: 20 }} /></IconButton>
+        <IconButton size="small" onClick={() => setRailOpen(true)}>
+          <MenuIcon sx={{ fontSize: 20 }} />
+        </IconButton>
       )}
       <Typography sx={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
         {singlePane && card ? 'Back' : listTitle}
@@ -307,7 +391,16 @@ export default function Mailbox({ agents, teams, teamLaui, folder, card, docTab,
   );
 
   return (
-    <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', bgcolor: 'var(--bg-primary)' }}>
+    <Box
+      sx={{
+        flex: 1,
+        minWidth: 0,
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        bgcolor: 'var(--bg-primary)',
+      }}
+    >
       {compactBar}
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
         {railInline && (
@@ -338,7 +431,16 @@ export default function Mailbox({ agents, teams, teamLaui, folder, card, docTab,
           <Box sx={{ flex: 1, minWidth: 0 }}>{card ? reader : list}</Box>
         ) : (
           <>
-            <Box sx={{ width: widths.list, flexShrink: 0, borderRight: borderR, bgcolor: 'var(--bg-secondary, #fafafa)' }}>{list}</Box>
+            <Box
+              sx={{
+                width: widths.list,
+                flexShrink: 0,
+                borderRight: borderR,
+                bgcolor: 'var(--bg-secondary, #fafafa)',
+              }}
+            >
+              {list}
+            </Box>
             <ColResizer onResize={(dx) => resize('list', dx)} />
             <Box sx={{ flex: 1, minWidth: 0, display: 'flex' }}>{reader}</Box>
           </>
@@ -377,8 +479,13 @@ function ColResizer({ onResize }: { onResize: (dx: number) => void }) {
     <Box
       onMouseDown={startDrag}
       sx={{
-        width: '6px', flexShrink: 0, cursor: 'col-resize', ml: '-3px', zIndex: 1,
-        bgcolor: 'transparent', transition: 'background 0.15s',
+        width: '6px',
+        flexShrink: 0,
+        cursor: 'col-resize',
+        ml: '-3px',
+        zIndex: 1,
+        bgcolor: 'transparent',
+        transition: 'background 0.15s',
         '&:hover': { bgcolor: 'rgba(242,107,74,0.3)' },
         '&:active': { bgcolor: 'rgba(242,107,74,0.5)' },
       }}
@@ -388,8 +495,8 @@ function ColResizer({ onResize }: { onResize: (dx: number) => void }) {
 
 function EmptyReader() {
   return (
-    <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-secondary)' }}>
-      <Typography sx={{ fontSize: '0.9rem' }}>Select an item to open it.</Typography>
+    <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <EmptyState message="Select an item to open it." />
     </Box>
   );
 }

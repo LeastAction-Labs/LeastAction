@@ -1129,7 +1129,7 @@ export default function AdminDashboard() {
                         label={
                           <Typography
                             variant="body2"
-                            sx={{ color: 'var(--text-primary)', fontFamily: 'monospace' }}
+                            sx={{ color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}
                           >
                             {tool}
                           </Typography>
@@ -1776,11 +1776,11 @@ export default function AdminDashboard() {
                       </Typography>
                       <Typography variant="body2" sx={{ color: 'var(--text-secondary)' }}>
                         Emails a one-time code on every login. Controlled by the{' '}
-                        <Box component="code" sx={{ fontFamily: 'monospace' }}>
+                        <Box component="code" sx={{ fontFamily: 'var(--font-mono)' }}>
                           EMAIL_OTP
                         </Box>{' '}
                         environment variable (always on when{' '}
-                        <Box component="code" sx={{ fontFamily: 'monospace' }}>
+                        <Box component="code" sx={{ fontFamily: 'var(--font-mono)' }}>
                           AWS=true
                         </Box>
                         ).
@@ -1812,15 +1812,15 @@ export default function AdminDashboard() {
                       </Typography>
                       <Typography variant="body2" sx={{ color: 'var(--text-secondary)' }}>
                         Requires a configured identity provider. Set{' '}
-                        <Box component="code" sx={{ fontFamily: 'monospace' }}>
+                        <Box component="code" sx={{ fontFamily: 'var(--font-mono)' }}>
                           sso_enabled
                         </Box>{' '}
                         and{' '}
-                        <Box component="code" sx={{ fontFamily: 'monospace' }}>
+                        <Box component="code" sx={{ fontFamily: 'var(--font-mono)' }}>
                           urls.sso_url
                         </Box>{' '}
                         in{' '}
-                        <Box component="code" sx={{ fontFamily: 'monospace' }}>
+                        <Box component="code" sx={{ fontFamily: 'var(--font-mono)' }}>
                           config/system.yml
                         </Box>
                         .

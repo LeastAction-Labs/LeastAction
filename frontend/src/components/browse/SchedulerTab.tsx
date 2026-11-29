@@ -176,7 +176,7 @@ const getThemeStyles = () => ({
   infoValue: {
     fontSize: FONT_SIZES.BASE,
     color: 'var(--text-primary)',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font-mono)',
     transition: 'color 0.3s ease',
   },
   heartbeatDate: {
@@ -189,7 +189,7 @@ const getThemeStyles = () => ({
     fontSize: '32px',
     fontWeight: FONT_WEIGHTS.BOLD,
     color: '#3b82f6',
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font-mono)',
     mb: 2,
     letterSpacing: 2,
   },

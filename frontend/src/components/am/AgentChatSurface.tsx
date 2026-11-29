@@ -160,10 +160,10 @@ function ToolResultLine({ turn }: { turn: TranscriptTurn }) {
             alignItems: 'center',
             gap: 0.5,
             cursor: 'pointer',
-            fontFamily: 'monospace',
+            fontFamily: 'var(--font-mono)',
             fontSize: '0.7rem',
             color: 'var(--text-secondary)',
-            bgcolor: 'var(--bg-secondary, rgba(0,0,0,0.05))',
+            bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.05))',
             borderRadius: 1,
             px: 1,
             py: 0.4,
@@ -182,7 +182,7 @@ function ToolResultLine({ turn }: { turn: TranscriptTurn }) {
               ml: 1.5,
               p: 0.75,
               borderLeft: '2px solid var(--accent, #7c3aed)',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               fontSize: '0.68rem',
               color: 'var(--text-secondary)',
               whiteSpace: 'pre-wrap',
@@ -278,23 +278,25 @@ function userLabel(content: string): { tag: string; text: string } | null {
 // Markdown prose styling for assistant replies. Deliberately NOT a bubble: the
 // agent's answer is the page, the way Claude renders it — full width of the
 // column, generous line-height, no tinted background competing with the text.
+// One type scale with the design documents (MarkdownRenderer): 14px body,
+// headings 15 / 17 / 20px, code in the app's mono font a step smaller.
 const proseSx = {
-  fontSize: '0.925rem',
-  lineHeight: 1.72,
+  fontSize: '0.875rem',
+  lineHeight: 1.65,
   color: 'var(--text-primary)',
   '& p': { m: 0, mb: 1.25 },
   '& p:last-child': { mb: 0 },
   '& ul, & ol': { pl: 3, mt: 0, mb: 1.25 },
   '& li': { mb: 0.5 },
   '& li > p': { mb: 0.5 },
-  '& h1, & h2, & h3, & h4': { mt: 2, mb: 0.75, fontWeight: 650, lineHeight: 1.3 },
+  '& h1, & h2, & h3, & h4': { mt: 2, mb: 0.75, fontWeight: 600, lineHeight: 1.3 },
   '& h1': { fontSize: '1.25rem' },
-  '& h2': { fontSize: '1.1rem' },
-  '& h3, & h4': { fontSize: '0.975rem' },
+  '& h2': { fontSize: '1.0625rem' },
+  '& h3, & h4': { fontSize: '0.9375rem' },
   '& > :first-of-type': { mt: 0 },
   '& code': {
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-    fontSize: '0.83em',
+    fontFamily: 'var(--font-mono)',
+    fontSize: '0.86em',
     bgcolor: 'var(--bg-tertiary)',
     borderRadius: '4px',
     px: 0.6,
@@ -307,26 +309,26 @@ const proseSx = {
     p: 1.5,
     mb: 1.25,
     overflow: 'auto',
-    fontSize: '0.83rem',
+    fontSize: '0.8rem',
     lineHeight: 1.6,
     '& code': { bgcolor: 'transparent', px: 0, fontSize: 'inherit' },
   },
   '& blockquote': {
-    borderLeft: '2px solid var(--border-color, rgba(0,0,0,0.15))',
+    borderLeft: '2px solid var(--border-color, rgba(var(--color-text-base), 0.15))',
     ml: 0,
     pl: 2,
     color: 'var(--text-secondary)',
   },
   '& table': { borderCollapse: 'collapse', width: '100%', mb: 1.25, fontSize: '0.85rem' },
   '& th, & td': {
-    border: '1px solid var(--border-color, rgba(0,0,0,0.1))',
+    border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.1))',
     px: 1,
     py: 0.6,
     textAlign: 'left',
   },
   '& th': { bgcolor: 'var(--bg-tertiary)', fontWeight: 650 },
   '& a': { color: 'var(--accent, #7c3aed)' },
-  '& hr': { border: 'none', borderTop: '1px solid var(--border-color, rgba(0,0,0,0.1))', my: 2 },
+  '& hr': { border: 'none', borderTop: '1px solid var(--border-color, rgba(var(--color-text-base), 0.1))', my: 2 },
 };
 
 /** Breathing dot shown while the agent is mid-turn. */
@@ -359,7 +361,7 @@ const userBubbleSx = {
   border: '1px solid var(--border-color)',
   color: 'var(--text-primary)',
   whiteSpace: 'pre-wrap' as const,
-  fontSize: '0.925rem',
+  fontSize: '0.875rem',
   lineHeight: 1.6,
 };
 
@@ -850,7 +852,7 @@ export default function AgentChatSurface({
         sx={{
           px: 2.5,
           py: 1,
-          borderBottom: '1px solid var(--border-color, rgba(0,0,0,0.08))',
+          borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
           display: 'flex',
           alignItems: 'center',
           gap: 1.5,
@@ -932,7 +934,7 @@ export default function AgentChatSurface({
           scrollButtons="auto"
           sx={{
             minHeight: 36,
-            borderBottom: '1px solid var(--border-color, rgba(0,0,0,0.08))',
+            borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
             '& .MuiTab-root': { minHeight: 36, textTransform: 'none', fontSize: '0.78rem', py: 0 },
           }}
         >
@@ -1123,7 +1125,7 @@ export default function AgentChatSurface({
                         gap: 0.25,
                         mb: 0.75,
                         maxWidth: '92%',
-                        bgcolor: 'var(--bg-secondary, rgba(0,0,0,0.04))',
+                        bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.04))',
                         borderRadius: 1,
                         px: 1.25,
                         py: 0.75,
@@ -1155,10 +1157,10 @@ export default function AgentChatSurface({
                   >
                     <Box
                       sx={{
-                        fontFamily: 'monospace',
+                        fontFamily: 'var(--font-mono)',
                         fontSize: '0.7rem',
                         color: 'var(--text-secondary)',
-                        bgcolor: 'var(--bg-secondary, rgba(0,0,0,0.05))',
+                        bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.05))',
                         borderRadius: 1,
                         px: 1,
                         py: 0.4,
@@ -1382,7 +1384,7 @@ export default function AgentChatSurface({
       </Box>
       {/* Plan mode: the plan's steps beside the conversation — approve from here too */}
       {plan && (
-        <Box sx={{ width: 320, flexShrink: 0, overflow: 'auto', borderLeft: '1px solid var(--border-color, rgba(0,0,0,0.08))' }}>
+        <Box sx={{ width: 320, flexShrink: 0, overflow: 'auto', borderLeft: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))' }}>
           <PlanStepsRail {...planActions} wikiLaui={plan.wiki} turns={thread?.turns ?? []} onShowPlan={() => setActiveTab('__main')} />
         </Box>
       )}
@@ -1391,7 +1393,7 @@ export default function AgentChatSurface({
       {/* Input */}
       <Box
         sx={{
-          borderTop: '1px solid var(--border-color, rgba(0,0,0,0.08))',
+          borderTop: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
           px: 3,
           '& > *': { maxWidth: COLUMN, mx: 'auto' },
         }}

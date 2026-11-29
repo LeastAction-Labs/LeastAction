@@ -22,7 +22,7 @@ export function ToolCallRow({ call, result }: { call: TranscriptTurn; result?: T
   const args = call.meta?.args;
   const resultText = result?.meta?.result ?? result?.content;
   return (
-    <Box sx={{ borderRadius: 1, bgcolor: 'var(--bg-secondary, rgba(0,0,0,0.04))', overflow: 'hidden' }}>
+    <Box sx={{ borderRadius: 1, bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.04))', overflow: 'hidden' }}>
       <Box
         onClick={() => result && setOpen((o) => !o)}
         sx={{
@@ -34,7 +34,7 @@ export function ToolCallRow({ call, result }: { call: TranscriptTurn; result?: T
         }}
       >
         <Typography
-          sx={{ flex: 1, fontFamily: 'monospace', fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-primary)' }}
+          sx={{ flex: 1, fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-primary)' }}
         >
           {call.meta?.tool ?? call.content}
         </Typography>
@@ -58,7 +58,7 @@ export function ToolCallRow({ call, result }: { call: TranscriptTurn; result?: T
             m: 0,
             px: 0.75,
             pb: 0.5,
-            fontFamily: 'monospace',
+            fontFamily: 'var(--font-mono)',
             fontSize: '0.68rem',
             color: 'var(--text-secondary)',
             whiteSpace: 'pre-wrap',
@@ -77,8 +77,8 @@ export function ToolCallRow({ call, result }: { call: TranscriptTurn; result?: T
               p: 0.75,
               borderRadius: 1,
               borderLeft: '2px solid var(--accent, #7c3aed)',
-              bgcolor: 'var(--bg-primary, rgba(0,0,0,0.02))',
-              fontFamily: 'monospace',
+              bgcolor: 'var(--bg-primary, rgba(var(--color-text-base), 0.02))',
+              fontFamily: 'var(--font-mono)',
               fontSize: '0.68rem',
               color: 'var(--text-secondary)',
               whiteSpace: 'pre-wrap',
@@ -200,7 +200,7 @@ function DelegationView({
             letterSpacing: '0.05em',
             mt: index === 0 ? 0 : 1,
             pt: index === 0 ? 0 : 1,
-            borderTop: index === 0 ? 'none' : '1px solid var(--border-color, rgba(0,0,0,0.08))',
+            borderTop: index === 0 ? 'none' : '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
           }}
         >
           Delegation {index + 1} of {total}

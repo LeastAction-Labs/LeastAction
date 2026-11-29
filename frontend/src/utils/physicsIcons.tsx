@@ -954,7 +954,9 @@ const PhysicsAvatarIcon: React.FC<PhysicsAvatarIconProps> = ({ size = 50, classN
     if (savedIconName) {
       setSelectedIconName(savedIconName);
     } else {
+      // Pick once and keep it, so every view shows the same avatar.
       const randomIcon = physicsIcons[Math.floor(Math.random() * physicsIcons.length)];
+      localStorage.setItem(STORAGE_KEY, randomIcon.name);
       setSelectedIconName(randomIcon.name);
     }
   }, []);

@@ -8,6 +8,8 @@
 import MonacoEditor from '@monaco-editor/react';
 import { Box } from '@mui/material';
 
+import { useTheme } from '@/contexts/ThemeContext';
+
 const LINE_HEIGHT_PX = 19;
 const MIN_LINES = 10;
 const MAX_HEIGHT_PX = 1000;
@@ -204,6 +206,7 @@ export const MonacoWrapper = ({
   height: heightProp,
   maxHeight = MAX_HEIGHT_PX,
 }: MonacoWrapperProps) => {
+  const { theme: appTheme } = useTheme();
   const height = heightProp ?? computeEditorHeight(content, maxHeight);
 
   const getLanguage = () => {
@@ -229,7 +232,7 @@ export const MonacoWrapper = ({
         height="100%"
         language={getLanguage()}
         value={content || ''}
-        theme="vs-dark"
+        theme={appTheme === 'black' ? 'vs-dark' : 'vs'}
         onChange={(v) => onChange?.(v || '')}
         options={{
           readOnly,

@@ -45,7 +45,7 @@ function DepsSection({
             sx={{
               fontSize: '12px',
               color: 'var(--text-primary)',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
             }}
           >
             ≥ {pythonReq}
@@ -58,7 +58,7 @@ function DepsSection({
             sx={{
               fontSize: '12px',
               color: 'var(--text-primary)',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
             }}
           >
             ≥ {laInterfaceReq}
@@ -356,7 +356,7 @@ export default function ItemMeta({ item, onAddFilter }: Readonly<ItemMetaProps>)
               sx={{
                 fontSize: '12px',
                 color: compatible ? 'success.dark' : 'error.dark',
-                fontFamily: 'monospace',
+                fontFamily: 'var(--font-mono)',
                 cursor: 'help',
               }}
             >
@@ -394,7 +394,7 @@ export default function ItemMeta({ item, onAddFilter }: Readonly<ItemMetaProps>)
           sx={{
             fontSize: '11px',
             color: 'var(--text-secondary)',
-            fontFamily: 'monospace',
+            fontFamily: 'var(--font-mono)',
             maxWidth: 130,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
@@ -433,7 +433,7 @@ export default function ItemMeta({ item, onAddFilter }: Readonly<ItemMetaProps>)
             fontSize: '12px',
             color: 'var(--text-primary)',
             mb: 0.5,
-            fontFamily: 'monospace',
+            fontFamily: 'var(--font-mono)',
           }}
         >
           Item version: v{version}

@@ -5,6 +5,7 @@
  * marked EE, the LeastAction Enterprise Edition License (see LICENSE_EE.md).
  * Use of this file outside those terms is not permitted.
  */
+import { ink, tint } from '@/styles/colors';
 
 /** A doc_wiki "card" as it appears in the Scroll feed (projection_fields). */
 export interface DocWikiCard {
@@ -40,35 +41,35 @@ export interface DocWikiCard {
   // client-enriched: how many doc_wiki children (generated deliverables) the card
   // has — the same number shown on the detail panel's "Docs (N)" tab.
   docCount?: number;
-  assignee?: string
+  assignee?: string;
 }
 
 // Pending = anything still needing action (incl. "your review"); Done = approved only.
 export const OPEN_STATUSES = new Set(['new', 'assigned', 'in_progress', 'needs_review']);
 export const DONE_STATUSES = new Set(['done']);
 
-/** Brand accent for the Scroll surface (the coral from the mockup). */
-export const SCROLL_BRAND = '#f26b4a';
+/** Accent for the Agent view: the theme accent (a hint of red in dark, indigo in light). */
+export const SCROLL_BRAND = 'var(--accent)';
 
 /** Colored category-tag chip (label + background), like the mockup badges. */
 export function tagStyle(tag?: string): { bg: string; fg: string } {
   switch ((tag || '').toLowerCase()) {
     case 'client':
-      return { bg: '#e0edff', fg: '#2563eb' };
+      return { bg: tint('#e0edff', '#2563eb'), fg: ink('#2563eb') };
     case 'meeting':
-      return { bg: '#dcfce7', fg: '#16a34a' };
+      return { bg: tint('#dcfce7', '#16a34a'), fg: ink('#16a34a') };
     case 'decision':
-      return { bg: '#fef3c7', fg: '#b45309' };
+      return { bg: tint('#fef3c7', '#b45309'), fg: ink('#b45309') };
     case 'status':
-      return { bg: '#e0f2fe', fg: '#0369a1' };
+      return { bg: tint('#e0f2fe', '#0369a1'), fg: ink('#0369a1') };
     case 'team':
-      return { bg: '#ede9fe', fg: '#7c3aed' };
+      return { bg: tint('#ede9fe', '#7c3aed'), fg: ink('#7c3aed') };
     case 'cross-team':
-      return { bg: '#fce7f3', fg: '#db2777' };
+      return { bg: tint('#fce7f3', '#db2777'), fg: ink('#db2777') };
     case 'legal':
-      return { bg: '#fee2e2', fg: '#dc2626' };
+      return { bg: tint('#fee2e2', '#dc2626'), fg: ink('#dc2626') };
     default:
-      return { bg: '#f1f5f9', fg: '#475569' };
+      return { bg: tint('#f1f5f9', '#475569'), fg: ink('#475569') };
   }
 }
 
@@ -184,7 +185,7 @@ export interface FilterState {
   statuses?: string[]; // new | assigned | in_progress | needs_review | done
   sources?: string[]; // email | gmail | jira | slack | github | agent | …
   kinds?: CardKind[];
-  assignedToMe: boolean
+  assignedToMe: boolean;
 }
 
 /** A named arrange+group+filter combo the user can save per team. */
@@ -199,12 +200,18 @@ export interface SavedView {
 /** Lower rank sorts first: things needing you, then in-flight, then done. */
 export function statusRank(status?: string): number {
   switch (status) {
-    case 'needs_review': return 0;
-    case 'assigned': return 1;
-    case 'new': return 2;
-    case 'in_progress': return 3;
-    case 'done': return 4;
-    default: return 5;
+    case 'needs_review':
+      return 0;
+    case 'assigned':
+      return 1;
+    case 'new':
+      return 2;
+    case 'in_progress':
+      return 3;
+    case 'done':
+      return 4;
+    default:
+      return 5;
   }
 }
 
@@ -232,16 +239,29 @@ export function dateBucket(ts?: string | number): { label: string; rank: number 
 }
 
 /** Comparator for the active sort key + direction (stable-ish; ties break on date desc). */
-export function cardComparator(sort: SortKey, dir: SortDir): (a: DocWikiCard, b: DocWikiCard) => number {
+export function cardComparator(
+  sort: SortKey,
+  dir: SortDir,
+): (a: DocWikiCard, b: DocWikiCard) => number {
   const sign = dir === 'asc' ? 1 : -1;
   return (a, b) => {
     let d = 0;
     switch (sort) {
-      case 'date': d = epoch(a.created_at) - epoch(b.created_at); break;
-      case 'status': d = statusRank(a.status) - statusRank(b.status); break;
-      case 'source': d = (a.source || '').localeCompare(b.source || ''); break;
-      case 'sender': d = cardSender(a).localeCompare(cardSender(b)); break;
-      case 'name': d = (a.name || '').localeCompare(b.name || ''); break;
+      case 'date':
+        d = epoch(a.created_at) - epoch(b.created_at);
+        break;
+      case 'status':
+        d = statusRank(a.status) - statusRank(b.status);
+        break;
+      case 'source':
+        d = (a.source || '').localeCompare(b.source || '');
+        break;
+      case 'sender':
+        d = cardSender(a).localeCompare(cardSender(b));
+        break;
+      case 'name':
+        d = (a.name || '').localeCompare(b.name || '');
+        break;
     }
     if (d !== 0) return sign * d;
     return epoch(b.created_at) - epoch(a.created_at); // newest first on ties
@@ -249,7 +269,10 @@ export function cardComparator(sort: SortKey, dir: SortDir): (a: DocWikiCard, b:
 }
 
 /** The group a card falls into for the chosen group-by (label + a stable sort rank). */
-export function groupOf(c: DocWikiCard, group: GroupKey): { key: string; label: string; rank: number } {
+export function groupOf(
+  c: DocWikiCard,
+  group: GroupKey,
+): { key: string; label: string; rank: number } {
   switch (group) {
     case 'status': {
       const s = c.status || 'new';
@@ -301,9 +324,8 @@ export function timeAgo(ts?: string | number): string {
     d = new Date(ts < 1e11 ? ts * 1000 : ts);
   } else {
     // If ISO string lacks 'Z' or offset (+/-), append 'Z' to force UTC parsing
-    const normalizedTs = typeof ts === 'string' && !ts.endsWith('Z') && !/[+-]\d{2}:\d{2}$/.test(ts)
-      ? `${ts}Z`
-      : ts;
+    const normalizedTs =
+      typeof ts === 'string' && !ts.endsWith('Z') && !/[+-]\d{2}:\d{2}$/.test(ts) ? `${ts}Z` : ts;
     d = new Date(normalizedTs);
   }
 

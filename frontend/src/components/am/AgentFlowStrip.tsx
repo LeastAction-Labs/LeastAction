@@ -115,8 +115,8 @@ export default function AgentFlowStrip({ nodes }: { nodes: FlowNode[] }) {
         gap: 0.5,
         px: 2.5,
         py: 0.75,
-        borderBottom: '1px solid var(--border-color, rgba(0,0,0,0.08))',
-        bgcolor: 'var(--bg-secondary, rgba(0,0,0,0.02))',
+        borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
+        bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.02))',
       }}
     >
       {nodes.map((n, i) => (
@@ -134,7 +134,7 @@ export default function AgentFlowStrip({ nodes }: { nodes: FlowNode[] }) {
               px: 1,
               py: 0.35,
               borderRadius: 4,
-              border: `1px solid ${n.status === 'pending' ? 'var(--border-color, rgba(0,0,0,0.12))' : DOT_COLOR[n.status]}`,
+              border: `1px solid ${n.status === 'pending' ? 'var(--border-color, rgba(var(--color-text-base), 0.12))' : DOT_COLOR[n.status]}`,
               bgcolor: n.status === 'active' ? 'rgba(37,99,235,0.08)' : 'transparent',
               opacity: n.status === 'pending' ? 0.55 : 1,
             }}

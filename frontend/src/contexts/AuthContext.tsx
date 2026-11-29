@@ -9,6 +9,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 
 import axios from 'axios';
 
+import OrbitMark from '@/components/ui/OrbitMark';
 import { CORE_BACKEND_URL, CORE_FRONTEND_URL } from '@/config/urls';
 import {
   type SystemAttributes,
@@ -103,34 +104,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            height: '100vh',
-            backgroundColor: '#ffffff',
-          }}
-        >
-          <div
-            style={{
-              width: '32px',
-              height: '32px',
-              border: '3px solid #e5e7eb',
-              borderTopColor: '#6b7280',
-              borderRadius: '50%',
-              animation: 'spin 0.8s linear infinite',
-            }}
-          />
-          <style>{`
-            @keyframes spin {
-              to {
-                transform: rotate(360deg);
-              }
-            }
-          `}</style>
-        </div>
-      );
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          height: '100vh',
+          backgroundColor: 'var(--bg-primary)',
+          color: 'var(--text-secondary)',
+        }}
+      >
+        <OrbitMark size={48} animate />
+      </div>
+    );
   }
 
   return (

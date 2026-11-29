@@ -32,6 +32,7 @@ import {
   getCatalogItemById,
   getChildCatalogNodesByType,
 } from '@/services/catalog.service';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface Refinement {
   laui: string;
@@ -232,7 +233,7 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
 
   return (
     <Drawer anchor="right" open={open} onClose={onClose} slotProps={{ paper: { sx: { width: 520, maxWidth: '92vw' } } }}>
-      <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 1, borderBottom: '1px solid var(--border-color, rgba(0,0,0,0.08))' }}>
+      <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 1, borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))' }}>
         <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', flex: 1 }}>
           Skills · {agentName ?? 'Agent'}
         </Typography>
@@ -247,7 +248,7 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
       </Box>
 
       {adding && (
-        <Box sx={{ p: 2, display: 'flex', gap: 1, borderBottom: '1px solid var(--border-color, rgba(0,0,0,0.08))' }}>
+        <Box sx={{ p: 2, display: 'flex', gap: 1, borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))' }}>
           <TextField
             size="small"
             fullWidth
@@ -269,9 +270,7 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
             <CircularProgress size={22} />
           </Box>
         ) : skills.length === 0 ? (
-          <Typography sx={{ p: 2, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            No skills yet. Add the agent's role, team, infra, and project docs.
-          </Typography>
+          <EmptyState message="No skills yet" hint="Add the agent's role, team, infra, and project docs." />
         ) : (
           skills.map((skill) => {
             const draft = drafts[skill.laui] ?? { content: skill.content ?? '', mode: skill.learning_mode ?? 'suggest' };
@@ -283,7 +282,7 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
                 key={skill.laui}
                 disableGutters
                 onChange={(_, expanded) => expanded && void loadRefs(skill.laui)}
-                sx={{ mb: 1, '&:before': { display: 'none' }, border: '1px solid var(--border-color, rgba(0,0,0,0.08))', borderRadius: 1 }}
+                sx={{ mb: 1, '&:before': { display: 'none' }, border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))', borderRadius: 1 }}
               >
                 <AccordionSummary expandIcon={<ExpandMoreIcon />}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%', pr: 1 }}>
@@ -322,7 +321,7 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
                     fullWidth
                     value={draft.content}
                     onChange={(e) => setDrafts((p) => ({ ...p, [skill.laui]: { ...draft, content: e.target.value } }))}
-                    sx={{ '& .MuiInputBase-input': { fontSize: '0.82rem', fontFamily: 'ui-monospace, monospace' } }}
+                    sx={{ '& .MuiInputBase-input': { fontSize: '0.82rem', fontFamily: 'var(--font-mono)' } }}
                   />
                   <Box sx={{ display: 'flex', gap: 1, mt: 1.5, alignItems: 'center' }}>
                     <Button
@@ -349,7 +348,7 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
                         Proposed updates ({pending.length})
                       </Typography>
                       {pending.map((r) => (
-                        <Box key={r.laui} sx={{ p: 1.25, mb: 1, borderRadius: 1, border: '1px solid var(--border-color, rgba(0,0,0,0.08))' }}>
+                        <Box key={r.laui} sx={{ p: 1.25, mb: 1, borderRadius: 1, border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))' }}>
                           <Typography sx={{ fontSize: '0.82rem', fontWeight: 600, mb: 0.5 }}>{r.diff_summary || r.name}</Typography>
                           {/* What this changes: struck-through red is removed,
                               green is added. Editing swaps the added half for a
@@ -357,7 +356,7 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
                               rather than approving something not-quite-right and
                               correcting the skill afterwards. */}
                           {r.section_from && (
-                            <Box sx={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.72rem', color: '#b91c1c', textDecoration: 'line-through', whiteSpace: 'pre-wrap', mb: 0.5 }}>
+                            <Box sx={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#b91c1c', textDecoration: 'line-through', whiteSpace: 'pre-wrap', mb: 0.5 }}>
                               − {r.section_from}
                             </Box>
                           )}
@@ -369,10 +368,10 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
                               maxRows={8}
                               value={edits[r.laui]}
                               onChange={(e) => setEdits((p) => ({ ...p, [r.laui]: e.target.value }))}
-                              sx={{ mb: 0.5, '& .MuiInputBase-input': { fontFamily: 'ui-monospace, monospace', fontSize: '0.72rem' } }}
+                              sx={{ mb: 0.5, '& .MuiInputBase-input': { fontFamily: 'var(--font-mono)', fontSize: '0.72rem' } }}
                             />
                           ) : (
-                            <Box sx={{ color: '#15803d', fontFamily: 'ui-monospace, monospace', fontSize: '0.72rem', whiteSpace: 'pre-wrap', mb: 0.5 }}>
+                            <Box sx={{ color: '#15803d', fontFamily: 'var(--font-mono)', fontSize: '0.72rem', whiteSpace: 'pre-wrap', mb: 0.5 }}>
                               + {r.section_to}
                             </Box>
                           )}

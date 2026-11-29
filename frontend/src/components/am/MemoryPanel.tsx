@@ -25,6 +25,7 @@ import {
   getCatalogItemById,
   getChildCatalogNodesByType,
 } from '@/services/catalog.service';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface MemoryItem {
   laui: string;
@@ -124,7 +125,7 @@ export default function MemoryPanel({ open, agentTaskLaui, agentName, onClose }:
             gap: 1,
             px: 2,
             py: 1.5,
-            borderBottom: '1px solid var(--border-color, rgba(0,0,0,0.08))',
+            borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
           }}
         >
           <Typography sx={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
@@ -158,10 +159,10 @@ export default function MemoryPanel({ open, agentTaskLaui, agentName, onClose }:
               <CircularProgress size={22} />
             </Box>
           ) : items.length === 0 ? (
-            <Typography sx={{ fontSize: '0.85rem', color: 'var(--text-secondary)', mt: 2 }}>
-              No memories yet. Tell the agent a durable fact ("for the future, our SLA is 2 hours")
-              and it will appear here.
-            </Typography>
+            <EmptyState
+              message="No memories yet"
+              hint={'Tell the agent a durable fact ("for the future, our SLA is 2 hours") and it will appear here.'}
+            />
           ) : (
             items.map((m) => (
               <Box
@@ -173,8 +174,8 @@ export default function MemoryPanel({ open, agentTaskLaui, agentName, onClose }:
                   mb: 1,
                   p: 1.25,
                   borderRadius: 1.5,
-                  border: '1px solid var(--border-color, rgba(0,0,0,0.08))',
-                  bgcolor: 'var(--bg-secondary, rgba(0,0,0,0.02))',
+                  border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
+                  bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.02))',
                 }}
               >
                 <Box sx={{ flex: 1, minWidth: 0 }}>

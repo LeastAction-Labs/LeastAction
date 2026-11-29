@@ -304,7 +304,7 @@ export default function StreamLogViewer({
           px: '10px',
           bgcolor: rowBg,
           '&:hover': { bgcolor: effectiveLevel ? rowBg : 'var(--bg-tertiary)' },
-          fontFamily: 'monospace',
+          fontFamily: 'var(--font-mono)',
           fontSize: FONT_SIZES.XS,
           lineHeight: 1.5,
         }}

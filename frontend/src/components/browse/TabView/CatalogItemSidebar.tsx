@@ -114,7 +114,7 @@ export default function CatalogItemSidebar({
             sx={{
               fontSize: '11px',
               color: 'var(--text-secondary)',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               maxWidth: 130,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -135,7 +135,7 @@ export default function CatalogItemSidebar({
             sx={{
               fontSize: '12px',
               color: subtype ? 'var(--text-primary)' : 'var(--text-secondary)',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               fontStyle: subtype ? 'normal' : 'italic',
             }}
           >
@@ -151,7 +151,7 @@ export default function CatalogItemSidebar({
             sx={{
               fontSize: '11px',
               color: 'var(--text-secondary)',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               maxWidth: 130,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -217,7 +217,7 @@ export default function CatalogItemSidebar({
                 sx={{
                   fontSize: '11px',
                   color: 'var(--text-secondary)',
-                  fontFamily: 'monospace',
+                  fontFamily: 'var(--font-mono)',
                   maxWidth: 130,
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -323,7 +323,7 @@ export default function CatalogItemSidebar({
             sx={{
               fontSize: '12px',
               color: 'var(--text-primary)',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
             }}
           >
             v{version}
@@ -348,7 +348,7 @@ export default function CatalogItemSidebar({
               sx={{
                 fontSize: '11px',
                 color: 'var(--text-secondary)',
-                fontFamily: 'monospace',
+                fontFamily: 'var(--font-mono)',
                 cursor: 'help',
               }}
             >

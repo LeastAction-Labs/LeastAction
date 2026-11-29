@@ -261,7 +261,7 @@ export const ModalForm = ({ formValues, setFormValues }: ModalFormProps) => {
                       sx={{
                         fontSize: FONT_SIZES.XS,
                         color: 'var(--accent)',
-                        fontFamily: 'monospace',
+                        fontFamily: 'var(--font-mono)',
                         bgcolor: 'var(--bg-primary)',
                         px: 0.75,
                         py: 0.25,

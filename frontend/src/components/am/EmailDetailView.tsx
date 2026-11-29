@@ -149,7 +149,7 @@ export default function EmailDetailView({
     <Box
       sx={{
         mb: 2,
-        border: '1px solid rgba(0,0,0,0.08)',
+        border: '1px solid rgba(var(--color-text-base), 0.08)',
         borderRadius: 2,
         overflow: 'hidden',
         bgcolor: 'var(--bg-primary, #fff)',

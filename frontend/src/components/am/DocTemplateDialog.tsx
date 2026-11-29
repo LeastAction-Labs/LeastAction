@@ -175,7 +175,7 @@ export default function DocTemplateDialog({ open, onClose, onChanged }: Props) {
                   alignItems: 'center',
                   gap: 1,
                   py: 0.5,
-                  borderBottom: '1px solid rgba(0,0,0,0.05)',
+                  borderBottom: '1px solid rgba(var(--color-text-base), 0.05)',
                 }}
               >
                 <DescriptionOutlinedIcon sx={{ fontSize: 16, color: 'var(--text-secondary)' }} />

@@ -122,7 +122,7 @@ const styles = {
     whiteSpace: 'normal',
   },
   monospaceWrapCell: {
-    fontFamily: 'monospace',
+    fontFamily: 'var(--font-mono)',
     fontSize: FONT_SIZES.XS,
     color: 'var(--text-secondary)',
     wordBreak: 'break-all',
@@ -483,7 +483,7 @@ const ManageUsers = () => {
                     variant="body2"
                     sx={{
                       flex: 1,
-                      fontFamily: 'monospace',
+                      fontFamily: 'var(--font-mono)',
                       fontWeight: 'bold',
                       wordBreak: 'break-all',
                       color: 'var(--text-primary)',
@@ -843,7 +843,7 @@ const ManageUsers = () => {
                   variant="body2"
                   sx={{
                     flex: 1,
-                    fontFamily: 'monospace',
+                    fontFamily: 'var(--font-mono)',
                     fontWeight: 'bold',
                     wordBreak: 'break-all',
                     color: 'var(--text-primary)',

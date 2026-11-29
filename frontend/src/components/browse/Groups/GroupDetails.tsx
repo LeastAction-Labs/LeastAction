@@ -438,7 +438,7 @@ export default function GroupDetails({
             variant="body2"
             sx={{
               color: 'var(--text-secondary)',
-              fontFamily: 'monospace',
+              fontFamily: 'var(--font-mono)',
               fontSize: FONT_SIZES.XS,
               mt: 0.5,
             }}

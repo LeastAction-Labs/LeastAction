@@ -136,7 +136,7 @@ function ExpandableEntryRow({
           component="span"
           sx={{
             color,
-            fontFamily: 'monospace',
+            fontFamily: 'var(--font-mono)',
             fontWeight: 600,
             fontSize: '0.75rem',
             mr: 1,

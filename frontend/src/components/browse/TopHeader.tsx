@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 
-import { AccessTime, HelpOutline, Logout, Settings, Terminal } from '@mui/icons-material';
+import { AccessTime, HelpOutline } from '@mui/icons-material';
 import {
   Box,
   Button,
@@ -26,42 +26,19 @@ import {
   Typography,
 } from '@mui/material';
 
-import { CORE_FRONTEND_URL, MARKETPLACE_URL } from '@/config/urls';
+import { MARKETPLACE_URL } from '@/config/urls';
 import { FONT_SIZES, FONT_WEIGHTS, TRANSITIONS } from '@/constants';
-import { useAuth } from '@/contexts/AuthContext';
 //import { useMarketplace } from '@/contexts/MarketplaceContext';
-import { useTheme } from '@/contexts/ThemeContext';
 import { useTimeFormat } from '@/contexts/TimeFormatContext';
 import { useTour } from '@/contexts/TourContext';
+import { AppBrand, HEADER_SX, HeaderActions } from '@/components/ui/AppHeader';
 //import { marketplaceLogout } from '@/services/marketplace.service';
-import PhysicsAvatarIcon from '@/utils/physicsIcons';
 import { getTimeZoneLabel } from '@/utils/timeFormat';
 
 import { QuickSearch } from '../ui';
 
-type Theme = 'black' | 'white';
-
-const themes: { value: Theme; label: string }[] = [
-  { value: 'black', label: 'Black' },
-  { value: 'white', label: 'White' },
-];
-
 // Component-specific styles
 const styles = {
-  header: {
-    display: 'flex',
-    flexDirection: 'row',
-    alignItems: 'center',
-    py: 0.5,
-    px: 1.5,
-    gap: 4,
-    bgcolor: 'var(--bg-primary)',
-    borderBottom: '1px solid var(--border)',
-  },
-  title: {
-    fontWeight: FONT_WEIGHTS.BOLD,
-    color: 'var(--text-primary)',
-  },
   settingsButton: {
     color: 'var(--text-secondary)',
     transition: `all ${TRANSITIONS.FAST} ${TRANSITIONS.EASE}`,
@@ -69,58 +46,6 @@ const styles = {
       bgcolor: 'var(--bg-secondary)',
       color: 'var(--text-primary)',
     },
-  },
-  physicsButton: {
-    color: 'var(--text-primary)',
-    bgcolor: 'var(--bg-secondary)',
-    transition: `all ${TRANSITIONS.FAST} ${TRANSITIONS.EASE}`,
-    '&:hover': {
-      bgcolor: 'var(--bg-tertiary)',
-    },
-  },
-  themeMenu: {
-    '& .MuiPaper-root': {
-      bgcolor: 'var(--bg-secondary)',
-      color: 'var(--text-primary)',
-      border: 1,
-      borderColor: 'var(--border)',
-      boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
-    },
-  },
-  menuHeader: {
-    color: 'var(--text-secondary)',
-    fontSize: FONT_SIZES.XS,
-    fontWeight: FONT_WEIGHTS.WEIGHT_600,
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em',
-  },
-  menuItem: {
-    color: 'var(--text-primary)',
-    transition: `all ${TRANSITIONS.FAST} ${TRANSITIONS.EASE}`,
-    '&.Mui-selected': {
-      bgcolor: 'var(--bg-selected)',
-      color: 'var(--text-primary)',
-      fontWeight: FONT_WEIGHTS.WEIGHT_500,
-      '&:hover': {
-        bgcolor: 'var(--bg-selected)',
-      },
-    },
-    '&:hover': {
-      bgcolor: 'var(--bg-tertiary)',
-    },
-  },
-  windowControl: {
-    width: 24,
-    height: 24,
-    borderRadius: '50%',
-    bgcolor: 'white',
-  },
-  windowControlBorder: {
-    width: 24,
-    height: 24,
-    borderRadius: '50%',
-    border: 2,
-    borderColor: 'white',
   },
   dialogField: {
     '& .MuiInputLabel-root': { color: 'var(--text-secondary)' },
@@ -136,8 +61,6 @@ const styles = {
 };
 
 export default function TopHeader() {
-  const { theme, setTheme } = useTheme();
-  const { logout } = useAuth();
   const { timeZone, toggleTimeZone } = useTimeFormat();
   const { openLanding } = useTour();
   /*
@@ -147,11 +70,7 @@ export default function TopHeader() {
   } = useMarketplace();
   */
 
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const [themeAnchorEl, setThemeAnchorEl] = useState<null | HTMLElement>(null);
   const [helpAnchorEl, setHelpAnchorEl] = useState<null | HTMLElement>(null);
-  const open = Boolean(anchorEl);
-  const themeOpen = Boolean(themeAnchorEl);
 
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [fbName, setFbName] = useState('');
@@ -186,33 +105,6 @@ export default function TopHeader() {
     }
   };
   */
-  const handleSettingsClick = (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
-
-  const handleClose = () => {
-    setAnchorEl(null);
-  };
-
-  const handleThemeMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
-    setThemeAnchorEl(event.currentTarget);
-  };
-
-  const handleThemeMenuClose = () => {
-    setThemeAnchorEl(null);
-  };
-
-  const handleThemeSelect = (selectedTheme: Theme) => {
-    setTheme(selectedTheme);
-    handleThemeMenuClose();
-    handleClose();
-  };
-  const handleLogout = async () => {
-    await logout();
-    handleClose();
-    window.location.replace(`${CORE_FRONTEND_URL}/public/login`);
-  };
-
   const handleHelpOpen = (event: React.MouseEvent<HTMLElement>) => {
     setHelpAnchorEl(event.currentTarget);
   };
@@ -267,34 +159,8 @@ export default function TopHeader() {
   };
 
   return (
-    <Box sx={styles.header}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Box
-          component="img"
-          src="/Logo_square.svg"
-          alt="LeastAction"
-          sx={{
-            height: 28,
-            width: 28,
-            display: 'block',
-            filter: theme === 'black' ? 'invert(1)' : 'none',
-          }}
-        />
-        <Typography variant="h6" sx={styles.title}>
-          LeastAction
-          <span
-            style={{
-              marginLeft: '4px',
-              fontSize: '0.7em',
-              verticalAlign: 'super',
-              color: '#5B9BD5', // Workflow blue
-              fontWeight: 'bold',
-            }}
-          >
-            W
-          </span>
-        </Typography>
-      </Box>
+    <Box sx={HEADER_SX}>
+      <AppBrand view="developer" />
 
       <Box sx={{ ml: 'auto', display: 'flex', width: 600, alignItems: 'center', gap: 2 }}>
         <QuickSearch
@@ -305,19 +171,14 @@ export default function TopHeader() {
           inputSx={{
             '& .MuiOutlinedInput-root': {
               backgroundColor: 'var(--bg-secondary)',
-              '& fieldset': { borderColor: 'rgba(255,255,255,0.12)' },
-              '&:hover fieldset': { borderColor: 'rgba(255,255,255,0.24)' },
+              '& fieldset': { borderColor: 'var(--border)' },
+              '&:hover fieldset': { borderColor: 'var(--text-dim)' },
             },
           }}
         />
       </Box>
 
-      <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.1 }}>
-        {/*
-          <Button onClick={() => void handleMarketplace()}>
-              userLoggedInToMarketplace ? 'Logout from marketplace' : 'Login to marketplace'}
-          </Button>
-          */}
+      <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.75 }}>
         <Button
           onClick={toggleTimeZone}
           size="small"
@@ -342,94 +203,28 @@ export default function TopHeader() {
         >
           {timeZone === 'utc' ? 'UTC' : getTimeZoneLabel()}
         </Button>
-        <IconButton onClick={handleHelpOpen} sx={styles.settingsButton} title="Help">
-          <HelpOutline />
+        <IconButton size="small" onClick={handleHelpOpen} sx={styles.settingsButton} title="Help">
+          <HelpOutline sx={{ fontSize: 20 }} />
         </IconButton>
         <Menu
           anchorEl={helpAnchorEl}
           open={Boolean(helpAnchorEl)}
           onClose={handleHelpClose}
-          sx={styles.themeMenu}
         >
           <MenuItem
             onClick={() => {
               handleHelpClose();
               openLanding();
             }}
-            sx={styles.menuItem}
+            sx={{ fontSize: '0.85rem' }}
           >
             Getting Started Tour
           </MenuItem>
-          <MenuItem onClick={handleFeedbackOpen} sx={styles.menuItem}>
+          <MenuItem onClick={handleFeedbackOpen} sx={{ fontSize: '0.85rem' }}>
             Feedback
           </MenuItem>
         </Menu>
-        <IconButton
-          onClick={handleSettingsClick}
-          sx={styles.settingsButton}
-          aria-controls={open ? 'settings-menu' : undefined}
-          aria-haspopup="true"
-          aria-expanded={open ? 'true' : undefined}
-        >
-          <Settings />
-        </IconButton>
-        <IconButton sx={styles.physicsButton}>
-          <PhysicsAvatarIcon size={30} />
-        </IconButton>
-        <Menu
-          id="settings-menu"
-          anchorEl={anchorEl}
-          open={open}
-          onClose={handleClose}
-          sx={styles.themeMenu}
-        >
-          <MenuItem
-            onClick={() => {
-              handleClose();
-              window.open('/mcp-token', '_blank');
-            }}
-            sx={styles.menuItem}
-          >
-            <Terminal sx={{ mr: 1, fontSize: 20, verticalAlign: 'middle' }} />
-            Claude Code + MCP
-          </MenuItem>
-          <MenuItem onClick={handleThemeMenuOpen} sx={styles.menuItem}>
-            Theme
-          </MenuItem>
-          <MenuItem onClick={() => void handleLogout()} sx={styles.menuItem}>
-            <Logout sx={{ mr: 1, fontSize: 20, verticalAlign: 'middle' }} />
-            Logout
-          </MenuItem>
-        </Menu>
-        <Menu
-          id="theme-submenu"
-          anchorEl={themeAnchorEl}
-          open={themeOpen}
-          onClose={handleThemeMenuClose}
-          anchorOrigin={{
-            vertical: 'top',
-            horizontal: 'left',
-          }}
-          transformOrigin={{
-            vertical: 'top',
-            horizontal: 'right',
-          }}
-          sx={styles.themeMenu}
-        >
-          <MenuItem disabled sx={styles.menuHeader}>
-            Select Theme
-          </MenuItem>
-          {themes.map((themeOption) => (
-            <MenuItem
-              key={themeOption.value}
-              onClick={() => handleThemeSelect(themeOption.value)}
-              selected={theme === themeOption.value}
-              sx={styles.menuItem}
-            >
-              {themeOption.label}
-            </MenuItem>
-          ))}
-        </Menu>
+        <HeaderActions view="developer" />
       </Box>
 
       <Dialog

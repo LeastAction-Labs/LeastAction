@@ -59,6 +59,8 @@ import {
   type SortKey,
 } from './scrollFeedShared';
 import { useAuth } from '@/contexts/AuthContext';
+import { ink, tint } from '@/styles/colors';
+import EmptyState from '@/components/ui/EmptyState';
 
 /** The arrange/group/filter/search state — lifted to the URL by the Mailbox shell. */
 export interface MailboxView {
@@ -206,7 +208,7 @@ export default function MailboxList({ title, cards, loading, selectedLaui, activ
       {/* title + count */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, pt: 1.25, pb: 0.5 }}>
         <Typography sx={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>{title}</Typography>
-        <Chip label={`${rows.length}`} size="small" sx={{ height: 20, fontSize: '0.64rem', bgcolor: '#fff', border: '1px solid rgba(0,0,0,0.1)' }} />
+        <Chip label={`${rows.length}`} size="small" sx={{ height: 20, fontSize: '0.64rem', bgcolor: 'var(--bg-secondary)', border: '1px solid rgba(var(--color-text-base), 0.1)' }} />
       </Box>
 
       {selection.size > 0 && (
@@ -222,8 +224,8 @@ export default function MailboxList({ title, cards, loading, selectedLaui, activ
       )}
 
       {/* arrange / group / filter / search bar */}
-      <Box sx={{ px: 1.5, pb: 1, borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1.25, py: 0.5, mb: 0.75, borderRadius: 2, bgcolor: '#fff', border: '1px solid rgba(0,0,0,0.1)' }}>
+      <Box sx={{ px: 1.5, pb: 1, borderBottom: '1px solid rgba(var(--color-text-base), 0.06)' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1.25, py: 0.5, mb: 0.75, borderRadius: 2, bgcolor: 'var(--bg-secondary)', border: '1px solid rgba(var(--color-text-base), 0.1)' }}>
           <SearchIcon sx={{ fontSize: 18, color: 'var(--text-secondary)' }} />
           <InputBase placeholder={`Search ${title.toLowerCase()}…`} value={view.q} onChange={(e) => onViewChange({ q: e.target.value })} sx={{ flex: 1, fontSize: '0.82rem' }} />
         </Box>
@@ -305,9 +307,7 @@ export default function MailboxList({ title, cards, loading, selectedLaui, activ
         {loading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}><CircularProgress size={20} /></Box>
         ) : rows.length === 0 ? (
-          <Typography sx={{ p: 2, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-            {view.q || activeFilterCount ? 'Nothing matches this view.' : 'Nothing here yet.'}
-          </Typography>
+          <EmptyState message={view.q || activeFilterCount ? 'Nothing matches this view.' : 'Nothing here yet.'} />
         ) : (
           groups.map((g) => {
             const isCollapsed = collapsed.has(g.key);
@@ -354,9 +354,9 @@ function BarButton({ icon, label, active, onClick }: { icon: React.ReactNode; la
       sx={{
         display: 'flex', alignItems: 'center', gap: 0.4, px: 0.9, py: 0.35, borderRadius: 1.5, cursor: 'pointer',
         fontSize: '0.7rem', fontWeight: 600,
-        color: active ? '#fff' : 'var(--text-secondary)',
-        bgcolor: active ? SCROLL_BRAND : 'transparent',
-        border: '1px solid', borderColor: active ? SCROLL_BRAND : 'rgba(0,0,0,0.12)',
+        color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+        bgcolor: active ? 'var(--accent-soft)' : 'transparent',
+        border: '1px solid', borderColor: active ? SCROLL_BRAND : 'rgba(var(--color-text-base), 0.12)',
         '&:hover': { borderColor: SCROLL_BRAND },
       }}
     >
@@ -389,7 +389,7 @@ function SelectionBar({ count, tagNames, sourceTag, selectedTags, busy, onBulk, 
   const [removeEl, setRemoveEl] = useState<null | HTMLElement>(null);
   const btnSx = { textTransform: 'none' as const, color: SCROLL_BRAND, fontSize: '0.78rem', minWidth: 0 };
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, px: 1, py: 0.5, borderBottom: '1px solid rgba(0,0,0,0.06)', bgcolor: 'rgba(242,107,74,0.06)' }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, px: 1, py: 0.5, borderBottom: '1px solid rgba(var(--color-text-base), 0.06)', bgcolor: 'rgba(242,107,74,0.06)' }}>
       {busy ? <CircularProgress size={14} sx={{ mx: 0.5, color: SCROLL_BRAND }} /> : (
         <Typography sx={{ px: 0.75, fontSize: '0.72rem', fontWeight: 800, color: SCROLL_BRAND, whiteSpace: 'nowrap' }}>{count} selected</Typography>
       )}
@@ -432,7 +432,7 @@ function TagPickMenu({ anchor, onClose, tags, allowNew, onPick }: {
             value={nt}
             onChange={(e) => setNt(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && nt.trim()) { onPick(nt.trim().toLowerCase()); setNt(''); } }}
-            sx={{ width: '100%', fontSize: '0.8rem', px: 1, py: 0.25, border: '1px solid rgba(0,0,0,0.15)', borderRadius: 1 }}
+            sx={{ width: '100%', fontSize: '0.8rem', px: 1, py: 0.25, border: '1px solid rgba(var(--color-text-base), 0.15)', borderRadius: 1 }}
           />
         </Box>
       )}
@@ -490,12 +490,12 @@ function MailRow({ card, active, selected, selectionActive, activity, onRowClick
       onClick={onRowClick}
       sx={{
         display: 'flex', gap: 1, p: 1.5, mb: 1, borderRadius: 2, cursor: 'pointer',
-        bgcolor: selected ? 'rgba(242,107,74,0.08)' : active ? '#fff' : 'transparent',
-        border: active || selected ? `1px solid ${SCROLL_BRAND}` : '1px solid rgba(0,0,0,0.08)',
+        bgcolor: selected ? 'rgba(242,107,74,0.08)' : active ? 'var(--bg-secondary)' : 'transparent',
+        border: active || selected ? `1px solid ${SCROLL_BRAND}` : '1px solid rgba(var(--color-text-base), 0.08)',
         boxShadow: active ? '0 2px 10px rgba(242,107,74,0.12)' : 'none',
         transition: 'all 0.12s',
         '& .rowcheck': { opacity: selected || selectionActive ? 1 : 0, transition: 'opacity 0.12s' },
-        '&:hover': { borderColor: SCROLL_BRAND, bgcolor: selected ? 'rgba(242,107,74,0.08)' : '#fff', '& .rowcheck': { opacity: 1 } },
+        '&:hover': { borderColor: SCROLL_BRAND, bgcolor: selected ? 'rgba(242,107,74,0.08)' : 'var(--bg-secondary)', '& .rowcheck': { opacity: 1 } },
       }}
     >
       <Checkbox
@@ -525,9 +525,9 @@ function MailRow({ card, active, selected, selectionActive, activity, onRowClick
               </Typography>
             )}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, flexWrap: 'wrap' }}>
-              <Chip label={meta ? 'metadata' : 'knowledge'} size="small" sx={{ height: 16, fontSize: '0.56rem', fontWeight: 700, bgcolor: meta ? '#ede9fe' : '#ffe9e2', color: meta ? '#7c3aed' : '#c2410c' }} />
+              <Chip label={meta ? 'metadata' : 'knowledge'} size="small" sx={{ height: 16, fontSize: '0.56rem', fontWeight: 700, bgcolor: meta ? tint('#ede9fe', '#7c3aed') : tint('#ffe9e2', '#c2410c'), color: ink(meta ? '#7c3aed' : '#c2410c') }} />
               {!meta && typeof card.chunk_count === 'number' && (
-                <Chip label={`${card.chunk_count} chunks`} size="small" sx={{ height: 16, fontSize: '0.56rem', bgcolor: '#f1f5f9', color: '#475569' }} />
+                <Chip label={`${card.chunk_count} chunks`} size="small" sx={{ height: 16, fontSize: '0.56rem', bgcolor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
               )}
               {tags.map((t) => <TagChip key={t} tag={t} onTagClick={onTagClick} />)}
             </Box>
@@ -546,7 +546,7 @@ function MailRow({ card, active, selected, selectionActive, activity, onRowClick
               </Typography>
               {typeof card.docCount === 'number' && card.docCount > 0 && (
                 <Tooltip title={`${card.docCount} document${card.docCount === 1 ? '' : 's'}`}>
-                  <Chip label={`📄 ${card.docCount}`} size="small" sx={{ height: 16, fontSize: '0.56rem', fontWeight: 700, bgcolor: '#eef2ff', color: '#4f46e5' }} />
+                  <Chip label={`📄 ${card.docCount}`} size="small" sx={{ height: 16, fontSize: '0.56rem', fontWeight: 700, bgcolor: tint('#eef2ff', '#4f46e5'), color: ink('#4f46e5') }} />
                 </Tooltip>
               )}
               <Box sx={{ flex: 1 }} />
