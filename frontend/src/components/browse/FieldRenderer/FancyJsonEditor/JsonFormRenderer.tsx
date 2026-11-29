@@ -13,7 +13,9 @@ import {
   Add as AddIcon,
   Delete as DeleteIcon,
   ExpandMore as ExpandMoreIcon,
+  VisibilityOffOutlined as HiddenIcon,
   Lock as LockIcon,
+  VisibilityOutlined as ShownIcon,
 } from '@mui/icons-material';
 import {
   Box,
@@ -31,7 +33,15 @@ import {
 
 import { QuickSearch } from '@/components/ui/QuickSearch';
 
-import { getDataType, getItemTypeFromKey, isLauiKey, isLockedValue } from './fieldDetection';
+import {
+  SECRET_MASK,
+  getDataType,
+  getItemTypeFromKey,
+  isCredentialUrl,
+  isLauiKey,
+  isLockedValue,
+  isSensitiveKey,
+} from './fieldDetection';
 
 // ── Type badge metadata ────────────────────────────────────────────────
 // Semantic type colors — fixed hues (like syntax highlighting), work on both dark/light
@@ -238,22 +248,88 @@ function CollapsibleSection({
 
 // ── PrimitiveFieldRow ───────────────────────────────────────────────────
 // Clean row for string / number / boolean primitives
+// ── Secrets ─────────────────────────────────────────────────────────────
+// A credential (by key name, or a URL with a password) shows as SECRET_MASK
+// until its eye is clicked, in view mode and in edit mode.
+
+function RevealButton({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
+  return (
+    <Tooltip title={shown ? 'Hide' : 'Show'}>
+      <IconButton
+        size="small"
+        aria-label={shown ? 'Hide value' : 'Show value'}
+        onClick={onToggle}
+        sx={{ color: 'var(--text-secondary)', p: 0.5 }}
+      >
+        {shown ? <HiddenIcon sx={{ fontSize: 16 }} /> : <ShownIcon sx={{ fontSize: 16 }} />}
+      </IconButton>
+    </Tooltip>
+  );
+}
+
+/** An editable secret: a password input with an eye to show what was typed. */
+function SecretTextField({
+  label,
+  value,
+  placeholder,
+  onChange,
+  sx,
+}: {
+  label: string;
+  value: string;
+  placeholder?: string;
+  onChange: (value: string) => void;
+  sx: object;
+}) {
+  const [shown, setShown] = useState(false);
+  return (
+    <TextField
+      size="small"
+      fullWidth
+      label={label}
+      value={value}
+      placeholder={placeholder}
+      type={shown ? 'text' : 'password'}
+      // Keep the browser's password manager from filling or saving these.
+      autoComplete="new-password"
+      onChange={(e) => onChange(e.target.value)}
+      slotProps={{
+        input: {
+          endAdornment: (
+            <>
+              <RevealButton shown={shown} onToggle={() => setShown((v) => !v)} />
+              <TypeBadge type="string" />
+            </>
+          ),
+        },
+        inputLabel: { shrink: true },
+      }}
+      sx={sx}
+    />
+  );
+}
+
 function PrimitiveReadOnlyRow({
   fieldKey,
   value,
   type,
+  secret = false,
 }: {
   fieldKey: string;
   value: unknown;
   type: string;
+  secret?: boolean;
 }) {
+  const [shown, setShown] = useState(false);
   const meta = TYPE_META[type] ?? TYPE_META.string;
   const stringifyValue = (v: unknown): string => {
     if (v === null || v === undefined) return '';
     if (typeof v === 'object') return JSON.stringify(v);
     return String(v as string | number | boolean);
   };
-  const display = type === 'boolean' ? stringifyValue(value).toUpperCase() : stringifyValue(value);
+  const text = type === 'boolean' ? stringifyValue(value).toUpperCase() : stringifyValue(value);
+  const masked = secret && text !== '' && !shown;
+  const display = masked ? SECRET_MASK : text;
 
   return (
     <Box
@@ -297,6 +373,7 @@ function PrimitiveReadOnlyRow({
       >
         {display}
       </Typography>
+      {secret && text !== '' && <RevealButton shown={shown} onToggle={() => setShown((v) => !v)} />}
       <TypeBadge type={type} />
     </Box>
   );
@@ -1197,7 +1274,29 @@ function SchemaField({
   }
 
   // string (default)
-  if (readOnly) return <PrimitiveReadOnlyRow fieldKey={fieldKey} value={value} type="string" />;
+  const secret = !isLockedValue(value) && (isSensitiveKey(fieldKey) || isCredentialUrl(value));
+  if (readOnly) {
+    return <PrimitiveReadOnlyRow fieldKey={fieldKey} value={value} type="string" secret={secret} />;
+  }
+  if (secret) {
+    return (
+      <Box sx={{ borderRadius: '0 4px 4px 0', borderLeft: `3px solid ${TYPE_META.string.line}` }}>
+        <SecretTextField
+          label={label}
+          value={(value as string) ?? ''}
+          placeholder={propSchema.description}
+          onChange={(v) => onChange(fieldKey, v)}
+          sx={{
+            ...TEXT_FIELD_SX,
+            '& .MuiOutlinedInput-root': {
+              ...TEXT_FIELD_SX['& .MuiOutlinedInput-root'],
+              borderRadius: '0 4px 4px 0',
+            },
+          }}
+        />
+      </Box>
+    );
+  }
   return (
     <Box sx={{ borderRadius: '0 4px 4px 0', borderLeft: `3px solid ${TYPE_META.string.line}` }}>
       <TextField
@@ -1274,6 +1373,8 @@ interface JsonFormRendererProps {
   onAddKey: (key: string, val: unknown) => void;
   onRemoveKey: (key: string) => void;
   fieldSchema?: Record<string, PropSchema>;
+  /** Everything here sits under a sensitive key (e.g. "credentials"): hide every string. */
+  secret?: boolean;
 }
 
 export function JsonFormRenderer({
@@ -1283,6 +1384,7 @@ export function JsonFormRenderer({
   onAddKey,
   onRemoveKey,
   fieldSchema,
+  secret = false,
 }: JsonFormRendererProps) {
   // Schema-driven mode: render only known keys, no add/delete
   if (fieldSchema) {
@@ -1357,6 +1459,7 @@ export function JsonFormRenderer({
                   <JsonFormRenderer
                     parsedValue={value as Record<string, unknown>}
                     readOnly={readOnly}
+                    secret={secret || isSensitiveKey(key)}
                     onUiChange={(k, v) =>
                       onUiChange(key, {
                         ...(value as Record<string, unknown>),
@@ -1543,9 +1646,48 @@ export function JsonFormRenderer({
           );
         }
 
-        // ── String: plain / locked ────────────────────────────────────
+        // ── String: plain / locked / secret ───────────────────────────
+        const isSecret = !locked && (secret || isSensitiveKey(key) || isCredentialUrl(value));
         if (readOnly) {
-          return <PrimitiveReadOnlyRow key={key} fieldKey={key} value={value} type="string" />;
+          return (
+            <PrimitiveReadOnlyRow
+              key={key}
+              fieldKey={key}
+              value={value}
+              type="string"
+              secret={isSecret}
+            />
+          );
+        }
+        if (isSecret) {
+          return (
+            <Box
+              key={key}
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                borderRadius: '0 4px 4px 0',
+                borderLeft: `3px solid ${TYPE_META.string.line}`,
+              }}
+            >
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <SecretTextField
+                  label={key}
+                  value={(value as string) ?? ''}
+                  onChange={(v) => onUiChange(key, v)}
+                  sx={{
+                    ...TEXT_FIELD_SX,
+                    '& .MuiOutlinedInput-root': {
+                      ...TEXT_FIELD_SX['& .MuiOutlinedInput-root'],
+                      borderRadius: '0 4px 4px 0',
+                    },
+                  }}
+                />
+              </Box>
+              {deleteBtn(key)}
+            </Box>
+          );
         }
         return (
           <Box
