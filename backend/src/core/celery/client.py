@@ -277,7 +277,9 @@ class APIClient:
         response = await self._request(
             "post",
             "/am/thread/update",
-            json=convert_objectid_to_str(body.model_dump()),
+            # mode="json": last_heartbeat is a datetime, which plain model_dump()
+            # leaves as an object the HTTP client cannot serialise
+            json=convert_objectid_to_str(body.model_dump(mode="json")),
             headers=self._build_headers(auth_token),
         )
         response.raise_for_status()
@@ -287,7 +289,7 @@ class APIClient:
     async def wiki_update(self, body: WikiUpdateRequest, auth_token: str):
         response = await self._request(
             "post",
-            "/am/thread/update",
+            "/am/wiki/update",
             json=convert_objectid_to_str(body.model_dump()),
             headers=self._build_headers(auth_token),
         )

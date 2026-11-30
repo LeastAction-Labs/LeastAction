@@ -39,7 +39,7 @@ from src.core.am.config import (
     PUSH_STREAM_PREFIX,
     AMConfig,
 )
-from src.common.logger.logger import log_info
+from src.common.logger.logger import log_error, log_info
 from src.common.secrets import get_secret
 from src.core.am.schema import Turn
 from src.core.am.thread.schema import LIVE_STATES, CreateThread, ThreadState, UpdateThread
@@ -348,6 +348,8 @@ class AgentManager:
                 thread_terminal=thread_terminal, all_remaining=body.all,
             )
         except ValueError as e:
+            # Logged so the error's debug link (AM tab) shows why approval was refused.
+            log_error("am", "AgentManager", "wiki_step_approve", f"wiki={wiki_laui} step={step_id} refused: {e}")
             raise HTTPException(status_code=409, detail=str(e))
         try:
             res = await self.run_agent_task(

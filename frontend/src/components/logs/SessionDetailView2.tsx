@@ -94,6 +94,7 @@ export default function SessionDetailView({
     { name: 'CELERY', filePaths: [], resolved: false },
     { name: 'KETO', filePaths: [], resolved: false },
     { name: 'API_TRACEBACK', filePaths: [], resolved: false },
+    { name: 'AM', filePaths: [], resolved: false }, // Data Desk (agents, plans, approvals)
   ]);
 
   const [selectedCategoryIdx, setSelectedCategoryIdx] = useState(0);
@@ -123,6 +124,11 @@ export default function SessionDetailView({
         if (catName === 'KETO') {
           return await findAllLogFiles(
             `verbose=OTHER/${datePartition}/session_id=${sessionId}/category=KETO`,
+          );
+        }
+        if (catName === 'AM') {
+          return await findAllLogFiles(
+            `verbose=OTHER/${datePartition}/session_id=${sessionId}/category=AM`,
           );
         }
       } catch (err) {

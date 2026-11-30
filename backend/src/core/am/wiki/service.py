@@ -801,8 +801,10 @@ class WikiService:
                     **self._upsert_payload(
                         source.model_dump(),
                         status=request.status,
-                        thread_laui=request.thread_laui,
-                        assigned_agent_laui=request.assigned_agent_laui,
+                        # the doc_wiki schema stores these as strings; an ObjectId
+                        # here fails serialisation (500) and the card is never stamped
+                        thread_laui=str(request.thread_laui) if request.thread_laui else None,
+                        assigned_agent_laui=str(request.assigned_agent_laui) if request.assigned_agent_laui else None,
                         latest_version_laui=version_laui,
                         steps=new_steps,
                         step=request.step,
@@ -1263,9 +1265,10 @@ class WikiService:
                     "anchor": request.anchor,
                     "instruction": request.instruction,
                     "status": "open",
-                    "source_wiki_laui": request.wiki_laui,
+                    # string columns in the doc_cr schema (an ObjectId here is a 500)
+                    "source_wiki_laui": str(request.wiki_laui),
                     "target_revision": request.target_revision,
-                    "assigned_agent_laui": request.agent_laui
+                    "assigned_agent_laui": str(request.agent_laui) if request.agent_laui else None
                 }
             )
         )

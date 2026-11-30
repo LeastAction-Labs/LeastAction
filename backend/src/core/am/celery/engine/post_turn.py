@@ -49,6 +49,10 @@ async def remember_conversation(
     assistant_text = (assistant_text or "").strip()
     if not user_text and not assistant_text:
         return
+    # agent_task items have no team_laui field; an agent lives in its team's folder
+    team_laui = team_laui or getattr(item, "parent_laui", None)
+    if not team_laui:
+        return
 
     turn = ctx.thread_laui
     body = "\n\n".join(
