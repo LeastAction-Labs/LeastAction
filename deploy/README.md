@@ -22,7 +22,7 @@ fails to come up, the active one just keeps serving.
 ```
 
 The app comes up at <http://localhost:8080> (default login
-`admin@example.com` / `admin123` — override via `deploy/.env`).
+`admin@example.com` / `admin123` — override via `.env` in the repo root).
 
 > Images are pulled from Docker Hub
 > ([leastactionlabs/leastaction](https://hub.docker.com/r/leastactionlabs/leastaction),
@@ -42,7 +42,7 @@ The app comes up at <http://localhost:8080> (default login
 
 ## Configuration
 
-Copy [.env.example](.env.example) to `deploy/.env` to override defaults —
+Copy [the root .env.example](../.env.example) to `.env` in the repo root to override defaults (an existing `deploy/.env` is still read after it) —
 image repo, root login, public URL, host port (`LEASTACTION_HTTP_PORT`), drain/health
 timeouts, flower, etc. Everything works with no `.env` at all.
 
@@ -126,7 +126,7 @@ the swap brings the previous slot back with the same zero-downtime flow.
 | `docker-compose.app.yml` | App slot stack (`leastaction-blue` / `leastaction-green`) |
 | `docker-compose.frontend.yml` | Stable edge frontend (`leastaction-edge`) |
 | `nginx.template.conf` | Edge nginx config; `__BACKEND_HOST__` substituted per deploy |
-| `.env.example` | All supported configuration knobs |
+| `.env.example` | Points to the root `.env.example`, which has every knob |
 | `.runtime/` *(generated)* | Live nginx config mounted into the edge container |
 | `.deploy_state` *(generated)* | The active slot (`blue` or `green`) |
 
@@ -145,7 +145,7 @@ the swap brings the previous slot back with the same zero-downtime flow.
 - Both slots' celery workers briefly consume from the same queues during the
   swap — that's by design; tasks are processed exactly once either way.
 - In-flight tasks that outlive `LEASTACTION_DRAIN_TIMEOUT` (default 600s) are killed
-  and lost (Celery `acks_late` is off). Raise the timeout in `deploy/.env` if
+  and lost (Celery `acks_late` is off). Raise the timeout in `.env` if
   you run long tasks, or set `LEASTACTION_DRAIN_HARD_KILL=0` to never kill — the
   deploy then waits for the old workers indefinitely, warning every 60s that
   the previous slot is taking too long to close.

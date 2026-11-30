@@ -2,6 +2,8 @@
 
 LeastAction has one organizing idea: **everything is an item in a catalog**, and a **task** is assembled from a few of those items.
 
+New words on this page (`laui`, `logical_date`, partition, and more) are defined in the [Glossary](/path?laui=getting-started-10-reference-glossary&itemtype=doc.file&itemname=Glossary).
+
 ## The formula
 
 ```

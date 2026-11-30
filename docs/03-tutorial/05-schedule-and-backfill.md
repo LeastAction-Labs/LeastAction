@@ -1,5 +1,7 @@
 # Tutorial 5 — Schedule & Backfill
 
+> New terms here (`logical_date`, partition, backfill) are defined in the [Glossary](/path?laui=getting-started-10-reference-glossary&itemtype=doc.file&itemname=Glossary).
+
 ## Two clocks per scheduled task
 
 | Field | What it represents |

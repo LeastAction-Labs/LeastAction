@@ -13,6 +13,13 @@ A **Connection** in LeastAction is a reusable configuration that manages computa
 
 ---
 
+## Reaching a system on your own machine
+
+Tasks run inside Docker containers, where `localhost` and `127.0.0.1` mean the container itself,
+not the machine LeastAction runs on. To reach a database or service on that machine, use
+`host.docker.internal` as the host. To reach another LeastAction container, use its Compose
+service name (for example `postgres-demo`).
+
 ## Connection Structure
 
 ```json
@@ -752,7 +759,7 @@ to use that literal string as the credential. So you have three real options:
    the connection at all; the SDK picks them up from the instance profile / workload identity.
 3. **Platform-level env secrets** — for *platform* secrets (root password, the Claude/LLM API key, DB
    URL), `backend/src/common/secrets.py:get_secret()` resolves from environment, and from AWS Secrets
-   Manager when `USE_AWS_SECRETS=true`. This applies to deployment config (`deploy/.env`), **not** to
+   Manager when `USE_AWS_SECRETS=true`. This applies to deployment config (`.env`), **not** to
    per-connection fields.
 
 For operators without secret support, the connection stores the actual value. Protect it with

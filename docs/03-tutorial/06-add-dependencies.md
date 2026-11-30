@@ -1,5 +1,7 @@
 # Tutorial 6 — Add Dependencies
 
+> New terms here (`logical_date`, partition, backfill) are defined in the [Glossary](/path?laui=getting-started-10-reference-glossary&itemtype=doc.file&itemname=Glossary).
+
 LeastAction resolves dependencies through **actions**, not hard-coded DAG edges — so they're flexible, reusable, and work across projects.
 
 ## The built-in dependency action

@@ -132,12 +132,12 @@ See [Report Explorer — User Guide](docs/06-ai/06-report-explorer.md) for the f
 
 ## Installation
 
-All you need is Docker (>= 24, with Compose v2). Two paths, depending on what you're doing:
+### What you need
 
-| Path | Use it for | Command |
-|------|-----------|---------|
-| **Docker Compose** | Development & testing | `docker compose up -d --build` |
-| **Blue-Green** | Production / self-hosting | `./blue-green-run.sh --fresh` |
+- **Docker 24+ with Compose v2** (Docker Desktop on macOS/Windows, Docker Engine on Linux). Windows: use WSL2 and clone into the Linux filesystem.
+- **About 8 GB of memory for Docker** (Docker Desktop: Settings → Resources) and **about 15 GB of free disk**. The stack is 20 containers.
+- **Ports 8080, 8082, 6333 and 5555** free.
+- x86_64 or arm64 (Apple Silicon) both work.
 
 ### Development & testing — Docker Compose
 
@@ -145,29 +145,35 @@ All you need is Docker (>= 24, with Compose v2). Two paths, depending on what yo
 git clone https://github.com/LeastAction-Labs/LeastAction.git
 cd LeastAction
 
-# First time — build images and start
+# First time — build images and start (the first build takes 10–20 minutes)
 docker compose up -d --build
 
 # Subsequent starts — reuse already-built images
 docker compose up -d
 ```
 
-`--build` compiles the `backend` and `frontend` images locally; the Celery
-workers reuse the backend image by tag. Pass `--build` again any time you pull
-new source changes.
+`--build` compiles the `backend` and `frontend` images locally; the Celery workers reuse the
+backend image by tag. Pass `--build` again any time you pull new source changes.
 
-Open **http://localhost:8080** — default login `admin@example.com` (or username
-`admin123`) / password `admin123`. Override the root login and other defaults
-with a `.env` file — see [deploy/.env.example](deploy/.env.example). RSA signing
-keys are generated automatically on first run. The install also bundles a **dbt**
-runner and a **`postgres-demo`** database, and seeds a small demo workflow that
-**starts running on its own within ~3 minutes** — so there's a working pipeline
-to watch immediately.
+Open **http://localhost:8080** and log in as `admin@example.com` (or username `admin123`) with
+password `admin123`. A **502 Bad Gateway** right after starting means the backend is still
+loading — wait a minute; `docker compose ps` shows it `healthy` when it's ready. The install
+bundles a **dbt** runner and a **`postgres-demo`** database and seeds a demo workflow that
+**starts running on its own within ~3 minutes**, so there's a working pipeline to watch
+immediately.
+
+**Configuration** lives in one file, `.env` in the repo root (copy [.env.example](.env.example)):
+the Anthropic API key for the AI chat and the agents, the root login, and more. Everything works
+without it except the AI.
+Added the key after the first start? Paste it into the `ClaudeApi` connection, or set it in
+`.env` and run `docker compose run --rm setup-helper`.
 
 | Port | URL | What's there |
 |------|-----|--------------|
 | 8080 | http://localhost:8080 | UI, REST API (`/api/`), MCP endpoint (`/mcp/`) |
 | 5555 | http://localhost:5555 | Flower — Celery worker monitor |
+| 8082 | http://localhost:8082 | Keycloak — single sign-on (off by default) |
+| 6333 | — | Qdrant — the agents' document search |
 
 ```bash
 docker compose down       # stop
@@ -204,7 +210,7 @@ chmod +x blue-green-run.sh    # one-time (or run `bash blue-green-run.sh ...`)
 ./blue-green-run.sh           # zero-downtime redeploy (swaps blue <-> green)
 ```
 
-See [deploy/README.md](deploy/README.md) for flags, slots, rollback, and how the deploy works.
+It reads the same `.env` as the Compose path. See [deploy/README.md](deploy/README.md) for flags, slots, rollback, and how the deploy works.
 
 ---
 

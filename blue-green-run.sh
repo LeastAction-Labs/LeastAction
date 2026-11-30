@@ -25,13 +25,17 @@ INFRA_FILE="$DEPLOY/docker-compose.infra.yml"
 APP_FILE="$DEPLOY/docker-compose.app.yml"
 EDGE_FILE="$DEPLOY/docker-compose.frontend.yml"
 
-# Optional config — every var has a default below.
-if [ -f "$DEPLOY/.env" ]; then
-    set -a
-    # shellcheck disable=SC1091
-    . "$DEPLOY/.env"
-    set +a
-fi
+# Optional config — every var has a default below. One file for both install
+# paths: the root .env (see .env.example). An older deploy/.env is still read
+# after it, so its values win.
+for env_file in "$ROOT/.env" "$DEPLOY/.env"; do
+    if [ -f "$env_file" ]; then
+        set -a
+        # shellcheck disable=SC1090
+        . "$env_file"
+        set +a
+    fi
+done
 
 : "${LEASTACTION_IMAGE_REPO:=leastactionlabs/leastaction}"
 : "${LEASTACTION_HTTP_PORT:=8080}"
@@ -67,7 +71,7 @@ Usage: $(basename "$0") [OPTIONS]
   --frontend-only     Update only the frontend image; no slot swap
   --help              Show this help
 
-Configuration is read from deploy/.env if present (see deploy/.env.example).
+Configuration is read from .env in the repo root (see .env.example), then deploy/.env if present.
 EOF
 }
 
@@ -324,7 +328,7 @@ drain_worker_soft() {
     while docker inspect -f '{{.State.Running}}' "$cname" 2>/dev/null | grep -q true; do
         if [ "$waited" -ge "$LEASTACTION_DRAIN_TIMEOUT" ]; then
             if [ "$LEASTACTION_DRAIN_HARD_KILL" = "1" ]; then
-                warn "${worker} still draining after ${LEASTACTION_DRAIN_TIMEOUT}s — hard killing (in-flight tasks lost). Raise LEASTACTION_DRAIN_TIMEOUT or set LEASTACTION_DRAIN_HARD_KILL=0 in deploy/.env."
+                warn "${worker} still draining after ${LEASTACTION_DRAIN_TIMEOUT}s — hard killing (in-flight tasks lost). Raise LEASTACTION_DRAIN_TIMEOUT or set LEASTACTION_DRAIN_HARD_KILL=0 in .env."
                 docker kill "$cname" 2>/dev/null || true
                 break
             fi

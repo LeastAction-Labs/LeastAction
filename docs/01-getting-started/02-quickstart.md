@@ -4,7 +4,8 @@ Install LeastAction and run your first task in a few minutes. For a deeper, manu
 
 ## 1. Install (single machine, Docker)
 
-From the repo root:
+You need Docker 24+ with about 8 GB of memory for Docker and 15 GB of free disk — the full list is
+in [Installation](/path?laui=getting-started-02-installation-01-docker-compose&itemtype=doc.file&itemname=Docker%20Compose#requirements). From the repo root:
 
 ```bash
 # Development & testing — Docker Compose
@@ -14,7 +15,7 @@ docker compose up -d           # subsequent starts
 
 > This is the **development & testing** path. For production/self-hosting use the zero-downtime blue-green deploy — see [Production (Blue-Green)](/path?laui=getting-started-02-installation-03-production-blue-green&itemtype=doc.file&itemname=Production%20Blue%20Green).
 
-The app comes up at **<http://localhost:8080>** — default login `admin@example.com` (or username `admin123`) / password `admin123` (override via `deploy/.env`). The install bundles a **dbt** runner and a **`postgres-demo`** database, and loads the **bootstrap catalog** (sample operators, connections, configs, skills, and usecases).
+The app comes up at **<http://localhost:8080>** — default login `admin@example.com` (or username `admin123`) / password `admin123` (change them in `.env`). A **502 Bad Gateway** in the first minutes means the backend is still starting; wait and reload. The install bundles a **dbt** runner and a **`postgres-demo`** database, and loads the **bootstrap catalog** (sample operators, connections, configs, skills, and usecases).
 
 > Details, flags, configuration, and how the blue/green deploy works: [Installation](/path?laui=getting-started-02-installation-01-docker-compose&itemtype=doc.file&itemname=Docker%20Compose) and [Production (Blue-Green)](/path?laui=getting-started-02-installation-03-production-blue-green&itemtype=doc.file&itemname=Production%20Blue%20Green).
 
@@ -26,7 +27,7 @@ The app comes up at **<http://localhost:8080>** — default login `admin@example
 - **Trigger it now** — don't want to wait? Open a task and click **Run** to fire it immediately.
 - **Re-enable later** — after the ~30-minute window (or anytime), use the **Schedule** action (`LeastActionScheduleTasks`) on a task to (re)start its schedule.
 
-**Want to deploy a pipeline yourself?** Do it through the AI instead of building by hand — open the AI chat (or connect via MCP) and say:
+**Want to deploy a pipeline yourself?** Do it through the AI instead of building by hand. This needs an Anthropic API key: set `CLAUDE_API_KEY` in `.env` before the first start, or paste the key into the `ClaudeApi` connection. Then open the AI chat (or connect via MCP) and say:
 
 > "deploy usecase postgresql-demo-foundations, then run it and check the status"
 

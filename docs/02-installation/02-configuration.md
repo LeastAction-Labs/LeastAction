@@ -1,21 +1,27 @@
 # Configuration
 
-Two layers of configuration: **deployment** (env / `deploy/.env`) and **platform** (`config/system.yml`). Platform-level secrets come from the environment (optionally AWS Secrets Manager); connection credentials are handled per-operator.
+Two layers of configuration: **deployment** (the `.env` file in the repo root) and **platform** (`config/system.yml`). Platform-level secrets come from the environment (optionally AWS Secrets Manager); connection credentials are handled per-operator.
 
-## Deployment configuration — `deploy/.env`
+## Deployment configuration — `.env`
 
-Copy `deploy/.env.example` → `deploy/.env` to override defaults. Common knobs:
+One file for both install paths. In the repo root, next to `docker-compose.yml`:
+
+```bash
+cp .env.example .env
+```
+
+`docker compose` reads it automatically, and `blue-green-run.sh` reads it too (then `deploy/.env`, if an older install has one; its values win). Everything works with no `.env` at all. Common knobs:
 
 | Knob | Purpose |
 |---|---|
-| image repo / tags | which images to pull (`leastactionlabs/leastaction`) |
-| root login | initial admin email / username / password |
-| public URL | external base URL |
-| `LEASTACTION_HTTP_PORT` | host port for the edge frontend (default 8080) |
-| drain / health timeouts | `LEASTACTION_DRAIN_TIMEOUT`, `LEASTACTION_DRAIN_HARD_KILL`, health-check timeouts |
-| flower | enable the Celery Flower dashboard (profile-gated) |
+| `CLAUDE_API_KEY` | Anthropic API key for the AI chat and the agents (see the table below) |
+| `ROOT_EMAIL` / `ROOT_USERNAME` / `ROOT_PASSWORD` | the first admin login |
+| `APP_PUBLIC_URL` | external base URL |
+| `LEASTACTION_HTTP_PORT`, `LEASTACTION_KEYCLOAK_PORT` | blue-green only: host ports (default 8080, 8082) |
+| `LEASTACTION_IMAGE_REPO` | blue-green only: which images to pull (`leastactionlabs/leastaction`) |
+| drain / health timeouts | blue-green only: `LEASTACTION_DRAIN_TIMEOUT`, `LEASTACTION_DRAIN_HARD_KILL`, `LEASTACTION_HEALTH_TIMEOUT` |
 
-Everything works with no `.env` at all. See `deploy/.env.example` for the full list.
+See [`.env.example`](../../.env.example) for the full list with comments.
 
 ## Platform configuration — `config/system.yml`
 
@@ -32,7 +38,7 @@ There are two separate concerns:
 
 **Platform secrets** (root password, the LLM/Claude API key, infra credentials) resolve through
 `backend/src/common/secrets.py:get_secret()` — environment first, then AWS Secrets Manager when
-`USE_AWS_SECRETS=true` (with `AWS_SECRETS_NAME` / `AWS_REGION`). Set these in `deploy/.env` or the
+`USE_AWS_SECRETS=true` (with `AWS_SECRETS_NAME` / `AWS_REGION`). Set these in `.env` or the
 environment; they are read at startup and never sent to the browser.
 
 **Connection credentials** are **not** templated. LeastAction passes connection field values to the
