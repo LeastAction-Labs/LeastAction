@@ -828,7 +828,9 @@ class WikiService:
             "wiki_laui": str(request.wiki_laui),
             "version_laui": version_laui,
             "revision": version_no,
-            "resolved_crs": resolved,
+            # as strings: ObjectIds here fail the JSON response after the save has
+            # already happened, so the agent saw an error and saved again and again
+            "resolved_crs": [str(c) for c in resolved],
         }
 
     def _norm(self, title) -> str:
