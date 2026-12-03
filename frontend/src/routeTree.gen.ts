@@ -16,6 +16,7 @@ import { Route as PathImport } from './routes/path'
 import { Route as McpTokenImport } from './routes/mcp-token'
 import { Route as MarketplaceImport } from './routes/marketplace'
 import { Route as ExploreImport } from './routes/explore'
+import { Route as DemoImport } from './routes/demo'
 import { Route as DebugImport } from './routes/debug'
 import { Route as ChangePasswordImport } from './routes/change-password'
 import { Route as AgentsImport } from './routes/agents'
@@ -58,6 +59,12 @@ const MarketplaceRoute = MarketplaceImport.update({
 const ExploreRoute = ExploreImport.update({
   id: '/explore',
   path: '/explore',
+  getParentRoute: () => rootRoute,
+} as any)
+
+const DemoRoute = DemoImport.update({
+  id: '/demo',
+  path: '/demo',
   getParentRoute: () => rootRoute,
 } as any)
 
@@ -172,6 +179,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DebugImport
       parentRoute: typeof rootRoute
     }
+    '/demo': {
+      id: '/demo'
+      path: '/demo'
+      fullPath: '/demo'
+      preLoaderRoute: typeof DemoImport
+      parentRoute: typeof rootRoute
+    }
     '/explore': {
       id: '/explore'
       path: '/explore'
@@ -267,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/agents': typeof AgentsRoute
   '/change-password': typeof ChangePasswordRoute
   '/debug': typeof DebugRoute
+  '/demo': typeof DemoRoute
   '/explore': typeof ExploreRoute
   '/marketplace': typeof MarketplaceRoute
   '/mcp-token': typeof McpTokenRoute
@@ -287,6 +302,7 @@ export interface FileRoutesByTo {
   '/agents': typeof AgentsRoute
   '/change-password': typeof ChangePasswordRoute
   '/debug': typeof DebugRoute
+  '/demo': typeof DemoRoute
   '/explore': typeof ExploreRoute
   '/marketplace': typeof MarketplaceRoute
   '/mcp-token': typeof McpTokenRoute
@@ -308,6 +324,7 @@ export interface FileRoutesById {
   '/agents': typeof AgentsRoute
   '/change-password': typeof ChangePasswordRoute
   '/debug': typeof DebugRoute
+  '/demo': typeof DemoRoute
   '/explore': typeof ExploreRoute
   '/marketplace': typeof MarketplaceRoute
   '/mcp-token': typeof McpTokenRoute
@@ -330,6 +347,7 @@ export interface FileRouteTypes {
     | '/agents'
     | '/change-password'
     | '/debug'
+    | '/demo'
     | '/explore'
     | '/marketplace'
     | '/mcp-token'
@@ -349,6 +367,7 @@ export interface FileRouteTypes {
     | '/agents'
     | '/change-password'
     | '/debug'
+    | '/demo'
     | '/explore'
     | '/marketplace'
     | '/mcp-token'
@@ -368,6 +387,7 @@ export interface FileRouteTypes {
     | '/agents'
     | '/change-password'
     | '/debug'
+    | '/demo'
     | '/explore'
     | '/marketplace'
     | '/mcp-token'
@@ -389,6 +409,7 @@ export interface RootRouteChildren {
   AgentsRoute: typeof AgentsRoute
   ChangePasswordRoute: typeof ChangePasswordRoute
   DebugRoute: typeof DebugRoute
+  DemoRoute: typeof DemoRoute
   ExploreRoute: typeof ExploreRoute
   MarketplaceRoute: typeof MarketplaceRoute
   McpTokenRoute: typeof McpTokenRoute
@@ -409,6 +430,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgentsRoute: AgentsRoute,
   ChangePasswordRoute: ChangePasswordRoute,
   DebugRoute: DebugRoute,
+  DemoRoute: DemoRoute,
   ExploreRoute: ExploreRoute,
   MarketplaceRoute: MarketplaceRoute,
   McpTokenRoute: McpTokenRoute,
@@ -438,6 +460,7 @@ export const routeTree = rootRoute
         "/agents",
         "/change-password",
         "/debug",
+        "/demo",
         "/explore",
         "/marketplace",
         "/mcp-token",
@@ -466,6 +489,9 @@ export const routeTree = rootRoute
     },
     "/debug": {
       "filePath": "debug.tsx"
+    },
+    "/demo": {
+      "filePath": "demo.tsx"
     },
     "/explore": {
       "filePath": "explore.tsx"
