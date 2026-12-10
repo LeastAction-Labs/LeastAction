@@ -63,5 +63,21 @@ Setup reads these from the root `.env` (see `.env.example`) for Data Desk and it
 | `MICROSOFT_OAUTH_*` | OneDrive connectors. See [Microsoft integration](/path?laui=getting-started-02-installation-05-microsoft-integration&itemtype=doc.file&itemname=Microsoft%20Integration). |
 | `MASTER_KEY` | Encrypts stored connection secrets. Leave it unset and `key-init` generates one into the keys volume on first install. Never change it once connections are saved, and back up the keys volume with the database: a new key cannot read secrets saved with the old one. |
 
+## Optional item packs
+
+Setup loads the core operators, actions and payloads on every start. Larger groups are optional
+packs, so installs stay fast: set `ONBOARDING_PACKS` in `.env` to a comma list, or `all`.
+
+| Pack | What it adds |
+|---|---|
+| `aws-data` | S3, Athena, Glue, Redshift, RDS, EMR, Kinesis and AppFlow operators (57 items) |
+| `aws-ml` | SageMaker and Bedrock operators (26) |
+| `aws-ops` | EC2, ECS, EKS, Lambda, CloudFormation, SSM, Step Functions, EventBridge, SNS, SQS and billing (38) |
+| `sales-demo` | Postgres sales-reporting demo payloads (6) |
+| `badge-demo` | dbt badge-attendance demo payloads (5) |
+
+`blue-green-run.sh` asks which packs to load when `ONBOARDING_PACKS` is unset. A loaded pack stays
+installed; to add one later, set it and re-run setup: `docker compose run --rm setup-helper`.
+
 ## Next
 - [Production (Blue-Green)](/path?laui=getting-started-02-installation-03-production-blue-green&itemtype=doc.file&itemname=Production%20Blue%20Green) — zero-downtime deploys.

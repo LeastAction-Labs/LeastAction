@@ -549,6 +549,29 @@ confirm_fresh_if_nothing_deployed() {
     fi
 }
 
+# Optional item packs for setup (ONBOARDING_PACKS, see .env.example). Asks only
+# when it is unset and someone is at the terminal; Enter loads none.
+choose_packs() {
+    local dir="$ROOT/backend/onboarding_setup/packs" p n
+    if [ -n "${ONBOARDING_PACKS:-}" ]; then
+        log "Item packs: $ONBOARDING_PACKS"
+        return 0
+    fi
+    if [ ! -t 0 ] || [ ! -d "$dir" ]; then
+        return 0
+    fi
+    echo "Optional item packs (details in .env.example):"
+    for p in "$dir"/*/; do
+        n=$(find "$p" -name '*.py' | wc -l | tr -d ' ')
+        echo "  $(basename "$p")  ($n items)"
+    done
+    read -r -p "Packs to load (comma-separated, 'all', or Enter for none): " ONBOARDING_PACKS
+    export ONBOARDING_PACKS
+    if [ -n "$ONBOARDING_PACKS" ]; then
+        log "Set ONBOARDING_PACKS=$ONBOARDING_PACKS in .env to skip this question next time"
+    fi
+}
+
 main() {
     phase "LeastAction Blue-Green Deploy"
     preflight
@@ -561,6 +584,7 @@ main() {
     if [ "$FRESH_INSTALL" = false ]; then
         confirm_fresh_if_nothing_deployed
     fi
+    choose_packs
 
     if [ "$FRESH_INSTALL" = true ]; then
         teardown_everything

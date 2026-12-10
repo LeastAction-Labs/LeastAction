@@ -524,6 +524,8 @@ services:
       # Seeds the 'ClaudeApi' connection so agents can run immediately after
       # a fresh `docker compose up` (setup reads it from the environment).
       CLAUDE_API_KEY: ${CLAUDE_API_KEY:-}
+      # Optional item packs to load (see ONBOARDING_PACKS in .env.example).
+      ONBOARDING_PACKS: ${ONBOARDING_PACKS:-}
       # Same, for the 'QwenBedrockApi' connection template. This service does
       # NOT inherit *backend-env, so these have to be listed here too or the
       # template silently falls back to its defaults.

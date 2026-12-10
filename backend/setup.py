@@ -955,6 +955,20 @@ async def register_category(
     )
 
 
+def selected_packs() -> list[str]:
+    """Optional packs to load: ONBOARDING_PACKS is a comma list of folder names
+    under onboarding_setup/packs/, or "all"; empty loads none."""
+    packs_dir = ONBOARDING_DIR / "packs"
+    available = sorted(d.name for d in packs_dir.iterdir() if d.is_dir()) if packs_dir.is_dir() else []
+    wanted = [p.strip() for p in os.getenv("ONBOARDING_PACKS", "").split(",") if p.strip()]
+    if "all" in wanted:
+        return available
+    for p in wanted:
+        if p not in available:
+            print(f"[setup] Warning: unknown pack '{p}' (available: {', '.join(available)})")
+    return [p for p in wanted if p in available]
+
+
 # ---------------------------------------------------------------------------
 # PostgreSQL tasks and workflow config (always create)
 # ---------------------------------------------------------------------------
@@ -2161,6 +2175,23 @@ async def setup():
             **extra,
         )
         all_items[category_type] = items
+
+    # Optional packs (ONBOARDING_PACKS): packs/<name>/ has this folder's layout, so a
+    # pack's items land in the same catalog folders as the built-in ones
+    for pack in selected_packs():
+        for category_folder in ("operators", "actions", "payloads", "connections", "configs"):
+            if (ONBOARDING_DIR / "packs" / pack / category_folder).is_dir():
+                category_type = CATEGORY_MAP[category_folder]
+                print(f"\n--- Registering pack '{pack}': {category_folder} ---")
+                items = await register_category(
+                    active_db,
+                    f"packs/{pack}/{category_folder}",
+                    category_type,
+                    folders[category_type],
+                    project_laui=project_laui,
+                    account_laui=account_laui,
+                )
+                all_items[category_type].update(items)
 
     # Create workflow subfolders
     print("\n--- Workflow Subfolders ---")

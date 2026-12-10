@@ -224,6 +224,8 @@ services:
       # lands on the connection — which reads to a client as an assistant
       # with no API key on an install where one is plainly set.
       CLAUDE_API_KEY: ${CLAUDE_API_KEY:-}
+      # Optional item packs to load (see ONBOARDING_PACKS in .env.example).
+      ONBOARDING_PACKS: ${ONBOARDING_PACKS:-}
       # The private Book, imported for Skill Master when given access (.env.example).
       BOOK_GITHUB_TOKEN: ${BOOK_GITHUB_TOKEN:-}
       BOOK_REPO_URL: ${BOOK_REPO_URL:-}
