@@ -44,6 +44,7 @@ import {
   Typography,
 } from '@mui/material';
 
+import { CONTACT_URL } from '@/config/urls';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMarketplace } from '@/contexts/MarketplaceContext';
 import { useNotification } from '@/contexts/NotificationContext';
@@ -1324,11 +1325,14 @@ export default function AdminDashboard() {
             </Typography>
 
             <Stack direction="row" spacing={1}>
-              {/*
-                userLoggedInToMarketplace && (
+              {/* Buying went through the marketplace backend, which is shut down:
+                  send people to the contact page instead of the Buy License modal. */}
+              <Tooltip title="Contact LeastAction Labs to buy a license">
                 <Button
                   variant="contained"
-                  onClick={() => setBuyOpen(true)}
+                  href={CONTACT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   sx={{
                     bgcolor: 'var(--accent)',
                     '&:hover': { bgcolor: 'var(--accent)', opacity: 0.8 },
@@ -1336,8 +1340,7 @@ export default function AdminDashboard() {
                 >
                   Buy License
                 </Button>
-              )
-              */}
+              </Tooltip>
 
               <Button
                 variant="outlined"
