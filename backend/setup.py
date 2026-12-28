@@ -1698,6 +1698,9 @@ DATA_DESK_TOOLS = [
     "list_session_log_files",
     "read_log_file",
     "inspect_data",
+    "get_git_staging_status",
+    "get_git_staging_validations",
+    "get_git_staging_jobs",
     "search_marketplace",
     "get_marketplace_item",
     "search_wiki",
@@ -1986,10 +1989,10 @@ async def seed_data_desk(active_db, ai_folder_laui: str, skill_items: dict, proj
     folder. Skill text lives in onboarding_setup/ai/skills/skills/DataDesk/."""
     base = {"project_laui": project_laui, "account_laui": account_laui}
 
-    def skill(name: str) -> str:
-        laui = skill_items.get(f"skills/DataDesk/{name}.md")
+    def skill(name: str, folder: str = "DataDesk") -> str:
+        laui = skill_items.get(f"skills/{folder}/{name}.md")
         if not laui:
-            raise RuntimeError(f"skill DataDesk/{name}.md was not registered")
+            raise RuntimeError(f"skill {folder}/{name}.md was not registered")
         return laui
 
     connection = await find_item(active_db, {"item_type": "connection.anthropic", "name": "ClaudeApi"})
@@ -2074,6 +2077,7 @@ async def seed_data_desk(active_db, ai_folder_laui: str, skill_items: dict, proj
                 skill("connections_and_access"),
                 skill("naming_and_conventions"),
                 skill("domain_and_measures"),
+                skill("git_staging", "LeastAction"),
             ],
             "max_turns": 50,
             "max_tool_calls": 100,

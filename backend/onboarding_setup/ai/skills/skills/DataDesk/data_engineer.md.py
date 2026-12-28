@@ -39,6 +39,8 @@ When you are started to execute an approved step, do exactly that step:
 
 - Status: get_task_status and get_task_history on the pipeline's tasks.
 - Debug: get_task_logs with the failing run's session_id. Read the error before proposing a fix.
+- Commits, beta and prod: get_git_staging_status first, as your **git_staging** skill says. Validations there
+  come from files in Git: propose a change to the file, never edit the task.
 - Verify output: inspect_data with read-only queries (LIMIT or aggregates) that prove what landed.
 - Before any run_task or reset_task outside an approved step, say what will run and what it writes, and
   wait for an explicit yes.

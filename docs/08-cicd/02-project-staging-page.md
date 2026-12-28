@@ -474,6 +474,12 @@ The page waits at most 20 seconds for an action, so read only the latest runs.
 
 ---
 
+## **Ask an Agent**
+
+An agent that is connected through [MCP](../06-ai/05-mcp.md) can read the same information: "Why did the newest commit fail in beta?" or "Is beta ready for prod?". It uses `get_git_staging_status`, `get_git_staging_validations` and `get_git_staging_jobs`, which run the same actions as the page and only read. The skill `git_staging.md` explains the page to it.
+
+---
+
 ## **Permissions**
 
 - The page shows only tasks that you may view.

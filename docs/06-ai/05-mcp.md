@@ -133,6 +133,20 @@ Tokens are valid for 24 hours. Return to the `/mcp-token` page to get a fresh sn
 |------|-------------|
 | `run_action` | Execute a standalone action by its LAUI, with optional connection and action_variables |
 
+### Git Staging
+
+These read what the **Git** tab of a project shows. See [Project staging page](../08-cicd/02-project-staging-page.md).
+
+| Tool | Description |
+|------|-------------|
+| `get_git_staging_status` | Each commit with its status in beta and prod, the pipeline's runs and the schedule |
+| `get_git_staging_validations` | The validations of a commit and why each passed or failed, or the past results of one validation |
+| `get_git_staging_jobs` | The jobs of one pipeline run with their errors, for any service |
+
+They only read, so an agent can use them without an approval. `run_action` cannot replace them: it only returns whether an action worked.
+
+Try it with the [dbt staging demo](../08-cicd/03-dbt-staging-demo.md): "Why did the newest commit of sample_project_preview fail in beta?"
+
 ### Marketplace
 
 | Tool | Description |
