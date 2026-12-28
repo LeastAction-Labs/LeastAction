@@ -130,13 +130,14 @@ class GitRepo:
             shutil.rmtree(self.path, ignore_errors=True)
             self.path = ""
 
-    def _git(self, *args: str) -> str:
+    def _git(self, *args: str, stdin: str | None = None) -> str:
         try:
             done = subprocess.run(
                 ["git", *args],
                 cwd=self.path,
                 env=self.env,
                 capture_output=True,
+                input=stdin.encode() if stdin is not None else None,
                 timeout=self.timeout,
                 check=False,
             )
@@ -182,6 +183,26 @@ class GitRepo:
                     files[path] = blob
         return files
 
+    def download(self, blobs: list[str]) -> None:
+        """Gets many files at once. Without it, git asks the server for each one it reads."""
+        if len(blobs) < 2:
+            return
+        try:
+            self._git(
+                "-c",
+                "fetch.negotiationAlgorithm=noop",
+                "fetch",
+                "--quiet",
+                "--no-tags",
+                "--no-write-fetch-head",
+                "--filter=blob:none",
+                "--stdin",
+                "origin",
+                stdin="\n".join(dict.fromkeys(blobs)),
+            )
+        except GitError:
+            pass  # An old server may refuse this; read() then gets them one by one.
+
     def read(self, blob: str) -> str:
         return self._git("cat-file", "blob", blob)
 
@@ -201,7 +222,7 @@ def _explain(stderr: str) -> str:
 
 
 def read_history(
-    repo: GitRepo, beta: str | None, prod: str | None, limit: int = 30
+    repo: GitRepo, beta: str | None, prod: str | None, limit: int = 200
 ) -> dict[str, Any]:
     """Commits of both branches, each once, with the branches they are on.
 

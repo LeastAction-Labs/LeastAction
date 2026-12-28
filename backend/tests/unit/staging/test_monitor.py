@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from src.core.staging import monitor
 from src.core.staging.git_repo import GitError
 from src.core.staging.monitor import MonitorError, load_state, run_monitor
 from src.core.staging.stage import load_project, load_stage
@@ -68,6 +69,9 @@ class FakeRepo:
 
     def read(self, blob):
         return blob
+
+    def download(self, blobs):
+        self.downloaded = blobs
 
 
 @pytest.fixture
@@ -242,3 +246,32 @@ def test_missed_slots_do_not_ask_git_again(catalog):
 def test_stage_must_be_started():
     with pytest.raises(MonitorError, match="Start the beta stage"):
         run_monitor(FakeCatalog(), PROJECT, "beta")
+
+
+def test_progress_of_a_large_sync_is_saved(catalog, monkeypatch):
+    monkeypatch.setattr(monitor, "BATCH", 2)
+    files = {f"validations/v{i}.sql": header(name=f"v{i}") for i in range(5)}
+    check(catalog, "sha1", files)
+    parts = [
+        len(body["content"]["files"])
+        for body in catalog.saved
+        if body["name"] == "beta_monitor_files"
+    ]
+    assert parts == [2, 4, 5]
+    assert len(tasks(catalog)) == 5
+    # Saved on every check, so it must stay small.
+    (small,) = [body for body in catalog.saved if body["name"] == "beta_monitor_state"]
+    assert "files" not in small["content"]
+
+
+def test_a_check_without_changes_saves_no_files(catalog):
+    files = {"validations/orders.sql": header()}
+    check(catalog, "sha1", files)
+    catalog.saved.clear()
+    check(catalog, "sha2", files, now=NOW + timedelta(minutes=5))
+    assert [body["name"] for body in catalog.saved] == ["beta_monitor_state"]
+
+
+def test_the_output_lists_problems_first(catalog):
+    result = check(catalog, "sha1", {"a.sql": header(name="a"), "b.sql": "no header"})
+    assert [item["status"] for item in result["checks"]] == ["failed", "passed"]

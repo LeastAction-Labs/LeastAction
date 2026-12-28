@@ -465,7 +465,7 @@ def run(least_action_action_object, limit=10, **kwargs):
 - `bashblock` is not run. Use only packages that are part of the backend image.
 - A pre-action still has to return `True` or `False`.
 
-**Output format.** Set `output_format` to `run_status` to promise that format. The API then refuses every result that does not match and names the wrong field. The page can rely on it whichever service the action asks. See [Connect another service](../08-cicd/02-project-staging-page.md#connect-another-service).
+**Output format.** Set `output_format` to `run_status` (the latest runs of a pipeline) or `run_details` (the jobs of one run) to promise that format. The API then refuses every result that does not match and names the wrong field. The page can rely on it whichever service the action asks. See [Connect another service](../08-cicd/02-project-staging-page.md#connect-another-service).
 
 ---
 

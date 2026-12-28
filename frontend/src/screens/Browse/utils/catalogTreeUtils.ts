@@ -101,6 +101,22 @@ export function appendNodeChildren(
 }
 
 /**
+ * Add the items of a path (root first) that the tree does not hold. The sidebar loads the children
+ * of a folder page by page, so an item that was opened directly may not be there yet.
+ */
+export function addPathToTree(nodes: CatalogNode[], path: CatalogItem[]): CatalogNode[] {
+  const add = (level: CatalogNode[], [item, ...rest]: CatalogItem[]): CatalogNode[] => {
+    if (!item) return level;
+    const known = level.some((node) => node.item.laui === item.laui);
+    return (known ? level : [...level, { item, children: [], parents: [] }]).map((node) =>
+      node.item.laui === item.laui ? { ...node, children: add(node.children, rest) } : node,
+    );
+  };
+  // Items under a folder this user cannot see have no place in the tree.
+  return nodes.some((node) => node.item.laui === path[0]?.laui) ? add(nodes, path) : nodes;
+}
+
+/**
  * Update a node's children in a nested catalog node tree
  */
 export function updateNodeChildren(

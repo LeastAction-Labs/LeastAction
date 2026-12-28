@@ -4,10 +4,17 @@
 # marked EE, the LeastAction Enterprise Edition License (see LICENSE_EE.md).
 # Use of this file outside those terms is not permitted.
 import json
-from datetime import UTC, datetime, timedelta
 
-from src.core.staging.run_details import read_output, read_project, scheduler_running, task_runs
-from tests.unit.staging.fakes import PROJECT, FakeCatalog
+import pytest
+
+from src.core.staging import task_history
+from src.core.staging.task_history import histories, read_output, task_runs
+
+
+@pytest.fixture(autouse=True)
+def cache_folder(tmp_path, monkeypatch):
+    monkeypatch.setattr(task_history.tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
+    (tmp_path / "tmp").mkdir()
 
 
 def write_run(logs, task, day, session, records):
@@ -46,7 +53,7 @@ def test_runs_come_from_the_last_line_newest_first(tmp_path):
     assert (newest["session_id"], newest["state"]) == ("s2", "running")
     assert (oldest["state"], oldest["message"]) == ("success", "Fine")
     # A run without a last line that is not the current one was cut off.
-    assert task_runs(tmp_path, "t", {"state": "success"}, 10)[0]["state"] == "unknown"
+    assert task_runs(tmp_path, "t", {"state": "scheduled"}, 10)[0]["state"] == "unknown"
     assert len(task_runs(tmp_path, "t", task, 1)) == 1
 
 
@@ -86,55 +93,45 @@ def test_any_other_output_is_shown_as_text():
     assert len(read_output({"run_output": {"x": "y" * 9000}})["raw"]) == 2001
 
 
-def test_reads_a_started_stage(tmp_path):
-    catalog = FakeCatalog()
-    catalog.add("folder.workflow", "beta_monitor", PROJECT, laui="m")
-    catalog.add("folder.workflow", "beta_validations", PROJECT, laui="v")
-    catalog.add(
-        "config",
-        "beta_stage",
-        "v",
-        content={"git": {"branch": "beta"}, "run_status": {"action": "PipelineStatus"}},
+def test_a_commit_is_read_from_any_operator():
+    sha = "a" * 40
+    assert read_output({"run_output": {"commit": sha}})["commit"] == sha
+    assert read_output({"run_output": {"result": {"commit": sha}}})["commit"] == sha
+    assert read_output({"run_output": {"commit": "main"}})["commit"] is None
+
+
+def test_history_is_only_read_again_after_a_task_ran_again(tmp_path, monkeypatch):
+    done = {"run_output": {"result": {"message": "Fine", "checks": [{"name": "a"}]}}}
+    write_run(tmp_path, "t", "01", "s1", [record("s1", "2026-05-01T04:00", "success", done)])
+    task = {"laui": "t", "state": "success", "last_run_session_id": "s1", "last_run_date": "1"}
+    never = {"laui": "n", "state": "scheduled"}
+    read = []
+    real = task_history.task_runs
+    monkeypatch.setattr(
+        task_history, "task_runs", lambda *args: read.append(args[1]) or real(*args)
     )
-    catalog.add("action", "PipelineStatus", "x", laui="status", output_format="run_status")
-    catalog.add(
-        "config",
-        "beta_monitor_state",
-        "m",
-        content={
-            "head": "sha",
-            "files": {
-                "validations/a.sql": {"task": "a", "commit": "sha"},
-                "validations/b.sql": {"error": "No header"},
-            },
-            "removed": [{"task": "old"}],
-        },
+
+    first = histories(tmp_path, "folder", [task, never], 10)
+    assert first["t"][0]["message"] == "Fine"
+    assert "checks" not in first["t"][0]
+    assert first["n"] == []
+    assert histories(tmp_path, "folder", [task, never], 10) == first
+    assert sorted(read) == ["n", "t"]
+
+    write_run(
+        tmp_path, "t", "02", "s2", [record("s2", "2026-05-02T04:00", "error", {"error": "B"})]
     )
-    catalog.add("task", "beta_git_monitor", "m", state="success")
-    pre_actions = [{"name": "LeastActionCheckRunStep", "action_variables": {"step": "x.orders"}}]
-    catalog.add("task", "a", "v", actions={"pre_actions": pre_actions})
-    catalog.add("task", "old", "v")
-
-    data = read_project(catalog, PROJECT, logs_dir=tmp_path)
-    beta = data["stages"]["beta"]
-    assert beta["started"]
-    assert beta["settings"]["run_status"]["request"]["item_laui"] == "status"
-    (error,) = beta["monitor"]["file_errors"]
-    assert (error["path"], error["error"]) == ("validations/b.sql", "No header")
-    first, old = beta["validations"]
-    assert (first["step"], first["commit"], first["removed"]) == ("x.orders", "sha", False)
-    assert old["removed"]
-    assert data["stages"]["prod"]["started"] is False
+    again = {**task, "state": "error", "last_run_session_id": "s2", "last_run_date": "2"}
+    assert histories(tmp_path, "folder", [again], 10)["t"][0]["error"] == "B"
+    # Another person may see fewer tasks: only the asked ones come back.
+    assert list(histories(tmp_path, "folder", [never], 10)) == ["n"]
 
 
-def test_scheduler_running():
-    now = datetime(2026, 5, 2, tzinfo=UTC)
-
-    def project(status, age):
-        heartbeat = (now - timedelta(seconds=age)).isoformat()
-        return {"folder_metadata": {"cron_status": status, "latest_heartbeat": heartbeat}}
-
-    assert scheduler_running(project("RUNNING", 5), now)
-    assert not scheduler_running(project("RUNNING", 600), now)
-    assert not scheduler_running(project("STOPPED", 5), now)
-    assert not scheduler_running({}, now)
+def test_a_result_that_is_not_logged_yet_is_not_kept(tmp_path):
+    write_run(tmp_path, "t", "01", "s1", [record("s1", "2026-05-01T04:00", "scheduled")])
+    task = {"laui": "t", "state": "success", "last_run_session_id": "s1", "last_run_date": "1"}
+    first = histories(tmp_path, "f", [task], 10)["t"][0]
+    assert (first["state"], first["error"]) == ("success", None)
+    output = {"error": "Late"}
+    write_run(tmp_path, "t", "01", "s1", [record("s1", "2026-05-01T04:00", "success", output)])
+    assert histories(tmp_path, "f", [task], 10)["t"][0]["error"] == "Late"

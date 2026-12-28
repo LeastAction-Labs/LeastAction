@@ -11,7 +11,7 @@ import { FONT_FAMILIES, FONT_SIZES } from '@/constants';
 
 import type { Tone } from './logic';
 import { Muted, Status, linkSx, tableSx } from './parts';
-import type { Check, ValidationRun } from './types';
+import type { Check, FullRun } from './types';
 
 const CHECK_LABEL: Record<Check['status'], [string, Tone]> = {
   passed: ['Passed', 'good'],
@@ -26,7 +26,7 @@ export const itemUrl = (itemtype: string, itemname: string, laui: string) =>
   `/path?${new URLSearchParams({ itemtype, itemname, laui })}`;
 
 /** What a validation returned: the output format, or its raw output when it uses another one. */
-export default function RunOutput({ run }: { run: ValidationRun }) {
+export default function RunOutput({ run }: { run: FullRun }) {
   const links = [
     ...(run.report_laui ? [{ label: 'Report', url: reportUrl(run.report_laui) }] : []),
     ...run.links,

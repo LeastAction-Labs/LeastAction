@@ -102,7 +102,12 @@ export default function Breadcrumbs() {
     if (isEditorActive) {
       const rawType = filterType ?? selectedItem?.item_type ?? '';
       const typeLabel = rawType === '__folder__' ? 'folder' : rawType;
-      const viewingName = viewingItem?.name ?? typeLabel;
+      const shownItem = viewingItem ?? editingItem;
+      const viewingName = shownItem?.name ?? typeLabel;
+      // The path of a directly opened item can already end with the item itself.
+      if (shownItem && !shownItem.item_type?.startsWith('folder')) {
+        if (items[items.length - 1]?.laui === shownItem.laui) items.pop();
+      }
       const itemType = viewingItem?.item_type ?? editingItem?.item_type ?? 'form';
       items.push({
         laui: `form-${formMode}`,
@@ -111,13 +116,22 @@ export default function Breadcrumbs() {
             ? `Add new ${typeLabel}`
             : formMode === 'edit'
               ? `Edit ${viewingName}`
-              : `View ${viewingName}`,
+              : viewingName,
         item_type: itemType,
       } as CatalogItem);
     }
 
     return items;
-  }, [path, filterType, selectedItem, formMode, isBreadcrumbLocked, editorState.isEditorActive]);
+  }, [
+    path,
+    filterType,
+    selectedItem,
+    formMode,
+    isBreadcrumbLocked,
+    isEditorActive,
+    viewingItem,
+    editingItem,
+  ]);
 
   const [iconCache, setIconCache] = useState<
     Record<string, { icon: React.ComponentType<any>; color: string }>

@@ -9,6 +9,7 @@ import copy
 import hashlib
 import json
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -21,6 +22,10 @@ from src.core.staging.task_file import TaskFile, TaskFileError, parse_task_file,
 BUSY_STATES = {"running", "queued_for_connection", "queued_in_redis"}
 ACTION_KINDS = ("pre_actions", "running_actions", "post_actions")
 KEEP_SYNCS = 50
+# Progress is saved after every batch, so a check that is cut off goes on where it was.
+BATCH = 100
+WORKERS = 4
+MAX_CHECKS = 100
 
 
 class MonitorError(Exception):
@@ -57,7 +62,18 @@ def run_monitor(
         ) as repo:
             head = repo.head(stage.git["branch"])
             files = task_files(repo.files(stage.git["branch"], stage.git.get("folder_path", "")))
-            state = sync(catalog, stage, state, head, files, repo.read, log, now)
+            state = sync(
+                catalog,
+                stage,
+                state,
+                head,
+                files,
+                repo.read,
+                log,
+                now,
+                download=repo.download,
+                save=lambda part: save_files(catalog, stage, part),
+            )
     except (GitError, CatalogError, KeyError) as e:
         message = f"Setting {e} is missing" if isinstance(e, KeyError) else str(e)
         state["last_error"] = message
@@ -80,26 +96,64 @@ def _is_catching_up(task: dict[str, Any], state: dict[str, Any], now: datetime) 
 
 
 def load_state(catalog: CatalogClient, stage: Stage) -> dict[str, Any]:
-    item = None
+    content: dict[str, Any] = {}
     if stage.monitor_folder:
-        item = catalog.child("config", stage.monitor_folder, stage.names.state_config)
-    content = (catalog.get(item["laui"]).get("content") or {}) if item else {}
+        for name in (stage.names.state_config, stage.names.files_config):
+            item = catalog.child("config", stage.monitor_folder, name)
+            content |= (catalog.get(item["laui"]).get("content") or {}) if item else {}
     return {"files": {}, "removed": [], "syncs": [], **content}
 
 
 def save_state(catalog: CatalogClient, stage: Stage, state: dict[str, Any]) -> None:
+    """Saved on every check, so it leaves out the files, which can be thousands."""
+    small = {key: value for key, value in state.items() if key not in ("files", "removed")}
+    _save_config(catalog, stage, stage.names.state_config, small)
+
+
+def save_files(catalog: CatalogClient, stage: Stage, state: dict[str, Any]) -> None:
+    _save_config(
+        catalog,
+        stage,
+        stage.names.files_config,
+        {"files": state["files"], "removed": state["removed"]},
+    )
+
+
+def _save_config(catalog: CatalogClient, stage: Stage, name: str, content: dict[str, Any]) -> None:
     catalog.save(
         {
             "item_type": "config",
-            "name": stage.names.state_config,
+            "name": name,
             "description": "Written by the Git monitor. Do not edit.",
             "config_type": "system",
-            "content": state,
+            "content": content,
             "parent_laui": stage.monitor_folder,
             "project_laui": stage.project["laui"],
             "account_laui": stage.project["account_laui"],
         }
     )
+
+
+class Names:
+    """Finds operators, connections and actions. Most files use the same few."""
+
+    def __init__(self, catalog: CatalogClient, project_laui: str):
+        self.catalog = catalog
+        self.project_laui = project_laui
+        self._found: dict[tuple[str, str], str | CatalogError] = {}
+
+    def find(self, item_type: str, name: str) -> str:
+        key = (item_type, name)
+        if key not in self._found:
+            try:
+                item = self.catalog.find_named(item_type, name, self.project_laui)
+                self._found[key] = item["laui"]
+            except CatalogError as e:
+                self._found[key] = e
+        found = self._found[key]
+        if isinstance(found, CatalogError):
+            raise found
+        return found
 
 
 def sync(
@@ -111,19 +165,21 @@ def sync(
     read: Callable[[str], str],
     log: Callable[[str], None],
     now: datetime,
+    download: Callable[[list[str]], None] = lambda _: None,
+    save: Callable[[dict[str, Any]], None] = lambda _: None,
 ) -> dict[str, Any]:
-    state = copy.deepcopy(state)
-    settings_id = hashlib.sha256(json.dumps(stage.config, sort_keys=True).encode()).hexdigest()[:16]
-    known: dict[str, dict[str, Any]] = state["files"]
-    settings_changed = state.get("settings_id") != settings_id
+    before_sync, state = state, copy.deepcopy(state)
+    settings = hashlib.sha256(json.dumps(stage.config, sort_keys=True).encode()).hexdigest()[:16]
+    known: dict[str, dict[str, Any]] = before_sync["files"]
     result: dict[str, dict[str, Any]] = {}
     names: dict[str, str] = {}
+    changed = []
 
     for path in sorted(files):
-        version, before = files[path], known.get(path, {})
+        before = known.get(path, {})
         unchanged = (
-            before.get("version") == version
-            and not settings_changed
+            before.get("version") == files[path]
+            and before.get("settings") == settings
             and not before.get("error")
             and not before.get("pending")
         )
@@ -131,42 +187,66 @@ def sync(
             result[path] = before
             if before.get("task"):
                 names[before["task"]] = path
+        else:
+            changed.append(path)
 
-    for path in sorted(files):
-        if path in result:
-            continue
-        version, before = files[path], known.get(path, {})
-        entry = {
-            "version": version,
-            "commit": before["commit"] if before.get("version") == version else head,
-            "task": before.get("task"),
-            "task_laui": before.get("task_laui"),
-        }
-        result[path] = entry
+    lookup = Names(catalog, stage.project["laui"])
+
+    def save_one(job: tuple[dict[str, Any], TaskFile]) -> None:
+        entry, parsed = job
         try:
-            parsed = parse_task_file(path, version, read)
-            if stage.names.stage not in parsed.stages:
-                entry.update(task=None, task_laui=None, skipped=True)
-                continue
-            if parsed.name in names:
-                raise TaskFileError(
-                    f"'{names[parsed.name]}' already defines the task '{parsed.name}'"
-                )
-            names[parsed.name] = path
-            task_laui, busy = save_task(catalog, stage, parsed, now)
+            task_laui, busy = save_task(catalog, stage, parsed, now, lookup)
             entry.update(task=parsed.name, task_laui=task_laui)
             if busy:
                 entry["pending"] = True
                 log(f"{parsed.name} is running; it is updated on the next check")
             else:
-                log(f"Synced {parsed.name} from {path}")
+                log(f"Synced {parsed.name} from {parsed.path}")
         except (TaskFileError, CatalogError, ScheduleError) as e:
             entry["error"] = str(e)
-            log(f"{path}: {e}")
+            log(f"{parsed.path}: {e}")
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        for start in range(0, len(changed), BATCH):
+            batch = changed[start : start + BATCH]
+            download([blob for path in batch for blob in files[path].split(":") if blob])
+            jobs = []
+            for path in batch:
+                version, before = files[path], known.get(path, {})
+                entry = {
+                    "version": version,
+                    "settings": settings,
+                    "commit": before["commit"] if before.get("version") == version else head,
+                    "task": before.get("task"),
+                    "task_laui": before.get("task_laui"),
+                }
+                result[path] = entry
+                try:
+                    parsed = parse_task_file(path, version, read)
+                    if stage.names.stage not in parsed.stages:
+                        entry.update(task=None, task_laui=None, skipped=True)
+                        continue
+                    if parsed.name in names:
+                        raise TaskFileError(
+                            f"'{names[parsed.name]}' already defines the task '{parsed.name}'"
+                        )
+                    names[parsed.name] = path
+                    if len(parsed.stages) == 1:
+                        entry["stages"] = parsed.stages
+                    jobs.append((entry, parsed))
+                except TaskFileError as e:
+                    entry["error"] = str(e)
+                    log(f"{path}: {e}")
+            list(pool.map(save_one, jobs))
+            if start + BATCH < len(changed):
+                # Files that are not done yet keep what was known about them.
+                save({"files": {**known, **result}, "removed": state["removed"]})
 
     _track_removed(state, known, result, head, now)
     state["files"] = result
-    state["settings_id"] = settings_id
+    if result != known or state["removed"] != before_sync["removed"]:
+        save(state)
+    state.pop("settings_id", None)
     state["head"] = head
     state["last_checked_at"] = now.isoformat()
     state["last_error"] = None
@@ -196,7 +276,7 @@ def _track_removed(state, known, result, head, now) -> None:
 
 
 def save_task(
-    catalog: CatalogClient, stage: Stage, file: TaskFile, now: datetime
+    catalog: CatalogClient, stage: Stage, file: TaskFile, now: datetime, lookup: Names
 ) -> tuple[str | None, bool]:
     """Create or update the task. Returns its laui and whether it is busy and was left alone."""
     partition = stage.names.stage
@@ -222,7 +302,7 @@ def save_task(
         frequency = "ADHOC"
 
     def connection(name: str) -> str:
-        return catalog.find_named("connection", stage.connection_name(name), project_laui)["laui"]
+        return lookup.find("connection", stage.connection_name(name))
 
     body: dict[str, Any] = {
         "item_type": "task",
@@ -231,9 +311,7 @@ def save_task(
         "project_laui": project_laui,
         "account_laui": stage.project["account_laui"],
         "parent_laui": stage.validations_folder,
-        "operator_laui": catalog.find_named("operator", meta["operator_name"], project_laui)[
-            "laui"
-        ],
+        "operator_laui": lookup.find("operator", meta["operator_name"]),
         "connection_laui": connection(meta["connection_name"]),
         "frequency": frequency,
         "payload": file.payload,
@@ -241,7 +319,7 @@ def save_task(
             "create_actions": [],
             **{
                 kind: [
-                    _action(catalog, action, connection, project_laui)
+                    _action(lookup, action, connection)
                     for action in (meta.get("actions") or {}).get(kind, [])
                 ]
                 for kind in ACTION_KINDS
@@ -253,7 +331,7 @@ def save_task(
             body[key] = meta[key]
     config_names = meta.get("config_name") or []
     body["attached_config_lauis"] = [
-        catalog.find_named("config", name, project_laui)["laui"]
+        lookup.find("config", name)
         for name in ([config_names] if isinstance(config_names, str) else config_names)
     ]
     if frequency != "ADHOC":
@@ -268,14 +346,14 @@ def save_task(
     return catalog.save(body), False
 
 
-def _action(catalog, action, connection, project_laui) -> dict[str, Any]:
+def _action(lookup: Names, action, connection) -> dict[str, Any]:
     if not isinstance(action, dict) or not action.get("action_name"):
         raise TaskFileError('Every action needs an "action_name"')
     variables = action.get("action_variables") or {}
     if not isinstance(variables, dict):
         raise TaskFileError(f"action_variables of '{action['action_name']}' must be an object")
     built = {
-        "laui": catalog.find_named("action", action["action_name"], project_laui)["laui"],
+        "laui": lookup.find("action", action["action_name"]),
         "action_variables": copy.deepcopy(variables),
     }
     if action.get("connection_name"):
@@ -299,7 +377,9 @@ def summary(state: dict[str, Any]) -> dict[str, Any]:
             }
         )
     good = sum(check["status"] == "passed" for check in checks)
+    # Problems first. The output is logged on every check, so it stays short.
+    checks.sort(key=lambda check: ("failed", "warning", "passed").index(check["status"]))
     return {
         "message": f"{good} of {len(checks)} validations synced at {state['head'][:7]}",
-        "checks": checks,
+        "checks": checks[:MAX_CHECKS],
     }

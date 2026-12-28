@@ -23,7 +23,7 @@ Create one connection for each stage, for example `dataform_beta` and `dataform_
 
 ## **3. Start the stage**
 
-On the project's **Git** tab select **Start**. Choose `GCPDataformRunStatus` as the run status action and the stage's connection.
+On the project's **Git** tab select **Start**. Choose `GCPDataformRunStatus` as the run status action and the stage's connection. LeastAction uses `GCPDataformRunDetails` with the same connection to list the tables of a run.
 
 If the repository has more than one scheduled workflow configuration, name the one to follow in the stage's config (`beta_stage`):
 
@@ -64,10 +64,11 @@ queries:
     pass_condition: 'orders > 0'
 ```
 
-Steps are tables, named `dataset.table`. To use `{{ gcp_project }}`, add it to `parameters` in the config of each stage.
+A step is a table, named `dataset.table`, as in the **Jobs** view. To use `{{ gcp_project }}`, add it to `parameters` in the config of each stage.
 
 ## **How runs are matched**
 
 - The commit is the one that Dataform compiled for the run.
-- **Not compiled yet** means that the release configuration has not compiled the commit.
+- **Not picked up by beta yet** means that the release configuration has not compiled the commit.
 - A run started by hand is shown, but does not let validations continue.
+- A run's tables are read once after the run has finished, 1,000 at a time, and kept. Opening the page again does not ask Dataform for them.

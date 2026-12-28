@@ -11,15 +11,16 @@ from src.core.staging.catalog import CatalogClient
 from src.core.staging.git_status import git_status
 
 
-def run(least_action_action_object, project_laui, limit=30, **kwargs):
+def run(least_action_action_object, project_laui, limit=20, fresh=False, **kwargs):
     catalog = CatalogClient(least_action_action_object.get("user_access_token"))
-    return git_status(catalog, project_laui, int(limit))
+    user = str(least_action_action_object.get("user_laui"))
+    return git_status(catalog, project_laui, user, int(limit), bool(fresh))
 """
 }
 
 action_variables = {
     "project_laui": "",
-    "limit": 30
+    "limit": 20
 }
 
 connection = {}
@@ -46,13 +47,14 @@ The project's Git tab calls it when the page loads. It only reads.
 
     {
       "project_laui": "",
-      "limit": 30
+      "limit": 20
     }
 
 ## Returns
 
 `branches`, `beta` (commits, newest first), `prod_only` (prod commits not merged from beta),
-`graph` (parents of each commit) and `error`.
+`more` (whether a larger limit returns more, up to 200) and `error`. Set `fresh` to true to ask Git
+again instead of using an answer from a few seconds ago.
 
 See the documentation: CI/CD, Project staging page.
 """

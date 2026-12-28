@@ -12,7 +12,7 @@ import pytest
 
 from src.core.task.action.output_formats import check_output
 
-FILE = Path(__file__).parents[3] / "onboarding_setup/actions/Google/GCPDataformRunStatus.py"
+FOLDER = Path(__file__).parents[3] / "onboarding_setup/actions/Google"
 REPOSITORY = "projects/shop-beta/locations/us-central1/repositories/shop"
 A, C = "a" * 40, "c" * 40
 CONFIG = {
@@ -65,9 +65,10 @@ ANSWERS = {
                 "failureReason": "Bad SQL",
             },
             {"target": {"schema": "analytics", "name": "old"}, "state": "DISABLED"},
-        ]
+        ],
+        "nextPageToken": "p2",
     },
-    f"{REPOSITORY}/workflowInvocations/2:query": {},
+    f"{REPOSITORY}/workflowInvocations/1": {"state": "FAILED"},
 }
 
 
@@ -81,9 +82,11 @@ class Response:
         return self.body
 
 
-def run(answers=ANSWERS, connection=None, status_code=200, **variables):
+def run(
+    answers=ANSWERS, connection=None, status_code=200, action="GCPDataformRunStatus", **variables
+):
     code = {}
-    exec(runpy.run_path(str(FILE))["codeblock"]["main.py"], code)
+    exec(runpy.run_path(str(FOLDER / f"{action}.py"))["codeblock"]["main.py"], code)
 
     class Session:
         def get(self, url, params=None, timeout=None):
@@ -116,8 +119,14 @@ def test_result_matches_the_format(workflow_config):
     assert (by_hand["commit"], by_hand["state"], by_hand["scheduled"]) == (C, "running", False)
     assert (scheduled["commit"], scheduled["state"], scheduled["scheduled"]) == (A, "failed", True)
     assert scheduled["url"].endswith("/workflows/1?project=shop-beta")
-    states = [(step["name"], step["state"], step["error"]) for step in scheduled["steps"]]
-    assert states == [
+
+
+def test_jobs_of_a_run_are_returned_page_by_page():
+    page = check_output(
+        "run_details", run(action="GCPDataformRunDetails", run_id="1"), "GCPDataformRunDetails"
+    )
+    assert (page["state"], page["final"], page["next_page_token"]) == ("failed", True, "p2")
+    assert [(job["name"], job["state"], job["error"]) for job in page["items"]] == [
         ("analytics.orders", "succeeded", None),
         ("analytics.items", "failed", "Bad SQL"),
         ("analytics.old", "skipped", None),

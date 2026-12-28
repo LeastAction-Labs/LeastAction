@@ -8,6 +8,8 @@
     python3 backend/tests/demo/git_staging_demo.py             # set up and serve until Ctrl+C
     python3 backend/tests/demo/git_staging_demo.py --new-run   # in another terminal: one more run
 
+    python3 backend/tests/demo/git_staging_demo.py --jobs 5000 --validations 2000   # a large project
+
 It needs Git, Python 3.9 or later and a running stack. What is mocked, and what is not, is in
 backend/src/core/staging/README.md.
 """
@@ -38,7 +40,7 @@ API_PORT = int(os.getenv("DEMO_API_PORT", "8899"))
 LISTEN = os.getenv("DEMO_LISTEN", "127.0.0.1")
 HOST = "host.docker.internal"
 
-FOLDER = Path(tempfile.gettempdir()) / "leastaction_git_staging_demo"
+FOLDER = Path(tempfile.gettempdir()) / f"leastaction_{PROJECT}"
 REPO = FOLDER / "git" / "shop"
 RUNS = FOLDER / "runs.json"
 
@@ -72,7 +74,7 @@ def git(*args, **env):
     ).stdout.strip()
 
 
-def create_repo():
+def create_repo(validations=0):
     """Three commits on beta. Prod has the first two."""
     if (REPO / ".git").exists():
         return
@@ -111,10 +113,11 @@ def create_repo():
         )
 
     commit("Add orders model", 48, {"models/orders.sqlx": "SELECT 1 AS id\n"})
+    names = ["orders", "customers", *(f"t{i:05}" for i in range(validations))]
     commit(
         "Add order and customer validations",
         3,
-        {f"validations/{name}_check.sql": validation(name) for name in ("orders", "customers")},
+        {f"validations/{name}_check.sql": validation(name) for name in names},
     )
     git("branch", "prod")
     commit("Change orders model", 2, {"models/orders.sqlx": "SELECT 2 AS id\n"})
@@ -141,7 +144,7 @@ def sample_run(commit, start, failed=()):
     }
 
 
-def write_runs(new_run=False):
+def write_runs(new_run=False, jobs=0):
     """Newest first. The customers table fails in prod until --new-run adds a good run."""
     if RUNS.exists():
         runs = json.loads(RUNS.read_text())
@@ -159,10 +162,22 @@ def write_runs(new_run=False):
                 sample_run(first, yesterday),
             ],
         }
+        for stage in runs:
+            for run in runs[stage]:
+                run["more_tables"] = jobs
     RUNS.write_text(json.dumps(runs, indent=2))
 
 
-def dataform_answer(path):
+def all_tables(run):
+    """The named tables, and in a large project thousands more. A few of those fail."""
+    more = {
+        f"t{i:05}": "FAILED" if i % 500 == 7 else "SUCCEEDED"
+        for i in range(run.get("more_tables", 0))
+    }
+    return {**run["tables"], **more}
+
+
+def dataform_answer(path, params):
     match = re.match(
         r"/v1/(projects/shop-(beta|prod)/locations/[^/]+/repositories/shop)/(.*)", path
     )
@@ -189,6 +204,9 @@ def dataform_answer(path):
     if name.endswith(":query"):
         run = runs[name[: -len(":query")]]
         timing = {"startTime": run["start"], "endTime": run["end"]}
+        tables = list(all_tables(run).items())
+        start = int(params.get("pageToken", 0))
+        end = start + min(int(params.get("pageSize", 50)), 1000)
         return {
             "workflowInvocationActions": [
                 {
@@ -197,9 +215,12 @@ def dataform_answer(path):
                     "invocationTiming": timing,
                     **({"failureReason": "Sample failure"} if state == "FAILED" else {}),
                 }
-                for table, state in run["tables"].items()
-            ]
+                for table, state in tables[start:end]
+            ],
+            **({"nextPageToken": str(end)} if end < len(tables) else {}),
         }
+    if name:
+        return {"state": runs[name]["state"]}
     return {
         "workflowInvocations": [
             {
@@ -216,7 +237,8 @@ def dataform_answer(path):
 
 class DataformHandler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
-        answer = dataform_answer(self.path.split("?")[0])
+        url = urllib.parse.urlparse(self.path)
+        answer = dataform_answer(url.path, dict(urllib.parse.parse_qsl(url.query)))
         body = json.dumps(answer or {}).encode()
         self.send_response(200 if answer else 404)
         self.send_header("Content-Type", "application/json")
@@ -299,7 +321,7 @@ class App:
         return laui
 
 
-def set_up(app):
+def set_up(app, scheduler=True):
     account = app.find("folder.account")
     project = app.ensure("folder.project", PROJECT, account, account_laui=account)
     ids = {"project_laui": project, "account_laui": account}
@@ -353,14 +375,23 @@ def set_up(app):
         if result.get("error"):
             raise SystemExit(f"{stage}: {result['error']}")
         print(f"Started {stage}", *result["warnings"])
-    app.post("/cron/manage", project_laui=project, action="START")
+    if scheduler:
+        app.post("/cron/manage", project_laui=project, action="START")
     return project
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--new-run", action="store_true", help="add a successful run and exit")
-    if parser.parse_args().new_run:
+    parser.add_argument("--jobs", type=int, default=0, help="more tables per run, at first start")
+    parser.add_argument(
+        "--validations", type=int, default=0, help="more validations, at first start"
+    )
+    parser.add_argument(
+        "--no-scheduler", action="store_true", help="do not run validations, only show the page"
+    )
+    args = parser.parse_args()
+    if args.new_run:
         if not RUNS.exists():
             raise SystemExit("Start the demo first")
         write_runs(new_run=True)
@@ -368,8 +399,8 @@ def main():
         print("or select Rerun on the Git tab.")
         return
 
-    create_repo()
-    write_runs()
+    create_repo(args.validations)
+    write_runs(jobs=args.jobs)
     server = ThreadingHTTPServer((LISTEN, API_PORT), DataformHandler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     daemon = subprocess.Popen(
@@ -379,7 +410,7 @@ def main():
     app, project = App(), None
     try:
         app.login()
-        project = set_up(app)
+        project = set_up(app, scheduler=not args.no_scheduler)
         query = {"itemtype": "folder.project", "itemname": PROJECT, "laui": project}
         print(f"\nOpen the Git tab of {APP}/path?{urllib.parse.urlencode(query)}")
         print(f"Sample repository: {REPO}\nSample runs:       {RUNS}\nCtrl+C stops the demo.")

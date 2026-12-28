@@ -7,11 +7,12 @@
  */
 import type { ReactNode } from 'react';
 
-import { Box } from '@mui/material';
+import { Box, Button, InputBase } from '@mui/material';
 
 import { FONT_FAMILIES, FONT_SIZES, FONT_WEIGHTS } from '@/constants';
 
-import type { Tone } from './logic';
+import { number } from './logic';
+import type { Label, Tone } from './logic';
 
 // Shape and text carry the status too, so color is never the only sign.
 const TONES: Record<Tone, { color: string; mark: string }> = {
@@ -21,13 +22,14 @@ const TONES: Record<Tone, { color: string; mark: string }> = {
   idle: { color: 'var(--text-secondary)', mark: '○' },
 };
 
-export function Status({ label: [text, tone] }: { label: [string, Tone] }) {
+export function Status({ label: [text, tone] }: { label: Label }) {
   return (
-    <Box
-      component="span"
-      sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, whiteSpace: 'nowrap' }}
-    >
-      <Box component="span" aria-hidden sx={{ color: TONES[tone].color, fontSize: '10px' }}>
+    <Box component="span" sx={{ whiteSpace: 'nowrap' }}>
+      <Box
+        component="span"
+        aria-hidden
+        sx={{ color: TONES[tone].color, fontSize: '10px', mr: 0.75, display: 'inline-block' }}
+      >
         {TONES[tone].mark}
       </Box>
       <span>{text}</span>
@@ -73,6 +75,170 @@ export function Notice({ tone, children }: { tone: 'bad' | 'busy'; children: Rea
     </Box>
   );
 }
+
+/** A number or name that opens another view. */
+export function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <Box
+      component="button"
+      type="button"
+      onClick={onClick}
+      sx={{
+        p: 0,
+        border: 0,
+        background: 'none',
+        font: 'inherit',
+        color: 'var(--text-primary)',
+        textAlign: 'left',
+        cursor: 'pointer',
+        textDecoration: 'underline',
+        textDecorationColor: 'var(--border)',
+        textUnderlineOffset: '3px',
+        '&:hover, &:focus-visible': { color: 'var(--accent)', textDecorationColor: 'currentColor' },
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+interface ChipsProps<State extends string> {
+  labels: Record<State, Label>;
+  counts: Partial<Record<State, number>>;
+  selected: State[];
+  onChange: (selected: State[]) => void;
+}
+
+/** Filters with their numbers. None selected shows everything. */
+export function Chips<State extends string>(props: ChipsProps<State>) {
+  const { labels, counts, selected, onChange } = props;
+  return (
+    <Box role="group" aria-label="Filter" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+      {(Object.keys(labels) as State[]).map((state) => {
+        const on = selected.includes(state);
+        return (
+          <Button
+            key={state}
+            size="small"
+            variant="outlined"
+            aria-pressed={on}
+            disabled={!counts[state] && !on}
+            onClick={() =>
+              onChange(on ? selected.filter((s) => s !== state) : [...selected, state])
+            }
+            sx={{
+              ...buttonSx,
+              borderRadius: 4,
+              ...(on && { borderColor: 'var(--accent)', bgcolor: 'var(--bg-secondary)' }),
+              '&.Mui-disabled': { color: 'var(--text-secondary)', borderColor: 'var(--border)' },
+            }}
+          >
+            <Status
+              label={[`${labels[state][0]} ${number(counts[state] ?? 0)}`, labels[state][1]]}
+            />
+          </Button>
+        );
+      })}
+    </Box>
+  );
+}
+
+export function Search({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <InputBase
+      value={value}
+      placeholder="Search"
+      type="search"
+      inputProps={{ 'aria-label': 'Search' }}
+      onChange={(event) => onChange(event.target.value)}
+      sx={{ ...fieldSx, width: 200 }}
+    />
+  );
+}
+
+interface SelectProps {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}
+
+export function Select({ label, value, options, onChange }: SelectProps) {
+  return (
+    <Box
+      component="label"
+      sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}
+    >
+      <Muted>{label}</Muted>
+      <Box
+        component="select"
+        value={value}
+        onChange={(event) => onChange((event.target as HTMLSelectElement).value)}
+        sx={{ ...fieldSx, maxWidth: 420, minWidth: 0 }}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </Box>
+    </Box>
+  );
+}
+
+interface PagerProps {
+  start: number;
+  shown: number;
+  total: number;
+  busy: boolean;
+  onPage: (start: number) => void;
+}
+
+export const PAGE = 50;
+
+export function Pager({ start, shown, total, busy, onPage }: PagerProps) {
+  if (!total) return null;
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+      <Muted>
+        {number(start + 1)}–{number(start + shown)} of {number(total)}
+      </Muted>
+      {total > PAGE && (
+        <>
+          <Button
+            size="small"
+            variant="outlined"
+            sx={buttonSx}
+            disabled={busy || start === 0}
+            onClick={() => onPage(Math.max(0, start - PAGE))}
+          >
+            Previous
+          </Button>
+          <Button
+            size="small"
+            variant="outlined"
+            sx={buttonSx}
+            disabled={busy || start + shown >= total}
+            onClick={() => onPage(start + PAGE)}
+          >
+            Next
+          </Button>
+        </>
+      )}
+    </Box>
+  );
+}
+
+const fieldSx = {
+  fontSize: FONT_SIZES.SM,
+  color: 'var(--text-primary)',
+  bgcolor: 'var(--bg-primary)',
+  border: '1px solid var(--border)',
+  borderRadius: 1,
+  px: 1,
+  py: 0.25,
+  height: 30,
+} as const;
 
 export const tableSx = {
   width: '100%',

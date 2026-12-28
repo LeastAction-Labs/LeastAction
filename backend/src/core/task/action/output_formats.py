@@ -19,18 +19,13 @@ from src.core.staging.schedule import ScheduleError, next_run
 State = Literal["pending", "running", "succeeded", "failed", "skipped", "cancelled"]
 
 
+FINAL_STATES = {"succeeded", "failed", "skipped", "cancelled"}
+# A web address, or a page of LeastAction itself.
+LINK = r"^(https?://|/([^/\\]|$))"
+
+
 class _Format(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
-
-class RunStep(_Format):
-    """A part of a run that a validation can wait for: a table, a dbt model, an Airflow task."""
-
-    name: str
-    state: State
-    start: AwareDatetime | None = None
-    end: AwareDatetime | None = None
-    error: str | None = None
 
 
 class Run(_Format):
@@ -42,8 +37,7 @@ class Run(_Format):
     scheduled: bool = True
     start: AwareDatetime | None = None
     end: AwareDatetime | None = None
-    url: str | None = Field(default=None, pattern="^https?://")
-    steps: list[RunStep] = Field(default_factory=list)
+    url: str | None = Field(default=None, pattern=LINK)
 
 
 class RunSchedule(_Format):
@@ -62,14 +56,12 @@ class RunSchedule(_Format):
 
 
 class RunStatus(_Format):
-    """The latest runs of one stage's pipeline."""
+    """The latest runs of one stage's pipeline, without their jobs (see RunDetails)."""
 
     runs: list[Run]
     schedule: RunSchedule | None = None
     # The commit the next run will use, when the service knows it.
     released_commit: str | None = Field(default=None, pattern="^[0-9a-f]{40}$")
-    # What the service calls its steps, for example "tables".
-    step_label: str = "steps"
 
     @model_validator(mode="after")
     def newest_first(self):
@@ -77,7 +69,35 @@ class RunStatus(_Format):
         return self
 
 
-OUTPUT_FORMATS: dict[str, type[BaseModel]] = {"run_status": RunStatus}
+class Job(_Format):
+    """A part of a run that a validation can wait for: a table, a dbt model, an Airflow task."""
+
+    name: str
+    state: State
+    start: AwareDatetime | None = None
+    end: AwareDatetime | None = None
+    error: str | None = None
+    url: str | None = Field(default=None, pattern=LINK)
+
+
+class RunDetails(_Format):
+    """One page of the jobs of one run. The API asks for page after page and keeps a copy."""
+
+    # Of the run, not of this page.
+    state: State
+    # False if a finished run can still change, for example because a job can be repeated.
+    final: bool | None = None
+    items: list[Job]
+    next_page_token: str | None = None
+
+    @model_validator(mode="after")
+    def fill_final(self):
+        if self.final is None:
+            self.final = self.state in FINAL_STATES
+        return self
+
+
+OUTPUT_FORMATS: dict[str, type[BaseModel]] = {"run_status": RunStatus, "run_details": RunDetails}
 
 
 def check_output(output_format: str, result: Any, action_name: str) -> dict[str, Any]:

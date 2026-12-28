@@ -7,11 +7,13 @@
  */
 import { createFileRoute, useSearch } from '@tanstack/react-router';
 
+import { readGitSearch } from '@/components/browse/GitTab/link';
+import type { GitSearch } from '@/components/browse/GitTab/link';
 import { CatalogProvider } from '@/contexts/CatalogContext';
 
 import Browse from '../screens/Browse/index';
 
-interface PathSearchParams {
+interface PathSearchParams extends GitSearch {
   itemtype?: string;
   itemname?: string;
   laui?: string;
@@ -42,6 +44,7 @@ export const Route = createFileRoute('/path')({
       tab: typeof search.tab === 'string' ? search.tab : undefined,
       itemTab: typeof search.itemTab === 'string' ? search.itemTab : undefined,
       sessionId: typeof search.sessionId === 'string' ? search.sessionId : undefined,
+      ...(search.tab === 'git' && readGitSearch(search)),
     };
   },
   // A doc_wiki deep link stays here: Browse selects the item and ItemDetails
@@ -62,6 +65,7 @@ function PathRouteComponent() {
         deepLinkSortBy={search.sortBy}
         deepLinkSortOrder={search.sortOrder as 'asc' | 'desc' | undefined}
         deepLinkTab={search.tab}
+        git={search}
       />
     </CatalogProvider>
   );

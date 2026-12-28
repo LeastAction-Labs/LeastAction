@@ -14,6 +14,7 @@ from src.core.staging.schedule import ScheduleError, previous_run, to_utc_cron
 from src.core.staging.stage import (
     MONITOR_FREQUENCY,
     StageNames,
+    find_run_details,
     find_run_status,
     load_project,
     load_stage,
@@ -143,6 +144,7 @@ def _check(catalog: CatalogClient, config: dict[str, Any], project_laui: str) ->
         return []
     try:
         request = find_run_status(catalog, run_status, project_laui)
+        find_run_details(catalog, run_status, project_laui)
     except CatalogError as e:
         raise StartError(str(e)) from e
     if config.get("schedule"):

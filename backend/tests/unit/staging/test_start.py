@@ -18,7 +18,7 @@ SETTINGS = {
         "connection": "github",
         "connections": {"warehouse": "warehouse_beta"},
     },
-    "run_status": {"action": "PipelineStatus", "connection": "pipeline_beta"},
+    "run_status": {"action": "PipelineRunStatus", "connection": "pipeline_beta"},
     "parameters": {"dataset": "shop_beta"},
 }
 
@@ -30,7 +30,8 @@ def catalog():
     fake.add("connection.git", "github", "connections", laui="github", content={})
     fake.add("connection.x", "warehouse_beta", "connections", content={})
     fake.add("connection.x", "pipeline_beta", "connections", laui="pipeline")
-    fake.add("action", "PipelineStatus", "actions", laui="status", output_format="run_status")
+    fake.add("action", "PipelineRunStatus", "actions", laui="status", output_format="run_status")
+    fake.add("action", "PipelineRunDetails", "actions", output_format="run_details")
     fake.sync_result = {"runs": [], "schedule": {"cron": "0 6 * * *", "time_zone": "Europe/Berlin"}}
     return fake
 
@@ -103,3 +104,12 @@ def test_bad_settings_create_nothing(catalog, changes, message):
     with pytest.raises(StartError, match=message):
         start_stage(catalog, PROJECT, "beta", settings)
     assert len(catalog.items) == count
+
+
+def test_the_jobs_of_a_run_need_an_action_too(catalog):
+    catalog.add("action", "Mine", "actions", output_format="run_status")
+    catalog.add("action", "MyJobs", "actions", output_format="run_details")
+    with pytest.raises(StartError, match="details_action"):
+        start_stage(catalog, PROJECT, "beta", {**SETTINGS, "run_status": {"action": "Mine"}})
+    named = {"action": "Mine", "details_action": "MyJobs"}
+    assert start_stage(catalog, PROJECT, "beta", {**SETTINGS, "run_status": named})

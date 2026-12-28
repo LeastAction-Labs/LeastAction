@@ -23,18 +23,25 @@ class CatalogClient:
     # child of a new folder can be refused for a few seconds.
     GRANT_RETRY_SECONDS = 10
 
-    def __init__(self, token: str, session: requests.Session | None = None):
+    def __init__(self, token: str, session: requests.Session | None = None, timeout: float = 30):
         if not token:
             raise CatalogError("No user access token was passed to the action")
         host = os.getenv("BACKEND_HOST", "backend")
         self.base_url = f"http://{host}:8000/api/v1"
         self.headers = {"Cookie": f"frontend_token={token}", "Content-Type": "application/json"}
         self.http = session or requests.Session()
+        self.timeout = timeout
 
-    def _call(self, method: str, path: str, **kwargs) -> Any:
-        response = self.http.request(
-            method, f"{self.base_url}{path}", headers=self.headers, timeout=30, **kwargs
-        )
+    def _call(self, method: str, path: str, timeout: float | None = None, **kwargs) -> Any:
+        timeout = timeout or self.timeout
+        try:
+            response = self.http.request(
+                method, f"{self.base_url}{path}", headers=self.headers, timeout=timeout, **kwargs
+            )
+        except requests.Timeout as e:
+            raise CatalogError(f"No answer after {timeout:g} seconds") from e
+        except requests.RequestException as e:
+            raise CatalogError("LeastAction's API could not be reached") from e
         if response.status_code not in (200, 201):
             raise CatalogError(_error_text(response), response.status_code)
         return response.json()
@@ -59,7 +66,7 @@ class CatalogClient:
                 "/catalog/search",
                 json={
                     "item_filter": {"item_type": item_type, **filters},
-                    "pagination": {"page": page, "per_page": 200},
+                    "pagination": {"page": page, "per_page": 1000},
                     "projection": {"include": ["name", "parent_laui", *(include or [])]},
                 },
             )
@@ -103,9 +110,11 @@ class CatalogClient:
         items[0]["laui"] = str(items[0].get("laui") or items[0].get("_id"))
         return items[0]
 
-    def find_named(self, item_type: str, name: str, project_laui: str) -> dict[str, Any]:
+    def find_named(
+        self, item_type: str, name: str, project_laui: str, include: list[str] | None = None
+    ) -> dict[str, Any]:
         """Find an item by name, looking in this project first, then everywhere."""
-        items = self.search(item_type, include=["project_laui"], name=name)
+        items = self.search(item_type, include=["project_laui", *(include or [])], name=name)
         if not items:
             raise CatalogError(f"No {item_type} named '{name}' that you can view")
         own = [item for item in items if str(item.get("project_laui")) == project_laui]
@@ -133,8 +142,8 @@ class CatalogClient:
         existing = self.child(body["item_type"], body["parent_laui"], body["name"])
         return existing["laui"] if existing else self.save(body)
 
-    def run_sync_action(self, request: dict[str, Any]) -> Any:
-        return self._call("POST", "/action/sync", json=request)["result"]
+    def run_sync_action(self, request: dict[str, Any], timeout: float | None = None) -> Any:
+        return self._call("POST", "/action/sync", timeout, json=request)["result"]
 
     def run_task(self, task_laui: str) -> None:
         self._call("POST", "/task", json={"item_type": "task", "item_laui": task_laui})

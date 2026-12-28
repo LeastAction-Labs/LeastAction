@@ -11,11 +11,12 @@ import { FONT_SIZES, FONT_WEIGHTS } from '@/constants';
 import { formatDateTimeInline } from '@/utils/timeFormat';
 
 import { itemUrl } from './RunOutput';
-import type { Tone } from './logic';
+import { STAGE_LABEL } from './logic';
+import type { Label } from './logic';
 import { Muted, Sha, Status, buttonSx, linkSx } from './parts';
-import type { StageDetails, StageName, StageRuns } from './types';
+import type { StageDetails, StageName } from './types';
 
-function monitorLabel(stage: StageDetails, schedulerRunning: boolean): [string, Tone] {
+function monitorLabel(stage: StageDetails, schedulerRunning: boolean): Label {
   if (!stage.started) return ['Not started', 'idle'];
   if (stage.monitor?.last_error) return ['Monitor failed', 'bad'];
   const state = stage.monitor?.state;
@@ -28,7 +29,6 @@ function monitorLabel(stage: StageDetails, schedulerRunning: boolean): [string, 
 interface Props {
   name: StageName;
   stage: StageDetails | null;
-  runs: StageRuns | null;
   schedulerRunning: boolean;
   canEdit: boolean;
   busy: boolean;
@@ -37,9 +37,9 @@ interface Props {
 }
 
 export default function StageHeader(props: Props) {
-  const { name, stage, runs, schedulerRunning, canEdit, busy, onStart, onSync } = props;
+  const { name, stage, schedulerRunning, canEdit, busy, onStart, onSync } = props;
   const monitor = stage?.monitor;
-  const nextRun = runs?.data?.schedule?.next_run;
+  const nextRun = stage?.schedule?.next_run;
   return (
     <Box
       component="section"
@@ -61,7 +61,7 @@ export default function StageHeader(props: Props) {
           component="h3"
           sx={{ m: 0, fontSize: FONT_SIZES.BASE, fontWeight: FONT_WEIGHTS.WEIGHT_600 }}
         >
-          {name === 'beta' ? 'Beta' : 'Prod'}
+          {STAGE_LABEL[name]}
         </Box>
         {stage && <Status label={monitorLabel(stage, schedulerRunning)} />}
         <Box sx={{ flex: 1 }} />
@@ -119,7 +119,10 @@ export default function StageHeader(props: Props) {
           {error.path}. {error.error}
         </Box>
       ))}
-      {runs?.error && <Box sx={{ color: '#dc2626' }}>Runs: {runs.error}</Box>}
+      {monitor && monitor.file_error_count > monitor.file_errors.length && (
+        <Muted>And {monitor.file_error_count - monitor.file_errors.length} more files.</Muted>
+      )}
+      {stage?.run_error && <Box sx={{ color: '#dc2626' }}>Runs: {stage.run_error}</Box>}
     </Box>
   );
 }

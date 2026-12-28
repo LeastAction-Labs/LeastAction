@@ -5,241 +5,107 @@
  * marked EE, the LeastAction Enterprise Edition License (see LICENSE_EE.md).
  * Use of this file outside those terms is not permitted.
  */
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SyntheticEvent } from 'react';
 
-import { Box, Button, CircularProgress } from '@mui/material';
+import { Box, Button, CircularProgress, Tab, Tabs } from '@mui/material';
 
 import { FONT_SIZES, FONT_WEIGHTS } from '@/constants';
-import {
-  getGitStatus,
-  getRunStatus,
-  getStagingRunDetails,
-  runTaskNow,
-} from '@/services/staging.service';
-import { formatDateTimeInline } from '@/utils/timeFormat';
+import { getGitStatus, getValidationStatus, runTaskNow } from '@/services/staging.service';
 
-import AllRuns from './AllRuns';
-import CommitDetails from './CommitDetails';
+import CommitsView from './CommitsView';
+import JobsView from './JobsView';
 import StageHeader from './StageHeader';
 import StartDialog from './StartDialog';
-import { COMMIT_LABEL, RUN_LABEL, buildRows, isBusy, shortSha } from './logic';
-import type { Row, StageResult, Tone } from './logic';
-import { Muted, Notice, Sha, Status, between, buttonSx, tableSx } from './parts';
+import ValidationsView from './ValidationsView';
+import { useLoaded } from './hooks';
+import { jobsFilter, jobsSearch, validationsFilter, validationsSearch } from './link';
+import type { GitSearch } from './link';
+import { buildRows, isBusy } from './logic';
+import { Muted, Notice, buttonSx } from './parts';
 import { STAGES } from './types';
-import type { GitData, RunDetails, StageName, StageRuns } from './types';
+import type { Rerun, StageName, ViewName } from './types';
 
-const REFRESH_MS = 30_000;
-const COLUMNS = 7;
-
-interface Loaded<T> {
-  data: T | null;
-  error: string | null;
-}
-const nothing = { data: null, error: null };
-
-/** Keeps the last good data on screen when a refresh fails. */
-async function load<T>(
-  request: Promise<T>,
-  set: (update: (before: Loaded<T>) => Loaded<T>) => void,
-  isCurrent: () => boolean,
-) {
-  try {
-    const data = await request;
-    if (isCurrent()) set(() => ({ data, error: null }));
-  } catch (e) {
-    const error = e instanceof Error ? e.message : 'The request failed';
-    if (isCurrent()) set((before) => ({ ...before, error }));
-  }
-}
-
-function RunCell({ result, label }: { result: StageResult | null; label: string }) {
-  if (!result) return <>—</>;
-  if (!result.runStatus) return <Muted>{result.status === 'unknown' ? 'Unknown' : '—'}</Muted>;
-  const { run } = result;
-  return (
-    <>
-      <Status label={RUN_LABEL[result.runStatus]} />
-      {run && (
-        <Muted>
-          {run.steps.filter((step) => step.state === 'succeeded').length} of {run.steps.length}{' '}
-          {label}, {between(run.start, run.end)}
-          {!run.scheduled && ', by hand'}
-          <br />
-          {result.includedIn
-            ? `Included in ${shortSha(result.includedIn)}`
-            : formatDateTimeInline(run.start)}
-        </Muted>
-      )}
-    </>
-  );
-}
-
-function ValidationCell({ result }: { result: StageResult | null }) {
-  if (!result?.validations.length) return <>—</>;
-  const { validations, passed } = result;
-  const failed = validations.some((v) => v.status === 'failed' || v.status === 'step_failed');
-  const running = validations.some((v) => v.status === 'running');
-  const tone: Tone = failed
-    ? 'bad'
-    : passed === validations.length
-      ? 'good'
-      : running
-        ? 'busy'
-        : 'idle';
-  return <Status label={[`${passed} of ${validations.length} passed`, tone]} />;
-}
+const REFRESH_MS = 20_000;
+const RECOUNT_MS = 3_000;
+const COMMITS = 20;
+const RERUNS_AT_ONCE = 4;
+const VIEWS: [ViewName, string][] = [
+  ['commits', 'Commits'],
+  ['jobs', 'Jobs'],
+  ['validations', 'Validations'],
+];
 
 interface Props {
   projectLaui: string;
+  projectName: string;
   canEdit: boolean;
+  /** What to show, from the address of the page. */
+  search: GitSearch;
+  onSearch: (search: GitSearch, replace: boolean) => void;
   onOpenScheduler: (event: SyntheticEvent) => void;
 }
 
-export default function GitTab({ projectLaui, canEdit, onOpenScheduler }: Props) {
-  const [git, setGit] = useState<Loaded<GitData>>(nothing);
-  const [runs, setRuns] = useState<Record<StageName, StageRuns> | null>(null);
-  const [details, setDetails] = useState<Loaded<RunDetails>>(nothing);
-  const [version, setVersion] = useState(0);
-  const [loading, setLoading] = useState(true);
+export default function GitTab(props: Props) {
+  const { projectLaui, projectName, canEdit, search, onSearch, onOpenScheduler } = props;
+  const { view = 'commits', full } = search;
+  // Changing the view keeps what the other views showed.
+  const last = useRef<Partial<Record<ViewName, GitSearch>>>({});
+  useEffect(() => {
+    last.current[view] = search;
+  }, [view, search]);
+  const [limit, setLimit] = useState(COMMITS);
+  // `fresh` skips the answers from a few seconds ago: only when a person asks for it.
+  const [reload, setReload] = useState({ version: 0, fresh: false });
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
   const [starting, setStarting] = useState<StageName | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
 
-  const refresh = useCallback(() => setVersion((v) => v + 1), []);
+  const refresh = useCallback(
+    (fresh: boolean) => setReload(({ version }) => ({ version: version + 1, fresh })),
+    [],
+  );
 
-  useEffect(() => {
-    let current = true;
-    const isCurrent = () => current;
-    setLoading(true);
-    const readStages = async () => {
-      const found = await getStagingRunDetails(projectLaui);
-      if (!isCurrent()) return found;
-      // The stage's settings name the action that reports its runs.
-      const read = await Promise.all(STAGES.map((name) => getRunStatus(found.stages[name])));
-      if (isCurrent()) {
-        setRuns((before) => ({
-          beta: { ...read[0], data: read[0].data ?? before?.beta.data ?? null },
-          prod: { ...read[1], data: read[1].data ?? before?.prod.data ?? null },
-        }));
-      }
-      return found;
-    };
-    void Promise.all([
-      load(getGitStatus(projectLaui), setGit, isCurrent),
-      load(readStages(), setDetails, isCurrent),
-    ]).then(() => {
-      if (current) setLoading(false);
-    });
-    return () => {
-      current = false;
-    };
-  }, [projectLaui, version]);
+  const key = `${projectLaui}/${limit}`;
+  const options = { limit, fresh: reload.fresh };
+  const git = useLoaded(key, reload.version, () => getGitStatus(projectLaui, options));
+  const status = useLoaded(key, reload.version, () => getValidationStatus(projectLaui, options));
+  const loading = git.loading || status.loading;
 
-  const stages = details.data?.stages ?? null;
-  const active = isBusy(runs, stages);
+  const stages = status.data?.stages ?? null;
+  const counting = !!status.data && !status.data.complete;
+  const active = counting || isBusy(status.data);
 
   useEffect(() => {
     if (!active || loading) return undefined;
-    const timer = setTimeout(refresh, REFRESH_MS);
+    const timer = setTimeout(() => refresh(false), counting ? RECOUNT_MS : REFRESH_MS);
     return () => clearTimeout(timer);
-  }, [active, loading, refresh]);
+  }, [active, counting, loading, refresh]);
 
   const rows = useMemo(
-    () => (git.data ? buildRows(git.data, runs, stages) : null),
-    [git.data, runs, stages],
+    () => (git.data ? buildRows(git.data, status.data) : null),
+    [git.data, status.data],
   );
 
-  const stepLabels = {
-    beta: runs?.beta.data?.step_label ?? 'steps',
-    prod: runs?.prod.data?.step_label ?? 'steps',
-  };
-
-  const run = async (taskLaui: string, logicalDate?: string) => {
+  const run = async (tasks: Rerun[]) => {
     setBusy(true);
-    try {
-      await runTaskNow(taskLaui, logicalDate);
-    } catch {
-      // The API client has shown the error.
-    } finally {
-      setBusy(false);
-      refresh();
-    }
+    const open = [...tasks];
+    const worker = async () => {
+      for (let task = open.shift(); task; task = open.shift()) {
+        // The API client shows the error. The others still start.
+        await runTaskNow(task.task_laui, task.rerun_date ?? undefined).catch(() => undefined);
+      }
+    };
+    await Promise.all(Array.from({ length: RERUNS_AT_ONCE }, worker));
+    setBusy(false);
+    refresh(false);
   };
 
   const started = STAGES.some((name) => stages?.[name].started);
-  const requestErrors = [
+  const errors = [
     ['Git', git.error ?? git.data?.error],
-    ['LeastAction', details.error],
+    ['LeastAction', status.error],
   ].filter(([, error]) => error);
-
-  const renderRow = (row: Row) => {
-    const { commit, beta, prod } = row;
-    const isOpen = open === commit.sha;
-    // Prod decides once the commit is there.
-    const status = (prod ?? beta)?.status;
-    return (
-      <Fragment key={commit.sha}>
-        <tr>
-          <td>
-            <Box sx={{ minWidth: 220 }}>
-              <Button
-                aria-expanded={isOpen}
-                onClick={() => setOpen(isOpen ? null : commit.sha)}
-                sx={{
-                  p: 0,
-                  textTransform: 'none',
-                  textAlign: 'left',
-                  justifyContent: 'flex-start',
-                  fontSize: FONT_SIZES.SM,
-                  color: 'var(--text-primary)',
-                }}
-              >
-                {commit.subject || 'No message'}
-              </Button>
-              <Muted>
-                <Sha>{commit.sha}</Sha> {commit.author}, {formatDateTimeInline(commit.date)}
-              </Muted>
-            </Box>
-          </td>
-          <td>{status && <Status label={COMMIT_LABEL[status]} />}</td>
-          <td>
-            <RunCell result={beta} label={stepLabels.beta} />
-          </td>
-          <td>
-            <ValidationCell result={beta} />
-          </td>
-          <td>
-            {row.deployed === 'yes' ? (
-              'On prod'
-            ) : (
-              <Muted>{row.deployed === 'none' ? 'No match in prod' : 'Not deployed'}</Muted>
-            )}
-          </td>
-          <td>
-            <RunCell result={prod} label={stepLabels.prod} />
-          </td>
-          <td>
-            <ValidationCell result={prod} />
-          </td>
-        </tr>
-        {isOpen && (
-          <tr>
-            <Box component="td" colSpan={COLUMNS} sx={{ p: '0 !important' }}>
-              <CommitDetails
-                row={row}
-                stepLabels={stepLabels}
-                canEdit={canEdit}
-                busy={busy}
-                onRerun={(laui, logicalDate) => void run(laui, logicalDate)}
-              />
-            </Box>
-          </tr>
-        )}
-      </Fragment>
-    );
-  };
 
   return (
     <Box
@@ -253,12 +119,36 @@ export default function GitTab({ projectLaui, canEdit, onOpenScheduler }: Props)
       }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <Box
-          component="h2"
-          sx={{ m: 0, fontSize: FONT_SIZES.BASE, fontWeight: FONT_WEIGHTS.WEIGHT_600 }}
+        {full && (
+          <Box component="h1" sx={{ m: 0, fontSize: FONT_SIZES.MD, fontWeight: 600 }}>
+            {projectName}
+          </Box>
+        )}
+        <Tabs
+          value={view}
+          onChange={(_, value: ViewName) => {
+            const stage = view === 'commits' ? undefined : search.stage;
+            onSearch({ stage, ...last.current[value], view: value, full }, false);
+          }}
+          aria-label="Git views"
+          sx={{
+            minHeight: 34,
+            '& .MuiTab-root': {
+              minHeight: 34,
+              py: 0,
+              textTransform: 'none',
+              fontSize: FONT_SIZES.SM,
+              fontWeight: FONT_WEIGHTS.WEIGHT_600,
+              color: 'var(--text-secondary)',
+            },
+            '& .Mui-selected': { color: 'var(--text-primary) !important' },
+            '& .MuiTabs-indicator': { bgcolor: 'var(--accent)' },
+          }}
         >
-          Git
-        </Box>
+          {VIEWS.map(([name, label]) => (
+            <Tab key={name} value={name} label={label} disabled={name !== 'commits' && !started} />
+          ))}
+        </Tabs>
         <Box sx={{ flex: 1 }} />
         {loading && <CircularProgress size={14} sx={{ color: 'var(--text-secondary)' }} />}
         <Button
@@ -268,14 +158,22 @@ export default function GitTab({ projectLaui, canEdit, onOpenScheduler }: Props)
           disabled={loading}
           onClick={() => {
             setWarnings([]);
-            refresh();
+            refresh(true);
           }}
         >
           Refresh
         </Button>
+        <Button
+          size="small"
+          variant="outlined"
+          sx={buttonSx}
+          onClick={() => onSearch({ ...search, full: !full || undefined }, false)}
+        >
+          {full ? 'Exit full screen' : 'Full screen'}
+        </Button>
       </Box>
 
-      {requestErrors.map(([source, error]) => (
+      {errors.map(([source, error]) => (
         <Notice key={source} tone="bad">
           {source}: {error}
         </Notice>
@@ -285,7 +183,7 @@ export default function GitTab({ projectLaui, canEdit, onOpenScheduler }: Props)
           {warning}
         </Notice>
       ))}
-      {started && details.data && !details.data.scheduler_running && (
+      {started && status.data && !status.data.scheduler_running && (
         <Notice tone="busy">
           The project scheduler is stopped, so commits are not synced and validations do not run on
           their schedule.
@@ -297,70 +195,76 @@ export default function GitTab({ projectLaui, canEdit, onOpenScheduler }: Props)
         </Notice>
       )}
 
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-        {STAGES.map((name) => (
-          <StageHeader
-            key={name}
-            name={name}
-            stage={stages?.[name] ?? null}
-            runs={runs?.[name] ?? null}
-            schedulerRunning={!!details.data?.scheduler_running}
-            canEdit={canEdit}
-            busy={busy}
-            onStart={() => setStarting(name)}
-            onSync={() => {
-              const laui = stages?.[name].monitor?.task_laui;
-              if (laui) void run(laui);
-            }}
-          />
-        ))}
-      </Box>
-
-      {rows && (rows.beta.length > 0 || rows.prodOnly.length > 0) && (
-        <Box sx={{ overflowX: 'auto' }}>
-          <Box component="table" sx={tableSx}>
-            <thead>
-              <tr>
-                <th scope="col">Commit</th>
-                <th scope="col">Status</th>
-                <th scope="col">Beta run</th>
-                <th scope="col">Pre validation</th>
-                <th scope="col">Deployed</th>
-                <th scope="col">Prod run</th>
-                <th scope="col">Post validation</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.beta.map(renderRow)}
-              {rows.prodOnly.length > 0 && (
-                <tr>
-                  <Box component="td" colSpan={COLUMNS} sx={{ bgcolor: 'var(--bg-secondary)' }}>
-                    <Box sx={{ fontWeight: FONT_WEIGHTS.WEIGHT_600 }}>
-                      No matching beta commit: ordered by run time
-                    </Box>
-                    <Muted>
-                      These commits are only on prod, for example after a squash merge or a hotfix.
-                      Use normal merges from beta to prod to see both stages in one row.
-                    </Muted>
-                  </Box>
-                </tr>
-              )}
-              {rows.prodOnly.map(renderRow)}
-            </tbody>
+      {view === 'commits' && (
+        <>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+            {STAGES.map((name) => (
+              <StageHeader
+                key={name}
+                name={name}
+                stage={stages?.[name] ?? null}
+                schedulerRunning={!!status.data?.scheduler_running}
+                canEdit={canEdit}
+                busy={busy}
+                onStart={() => setStarting(name)}
+                onSync={() => {
+                  const laui = stages?.[name].monitor?.task_laui;
+                  if (laui) void run([{ task_laui: laui, rerun_date: null }]);
+                }}
+              />
+            ))}
           </Box>
-        </Box>
+          {rows && (rows.beta.length > 0 || rows.prodOnly.length > 0) && (
+            <CommitsView
+              rows={rows}
+              stages={stages}
+              open={{
+                jobs: (stage, runId, states) =>
+                  onSearch({ ...jobsSearch({ stage, runId, states, text: '' }), full }, false),
+                validations: (stage, commit, states) =>
+                  onSearch(
+                    { ...validationsSearch({ stage, commit, states, text: '' }), full },
+                    false,
+                  ),
+              }}
+            />
+          )}
+          {git.data?.more && (
+            <Box>
+              <Button
+                size="small"
+                variant="outlined"
+                sx={buttonSx}
+                disabled={loading}
+                onClick={() => setLimit(limit + COMMITS)}
+              >
+                Load more
+              </Button>
+            </Box>
+          )}
+        </>
       )}
-
-      {started && details.data && (
-        <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Box
-            component="h3"
-            sx={{ m: 0, fontSize: FONT_SIZES.BASE, fontWeight: FONT_WEIGHTS.WEIGHT_600 }}
-          >
-            All runs
-          </Box>
-          <AllRuns details={details.data} />
-        </Box>
+      {view !== 'commits' && !status.data && <Muted>Loading…</Muted>}
+      {view === 'jobs' && stages && (
+        <JobsView
+          stages={stages}
+          filter={jobsFilter(search)}
+          onFilter={(filter) => onSearch({ ...jobsSearch(filter), full }, true)}
+          version={reload.version}
+        />
+      )}
+      {view === 'validations' && status.data && git.data && (
+        <ValidationsView
+          projectLaui={projectLaui}
+          commits={[...git.data.beta, ...git.data.prod_only]}
+          status={status.data}
+          filter={validationsFilter(search)}
+          onFilter={(filter) => onSearch({ ...validationsSearch(filter), full }, true)}
+          version={reload.version}
+          canEdit={canEdit}
+          busy={busy}
+          onRerun={(tasks) => void run(tasks)}
+        />
       )}
 
       {starting && (
@@ -372,7 +276,7 @@ export default function GitTab({ projectLaui, canEdit, onOpenScheduler }: Props)
           onStarted={(found) => {
             setWarnings(found);
             setStarting(null);
-            refresh();
+            refresh(true);
           }}
         />
       )}

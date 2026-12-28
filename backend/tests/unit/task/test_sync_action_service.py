@@ -15,8 +15,10 @@ from src.common.exceptions import (
     AuthorizationError,
     UnprocessableEntityError,
 )
-from src.core.task.action import sync_action_service
+from src.core.task.action import job_copies, sync_action_service
+from src.core.task.action.job_copies import JobCopies
 from src.core.task.action.sync_action_service import SyncActionRequest, SyncActionService
+from tests.unit.task.test_job_copies import FakeCollection
 
 ACTION, CONNECTION, TASK = (str(ObjectId()) for _ in range(3))
 
@@ -126,4 +128,54 @@ async def test_a_promised_format_is_enforced(service, items):
     with pytest.raises(UnprocessableEntityError, match="did not return the run_status format"):
         await service.run(SyncActionRequest(item_laui=ACTION))
     items[ACTION].codeblock = {"main.py": "def run(obj):\n    return {'runs': []}"}
-    assert (await service.run(SyncActionRequest(item_laui=ACTION)))["step_label"] == "steps"
+    assert (await service.run(SyncActionRequest(item_laui=ACTION)))["schedule"] is None
+
+
+DETAILS = """def run(obj, run_id, limit, page_token=None, **kwargs):
+    if run_id == "bad":
+        return {"items": "none"}
+    return {"state": "succeeded", "items": [{"name": run_id, "state": "succeeded"}]}
+"""
+
+
+@pytest.mark.asyncio
+async def test_jobs_of_a_run_come_from_a_copy_for_everybody_with_the_connection(
+    service, items, monkeypatch
+):
+    monkeypatch.setattr(job_copies, "log_error", lambda *_: None)
+    items[ACTION].codeblock = {"main.py": DETAILS}
+    items[ACTION].output_format = "run_details"
+    service.job_copies = JobCopies({"run_job_copies": FakeCollection()})
+    keys = []
+    read = service.job_copies.read
+    service.job_copies.read = lambda key, *args: keys.append(key) or read(key, *args)
+
+    async def ask(user, connection, run_id="r1"):
+        monkeypatch.setattr(sync_action_service, "get_user_laui", lambda: user)
+        return await service.run(
+            SyncActionRequest(
+                item_laui=ACTION, connection_laui=connection, action_variables={"run_id": run_id}
+            )
+        )
+
+    found = await ask("ann", CONNECTION)
+    assert [job["name"] for job in found["items"]] == ["r1"]
+    await ask("bob", CONNECTION)
+    assert len(set(keys)) == 1
+    # Without a connection the answer can depend on what a person may view.
+    await ask("ann", None)
+    await ask("bob", None)
+    assert len(set(keys)) == 3
+    assert "did not return the run_details format" in (await ask("ann", None, "bad"))["error"]
+    with pytest.raises(UnprocessableEntityError, match="run_id"):
+        await ask("ann", None, "")
+
+
+@pytest.mark.asyncio
+async def test_the_copy_is_not_shown_without_access(service, items):
+    items[ACTION].output_format = "run_details"
+    service.access_reader.check_item_view_access = AsyncMock(
+        side_effect=AuthorizationError(message="Access denied")
+    )
+    with pytest.raises(AuthorizationError):
+        await service.run(SyncActionRequest(item_laui=ACTION, action_variables={"run_id": "1"}))

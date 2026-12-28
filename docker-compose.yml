@@ -209,6 +209,8 @@ services:
       - DBT_PG_USER=postgres
       - DBT_PG_PASSWORD=postgres
       - DBT_PG_DATABASE=postgres_demo_db
+      # Sample repository of the dbt staging demo (Git tab of sample_project_preview).
+      - DBT_GIT_REPO_URL=git://git-demo/shop
     depends_on:
       postgres-demo:
         condition: service_healthy
@@ -218,6 +220,22 @@ services:
           "CMD-SHELL",
           'python -c "import urllib.request; urllib.request.urlopen(''http://localhost:8001/health'')"',
         ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Git server for the dbt staging demo. Only the other containers can reach it.
+  #   docker compose exec git-demo demo fix       commits the fix for the failing validation
+  #   docker compose exec git-demo demo release   merges beta into prod
+  git-demo:
+    build:
+      context: ./git-demo
+    hostname: git-demo
+    restart: unless-stopped
+    volumes:
+      - git_demo_data:/repos
+    healthcheck:
+      test: ["CMD-SHELL", "git ls-remote -q git://localhost/shop beta"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -526,6 +544,8 @@ services:
       CLAUDE_API_KEY: ${CLAUDE_API_KEY:-}
       # Optional item packs to load (see ONBOARDING_PACKS in .env.example).
       ONBOARDING_PACKS: ${ONBOARDING_PACKS:-}
+      # "false" leaves out the dbt staging demo (see .env.example).
+      DBT_STAGING_DEMO: ${DBT_STAGING_DEMO:-true}
       # Same, for the 'QwenBedrockApi' connection template. This service does
       # NOT inherit *backend-env, so these have to be listed here too or the
       # template silently falls back to its defaults.
@@ -693,6 +713,7 @@ volumes:
   mongodb_data:
   postgres_data:
   postgres_demo_data:
+  git_demo_data:
   qdrant_data:
   la_logs:
   la_keys:

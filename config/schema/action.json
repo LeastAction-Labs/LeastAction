@@ -145,7 +145,7 @@
             "name": "output_format",
             "datatype": "enum",
             "required": false,
-            "enum_values": ["run_status"],
+            "enum_values": ["run_status", "run_details"],
             "description": "The format a sync action promises to return. The API refuses a result that does not match it.",
             "tab": {
                 "name": "Metadata",

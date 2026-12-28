@@ -18,6 +18,7 @@ from pathlib import Path
 
 import requests
 from bson import ObjectId
+from setup_staging_demo import seed_staging_demo
 
 from src.common.context_vars.catalog_context import catalog_context
 from src.common.secrets import get_secret
@@ -2291,6 +2292,21 @@ async def setup():
     except Exception as e:
         SEED_FAILURES.append(("agent_team", DATA_DESK_TEAM, f"{type(e).__name__}: {e}"))
         print(f"[setup] ERROR: Data Desk seeding failed: {e}")
+        traceback.print_exc()
+
+    print("\n--- dbt staging demo ---")
+    try:
+        await seed_staging_demo(
+            active_db,
+            {"project_laui": project_laui, "account_laui": account_laui},
+            folders["workflow"],
+            all_items,
+            create_item,
+            ACCESS_TOKEN,
+        )
+    except Exception as e:
+        SEED_FAILURES.append(("demo", "dbt staging demo", f"{type(e).__name__}: {e}"))
+        print(f"[setup] ERROR: dbt staging demo failed: {e}")
         traceback.print_exc()
 
     print("\n" + "=" * 60)

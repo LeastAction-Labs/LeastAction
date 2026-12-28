@@ -19,7 +19,7 @@ import { getDocContent, getDocsTree, isDocItem } from '@/utils/docsTree';
 
 import { useCatalogActions, useCatalogTree } from '.';
 import { useEditorHandlers } from '../handlers/editorHandlers';
-import { flattenBreadcrumbChain, updateNodeChildren } from '../utils';
+import { addPathToTree, flattenBreadcrumbChain, updateNodeChildren } from '../utils';
 
 interface UseDeepLinkProps {
   itemtype: string | undefined;
@@ -78,7 +78,7 @@ export function useDeepLink({
     setLastFilterType,
     setLastFilteredFromItem,
     setItemNotFound,
-    setChildrenPagination
+    setChildrenPagination,
   } = catalogState;
 
   const isMarketplaceCatalog = catalogType === CatalogType.MARKETPLACE;
@@ -253,17 +253,19 @@ export function useDeepLink({
           loadedIds.add(id);
         }
 
-        // pagination state
-        const childrenPagination = fetchResults.reduce((acc, { id, pagination }) => {
-          acc[id] = pagination;
-          return acc;
-        }, {} as Record<string, Pagination>);
-
-        // Path from root to current context (folder or filter parent) for breadcrumb; include target for non-folder
         const pathItems = ancestorsOrdered.map((n) => n.item);
-        const breadcrumbPathForView = itemtype.startsWith('folder')
-          ? pathItems
-          : [...pathItems, targetAsItem];
+        const isFolder = itemtype.startsWith('folder');
+        // The folders on the way may be beyond the first page that was loaded.
+        tree = addPathToTree(tree, isFolder ? [...pathItems, targetAsItem] : pathItems);
+
+        // pagination state
+        const childrenPagination = fetchResults.reduce(
+          (acc, { id, pagination }) => {
+            acc[id] = pagination;
+            return acc;
+          },
+          {} as Record<string, Pagination>,
+        );
 
         // Batch all state updates so sidebar gets new tree and expanded set in one render
         startTransition(() => {
@@ -271,7 +273,7 @@ export function useDeepLink({
           setChildrenPagination(childrenPagination);
           setLoadedChildren((prev) => new Set([...prev, ...loadedIds]));
           setExpandedItems(new Set(expandedSet));
-          setDeepLinkBreadcrumbPath(breadcrumbPathForView);
+          setDeepLinkBreadcrumbPath([...pathItems, targetAsItem]);
         });
 
         if (itemtype.startsWith('folder')) {

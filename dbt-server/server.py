@@ -1,6 +1,7 @@
 import subprocess
 import json
 import os
+import re
 import threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
@@ -12,19 +13,86 @@ PORT = int(os.environ.get("PORT", "8001"))
 # threaded (ThreadingHTTPServer), so /health and the list endpoints stay responsive
 # while a build holds the lock — that is what stops a second dbt task's /health
 # probe (10s timeout in DBTRunModel.initialize) from failing while a build runs.
-_dbt_lock = threading.Lock()
+_dbt_lock = threading.RLock()
+
+# A request with "git_branch" runs that branch of this repository instead of the bundled
+# project. The address is fixed here: a dbt project can run any SQL, so a request must not
+# be able to name another one.
+GIT_REPO_URL = os.environ.get("DBT_GIT_REPO_URL", "")
+CHECKOUTS = os.environ.get("DBT_CHECKOUTS", "/dbt/checkouts")
+KEEP_RUNS = 200
 
 
-def _dbt_cmd(args):
+class RequestError(Exception):
+    """The request cannot be run as it is."""
+
+
+def _dbt_cmd(args, project_dir=DBT_PROJECT_DIR, schema=None):
+    env = {**os.environ, "DBT_SCHEMA": schema} if schema else None
+    target = ["--target", "staging"] if schema else []
     with _dbt_lock:
         return subprocess.run(
             ["dbt"]
             + args
-            + ["--project-dir", DBT_PROJECT_DIR, "--profiles-dir", DBT_PROJECT_DIR],
+            + target
+            + ["--project-dir", project_dir, "--profiles-dir", DBT_PROJECT_DIR],
             capture_output=True,
             text=True,
             timeout=300,
+            env=env,
         )
+
+
+def _git(*args, cwd=None):
+    done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, timeout=60)
+    if done.returncode != 0:
+        raise RequestError(f"git {args[0]} failed: {done.stderr.strip()[-300:]}")
+    return done.stdout.strip()
+
+
+def _checkout(branch, run_id):
+    """Check out the branch's latest commit and return (folder, commit).
+
+    Every request with the same run_id gets the commit of the first one, so all models of a
+    run come from one commit even if somebody pushes in the middle.
+    """
+    folder = os.path.join(CHECKOUTS, branch.replace("/", "__"))
+    if not os.path.isdir(os.path.join(folder, ".git")):
+        os.makedirs(folder, exist_ok=True)
+        _git("init", "-q", folder)
+        _git("remote", "add", "origin", GIT_REPO_URL, cwd=folder)
+    _git("fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}", cwd=folder)
+    commit = _git("rev-parse", f"refs/remotes/origin/{branch}", cwd=folder)
+    if run_id:
+        runs_file = os.path.join(folder, ".git", "leastaction_runs.json")
+        try:
+            with open(runs_file) as f:
+                runs = json.load(f)
+        except (OSError, ValueError):
+            runs = {}
+        commit = runs.setdefault(run_id, commit)
+        with open(runs_file, "w") as f:
+            json.dump(dict(list(runs.items())[-KEEP_RUNS:]), f)
+    _git("checkout", "-q", "--force", "--detach", commit, cwd=folder)
+    return folder, commit
+
+
+def _run_model(body):
+    model = body["model"]
+    args = ["seed"] if model == "seed" else ["run", "--select", model]
+    branch = body.get("git_branch")
+    if not branch:
+        return _dbt_cmd(args), None
+    schema = body.get("schema") or ""
+    if not GIT_REPO_URL:
+        raise RequestError("DBT_GIT_REPO_URL is not set on the dbt server")
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]*", branch) or ".." in branch:
+        raise RequestError("'git_branch' is not a valid branch name")
+    if not re.fullmatch(r"[a-z][a-z0-9_]{0,62}", schema):
+        raise RequestError("'git_branch' also needs a 'schema' of lowercase letters and digits")
+    with _dbt_lock:
+        folder, commit = _checkout(branch, str(body.get("run_id") or ""))
+        return _dbt_cmd(args, folder, schema), commit
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -62,8 +130,6 @@ class Handler(BaseHTTPRequestHandler):
                 with open(path) as fh:
                     content = fh.read()
                 refs = []
-                import re
-
                 for m in re.finditer(
                     r"\{\{\s*ref\s*\(\s*['\"]([^'\"]+)['\"]\s*\)\s*\}\}", content
                 ):
@@ -79,10 +145,7 @@ class Handler(BaseHTTPRequestHandler):
             if not model:
                 self._json_response(400, {"error": "missing 'model' field"})
                 return
-            if model == "seed":
-                result = _dbt_cmd(["seed"])
-            else:
-                result = _dbt_cmd(["run", "--select", model])
+            result, commit = _run_model({**body, "model": model})
             self._json_response(
                 200,
                 {
@@ -90,8 +153,11 @@ class Handler(BaseHTTPRequestHandler):
                     "returncode": result.returncode,
                     "stdout": result.stdout,
                     "stderr": result.stderr,
+                    "commit": commit,
                 },
             )
+        except RequestError as e:
+            self._json_response(400, {"error": str(e), "success": False})
         except subprocess.TimeoutExpired:
             self._json_response(504, {"error": "dbt run timed out", "success": False})
         except Exception as e:

@@ -23,6 +23,7 @@ export {
   findPathById,
   extractItems,
   deduplicateItemsByLaui,
+  addPathToTree,
   updateNodeChildren,
 } from './catalogTreeUtils';
 export { getBreadcrumbItemId, flattenBreadcrumbChain } from './breadcrumbUtils';

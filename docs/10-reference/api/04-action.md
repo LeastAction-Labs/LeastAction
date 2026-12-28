@@ -181,10 +181,30 @@ You need **view** permission on the action, and on `connection_laui` and `task_l
 **Status**: 200 OK. `result` is what the action's `run()` returned.
 
 ```json
-{ "result": { "runs": [], "schedule": null, "released_commit": null, "step_label": "steps" } }
+{ "result": { "runs": [], "schedule": null, "released_commit": null } }
 ```
 
-If the action's `output_format` is set, the API checks the result against that format first. The only format is `run_status`; see [Project staging page](../../08-cicd/02-project-staging-page.md#the-run_status-format).
+If the action's `output_format` is set, the API checks the result against that format first. The formats are `run_status` and `run_details`; see [Project staging page](../../08-cicd/02-project-staging-page.md#connect-another-service).
+
+### Jobs of a run
+
+An action with the format `run_details` lists the jobs of one pipeline run, which can be thousands. The API reads all pages from the action once, keeps a copy, and answers from the copy. Send `view` to choose what you get:
+
+| Field of `view` | Description |
+|-------|-------------|
+| `limit` | Jobs on one page, at most 100. `0` returns only the counts |
+| `page_token` | `next_page_token` of the last answer |
+| `states` | Only jobs in these states |
+| `search` | Only jobs whose name contains this text |
+
+```json
+{
+  "item_laui": "507f1f77bcf86cd799439011",
+  "connection_laui": "60d5ecb54b24a67d8c8b4567",
+  "action_variables": { "run_id": "1798465966" },
+  "view": { "limit": 50, "states": ["failed"] }
+}
+```
 
 ### Error Responses
 

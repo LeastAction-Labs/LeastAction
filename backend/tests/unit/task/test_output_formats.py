@@ -11,12 +11,11 @@ from src.core.task.action.output_formats import check_output
 RUN = {"id": "1", "state": "succeeded", "start": "2026-05-02T04:00:00Z"}
 
 
-def test_a_service_that_knows_no_commits_or_steps_is_accepted():
+def test_a_service_that_knows_no_commits_is_accepted():
     status = check_output(
         "run_status",
         {
             "runs": [RUN, {**RUN, "id": "2", "start": "2026-05-03T04:00:00+02:00"}],
-            "step_label": "tasks",
         },
         "AirflowRunStatus",
     )
@@ -35,7 +34,8 @@ def test_a_service_that_knows_no_commits_or_steps_is_accepted():
         ({"runs": [{**RUN, "start": "2026-05-02T04:00:00"}]}, "runs.0.start"),
         ({"runs": [{**RUN, "commit": "main"}]}, "runs.0.commit"),
         ({"runs": [{**RUN, "url": "javascript:alert(1)"}]}, "runs.0.url"),
-        ({"runs": [{**RUN, "tables": []}]}, "runs.0.tables"),
+        ({"runs": [{**RUN, "url": "//example.com"}]}, "runs.0.url"),
+        ({"runs": [{**RUN, "steps": []}]}, "runs.0.steps"),
         ({"runs": [], "schedule": {"cron": "daily"}}, "schedule"),
     ],
 )
@@ -44,3 +44,17 @@ def test_other_results_are_refused_with_the_reason(result, problem):
         check_output("run_status", result, "MyRunStatus")
     assert "MyRunStatus" in error.value.message
     assert problem in error.value.detail
+
+
+def test_run_details():
+    job = {"name": "orders", "state": "failed", "url": "/path?laui=1"}
+    page = check_output("run_details", {"state": "succeeded", "items": [job]}, "A")
+    assert page["final"] is True
+    assert page["next_page_token"] is None
+    assert page["items"][0]["error"] is None
+    assert check_output("run_details", {"state": "running", "items": []}, "A")["final"] is False
+    kept_open = {"state": "succeeded", "final": False, "items": []}
+    assert check_output("run_details", kept_open, "A")["final"] is False
+    with pytest.raises(UnprocessableEntityError) as error:
+        check_output("run_details", {"items": [{**job, "state": "OK"}]}, "A")
+    assert "state: Field required" in error.value.detail

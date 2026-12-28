@@ -10,3 +10,13 @@ demo:
       dbname: "{{ env_var('DBT_PG_DATABASE', 'postgres_demo_db') }}"
       schema: public
       threads: 4
+    # For runs from a Git branch: beta and prod each have their own schema.
+    staging:
+      type: postgres
+      host: "{{ env_var('DBT_PG_HOST', 'postgres-demo') }}"
+      port: 5432
+      user: "{{ env_var('DBT_PG_USER', 'postgres') }}"
+      pass: "{{ env_var('DBT_PG_PASSWORD', 'postgres') }}"
+      dbname: "{{ env_var('DBT_PG_DATABASE', 'postgres_demo_db') }}"
+      schema: "{{ env_var('DBT_SCHEMA', 'staging') }}"
+      threads: 4

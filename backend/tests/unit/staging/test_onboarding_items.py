@@ -14,10 +14,14 @@ from src.core.validation.service import CodeblockValidator
 ROOT = Path(__file__).parents[3] / "onboarding_setup"
 ACTIONS = [
     "LeastActionLabs/LeastActionGitStatus",
-    "LeastActionLabs/LeastActionGitRunDetails",
+    "LeastActionLabs/LeastActionGitValidationStatus",
+    "LeastActionLabs/LeastActionGitValidationDetails",
+    "LeastActionLabs/LeastActionWorkflowRunStatus",
+    "LeastActionLabs/LeastActionWorkflowRunDetails",
     "LeastActionLabs/LeastActionGitStagingStart",
     "LeastActionLabs/LeastActionCheckRunStep",
     "Google/GCPDataformRunStatus",
+    "Google/GCPDataformRunDetails",
 ]
 
 
@@ -43,6 +47,7 @@ def test_only_sync_actions_may_return_data():
         "LeastActionLabs/LeastActionGitMonitor.py",
         "Google/GCPBigQueryValidatorSQL.py",
         "Postgresql/PostgresqlValidatorSQL.py",
+        "DBT/DBTRunModel.py",
     ],
 )
 def test_operators_are_valid(path):

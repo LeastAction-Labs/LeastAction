@@ -13,7 +13,9 @@ and must only use packages that are installed in the backend image.
 
 import asyncio
 import contextvars
+import hashlib
 import inspect
+import json
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -33,10 +35,12 @@ from src.core.api.utils import convert_objectid_to_str
 from src.core.catalog.service import CatalogService
 from src.core.celery.utils import create_module_from_codeblock, load_module
 from src.core.ee.keto.access_reader import AccessReader
+from src.core.task.action.job_copies import JobCopies, JobsView
 from src.core.task.action.output_formats import check_output
 
 SYNC_ACTION_TIMEOUT_SECONDS = 20
 MAX_CONCURRENT_SYNC_ACTIONS = 8
+JOBS_PER_REQUEST = 1000
 
 
 class SyncActionRequest(BaseModel):
@@ -44,6 +48,8 @@ class SyncActionRequest(BaseModel):
     connection_laui: PydanticObjectId | None = None
     task_laui: PydanticObjectId | None = None
     action_variables: dict[str, Any] = Field(default_factory=dict)
+    # Which jobs to return. Only for actions with the output format run_details.
+    view: JobsView | None = None
 
 
 class SyncActionService:
@@ -53,6 +59,7 @@ class SyncActionService:
         access_reader: AccessReader,
         timeout: float = SYNC_ACTION_TIMEOUT_SECONDS,
         action_dir: Path | None = None,
+        job_copies: JobCopies | None = None,
     ) -> None:
         self.catalog_service = catalog_service
         self.access_reader = access_reader
@@ -62,6 +69,12 @@ class SyncActionService:
         self.executor = ThreadPoolExecutor(
             max_workers=MAX_CONCURRENT_SYNC_ACTIONS, thread_name_prefix="sync-action"
         )
+        # Actions with an output format only ask their service. LeastAction's own actions call
+        # them through this API, so sharing one pool could make both wait for each other.
+        self.service_executor = ThreadPoolExecutor(
+            max_workers=MAX_CONCURRENT_SYNC_ACTIONS, thread_name_prefix="sync-service"
+        )
+        self.job_copies = job_copies
 
     async def run(self, request: SyncActionRequest) -> Any:
         action = await self._get_item(request.item_laui, "action")
@@ -103,34 +116,78 @@ class SyncActionService:
             "task": task,
         }
 
+        output_format = getattr(action, "output_format", None)
+        if output_format == "run_details":
+            return await self._run_details(request, action.name, codeblock, action_object)
+        result = await self._execute_action(
+            action.name, codeblock, action_object, request.action_variables, bool(output_format)
+        )
+        if output_format:
+            return check_output(output_format, result, action.name)
+        return jsonable_encoder(result)
+
+    async def _run_details(
+        self,
+        request: SyncActionRequest,
+        name: str,
+        codeblock: dict[str, str],
+        action_object: dict[str, Any],
+    ) -> dict[str, Any]:
+        """The jobs of one run, from LeastAction's copy. Access was checked before this."""
+        if self.job_copies is None:
+            raise UnprocessableEntityError(message="This installation keeps no copies of runs")
+        variables = {
+            key: value
+            for key, value in request.action_variables.items()
+            if key not in ("limit", "page_token")
+        }
+        if not variables.get("run_id"):
+            raise UnprocessableEntityError(message=f"Action '{name}' needs the variable run_id")
+
+        async def read_page(token: str | None) -> dict[str, Any]:
+            page = {**variables, "limit": JOBS_PER_REQUEST, "page_token": token}
+            result = await self._execute_action(name, codeblock, action_object, page, True)
+            return check_output("run_details", result, name)
+
+        # With a connection, everybody who may use it gets the same answer. Without one, the
+        # answer can depend on what the person may view, so it is not shared.
+        source = action_object["connection_laui"] or f"user/{action_object['user_laui']}"
+        identity = [action_object["laui"], codeblock, source, variables]
+        key = hashlib.sha256(json.dumps(identity, sort_keys=True, default=str).encode()).hexdigest()
+        return await self.job_copies.read(key, read_page, request.view or JobsView())
+
+    async def _execute_action(
+        self,
+        name: str,
+        codeblock: dict[str, str],
+        action_object: dict[str, Any],
+        action_variables: dict[str, Any],
+        asks_service: bool,
+    ) -> Any:
         context = contextvars.copy_context()
         future = asyncio.get_running_loop().run_in_executor(
-            self.executor,
+            self.service_executor if asks_service else self.executor,
             context.run,
             self._execute,
             codeblock,
-            session_id,
+            action_object["session_id"],
             action_object,
-            request.action_variables,
+            action_variables,
         )
         try:
-            result = await asyncio.wait_for(future, timeout=self.timeout)
+            return await asyncio.wait_for(future, timeout=self.timeout)
         except TimeoutError as e:
             raise ActionTimeoutError(
                 message="The action took too long",
-                detail=f"Action '{action.name}' did not finish within {self.timeout:g} seconds.",
+                detail=f"Action '{name}' did not finish within {self.timeout:g} seconds.",
             ) from e
         except LAException:
             raise
         except Exception as e:
             raise UnprocessableEntityError(
                 message=str(e) or "Action failed",
-                detail=f"{type(e).__name__} in action '{action.name}'",
+                detail=f"{type(e).__name__} in action '{name}'",
             ) from e
-        output_format = getattr(action, "output_format", None)
-        if output_format:
-            return check_output(output_format, result, action.name)
-        return jsonable_encoder(result)
 
     async def _get_item(self, item_laui: PydanticObjectId, expected_type: str) -> Any:
         await self.access_reader.check_item_view_access(str(item_laui), get_user_laui())

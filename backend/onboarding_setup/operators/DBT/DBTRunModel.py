@@ -11,6 +11,7 @@
 operator_type = "python"
 
 codeblock = {"main.py": '''import json
+import urllib.error
 import urllib.request
 from src.common.logger.logger import log_info, log_error
 
@@ -20,6 +21,14 @@ def _get_server_url(connection):
     if not url:
         raise ValueError("connection must contain 'dbt_server_url'")
     return url
+
+
+def _reason(result):
+    """The part of dbt's output that says what went wrong."""
+    lines = [line.split('  ', 1)[-1].strip() for line in (result.get('stdout') or '').splitlines()]
+    start = next((i for i, line in enumerate(lines) if ' Error in ' in line), None)
+    text = ' '.join(lines[start:start + 6]) if start is not None else ' '.join(lines[-4:])
+    return (text or result.get('stderr') or 'dbt failed')[:500]
 
 
 def initialize(least_action_task_object):
@@ -55,24 +64,36 @@ def run(least_action_task_object, client):
 
         log_info('task', 'run', 'running_model', f'Requesting dbt run for model: {model}')
 
-        body = json.dumps({'model': model}).encode('utf-8')
+        request = {'model': model}
+        if payload.get('git_branch'):
+            # The dbt server runs this branch of its repository. Tasks with the same logical
+            # date share a run_id, so all of them get the same commit.
+            request.update(
+                git_branch=payload['git_branch'],
+                schema=payload.get('schema'),
+                run_id=str(least_action_task_object.get('logical_date') or ''),
+            )
+        body = json.dumps(request).encode('utf-8')
         req = urllib.request.Request(
             f"{client['base_url']}/run-model",
             data=body,
             headers={'Content-Type': 'application/json'},
             method='POST',
         )
-        with urllib.request.urlopen(req, timeout=client.get('run_timeout', 3600)) as resp:
-            result = json.loads(resp.read())
+        try:
+            with urllib.request.urlopen(req, timeout=client.get('run_timeout', 3600)) as resp:
+                result = json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            raise ValueError(f'dbt-server answered {e.code}: {e.read().decode()[:500]}') from e
 
         log_info('task', 'run', 'dbt_stdout', result.get('stdout', ''))
 
         if result.get('success'):
             log_info('task', 'run', 'run_success', f"Model '{model}' completed successfully")
-            return {'status': 'success', 'execution_type': 'sync', 'model': model, 'returncode': result.get('returncode'), 'stdout': result.get('stdout', ''), 'stderr': result.get('stderr', '')}
+            return {'status': 'success', 'execution_type': 'sync', 'model': model, 'returncode': result.get('returncode'), 'stdout': result.get('stdout', ''), 'stderr': result.get('stderr', ''), 'commit': result.get('commit')}
         else:
             log_error('task', 'run', 'run_failed', f"Model '{model}' failed. stderr: {result.get('stderr', '')}")
-            return {'status': 'error', 'execution_type': 'sync', 'model': model, 'returncode': result.get('returncode'), 'stdout': result.get('stdout', ''), 'stderr': result.get('stderr', '')}
+            return {'status': 'error', 'execution_type': 'sync', 'model': model, 'returncode': result.get('returncode'), 'stdout': result.get('stdout', ''), 'stderr': result.get('stderr', ''), 'commit': result.get('commit'), 'error': _reason(result)}
 
     except Exception as e:
         log_error('task', 'run', 'unexpected_error', f'Error: {str(e)}')

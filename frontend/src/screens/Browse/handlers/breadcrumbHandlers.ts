@@ -15,7 +15,7 @@ import { useNavigationHandlers } from './navigationHandlers';
  */
 export function useBreadcrumbHandlers() {
   const { catalogState } = useCatalog();
-  const { findItem, findPath } = useCatalogTree();
+  const { findItem, findPath, breadcrumbPath } = useCatalogTree();
   const { expandPathToItem, collapseFoldersExceptPath, loadChildrenByType } = useCatalogActions(
     findItem,
     findPath,
@@ -65,7 +65,8 @@ export function useBreadcrumbHandlers() {
       return;
     }
 
-    const item = findItem(itemId);
+    // A crumb may be missing in the sidebar tree, which loads page by page.
+    const item = findItem(itemId) ?? breadcrumbPath.find(({ laui }) => laui === itemId);
     if (item) {
       // If clicking on a folder, clear filter and show folder, updating the URL
       if (item.item_type?.startsWith('folder')) {

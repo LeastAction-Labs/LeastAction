@@ -19,19 +19,16 @@ ENDPOINT = "https://dataform.googleapis.com"
 SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
 STATES = {
     "PENDING": "pending", "RUNNING": "running", "CANCELING": "running", "SUCCEEDED": "succeeded",
-    "FAILED": "failed", "CANCELLED": "cancelled", "SKIPPED": "skipped", "DISABLED": "skipped",
+    "FAILED": "failed", "CANCELLED": "cancelled",
 }
 
 
 def run(least_action_action_object, workflow_config="", limit=10, **kwargs):
     connection = least_action_action_object.get("connection") or {}
-    missing = [key for key in ("project_id", "location", "repository") if not connection.get(key)]
-    if missing:
-        raise ValueError("The Dataform connection needs " + ", ".join(missing))
     get = reader(connection)
     parent = "projects/{project_id}/locations/{location}/repositories/{repository}".format(**connection)
     config = find_config(get, parent, workflow_config)
-    result = {"step_label": "tables", "runs": []}
+    result = {"runs": []}
     if config.get("cronSchedule") and not config.get("disabled"):
         result["schedule"] = {
             "cron": config["cronSchedule"],
@@ -54,6 +51,9 @@ def run(least_action_action_object, workflow_config="", limit=10, **kwargs):
 
 
 def reader(connection):
+    missing = [key for key in ("project_id", "location", "repository") if not connection.get(key)]
+    if missing:
+        raise ValueError("The Dataform connection needs " + ", ".join(missing))
     endpoint = (connection.get("api_endpoint") or ENDPOINT).rstrip("/")
     key = connection.get("service_account_json")
     if key:
@@ -96,13 +96,6 @@ def read_run(get, item, config_name, connection):
     timing = item.get("invocationTiming") or {}
     compiled = item.get("resolvedCompilationResult") or item.get("compilationResult")
     run_id = item["name"].rsplit("/", 1)[-1]
-    steps, token = [], None
-    while True:
-        page = get(item["name"] + ":query", pageSize=1000, **({"pageToken": token} if token else {}))
-        steps += [read_step(action) for action in page.get("workflowInvocationActions", [])]
-        token = page.get("nextPageToken")
-        if not token:
-            break
     return {
         "id": run_id,
         "commit": get(compiled).get("resolvedGitCommitSha") if compiled else None,
@@ -115,19 +108,6 @@ def read_run(get, item, config_name, connection):
             f"{quote(connection['location'])}/repositories/{quote(connection['repository'])}"
             f"/workflows/{quote(run_id)}?project={quote(connection['project_id'])}"
         ),
-        "steps": steps,
-    }
-
-
-def read_step(action):
-    target = action.get("target") or {}
-    timing = action.get("invocationTiming") or {}
-    return {
-        "name": ".".join(part for part in (target.get("schema"), target.get("name")) if part),
-        "state": STATES.get(action.get("state"), "pending"),
-        "start": timing.get("startTime"),
-        "end": timing.get("endTime"),
-        "error": action.get("failureReason"),
     }
 """
 }
@@ -170,7 +150,7 @@ Reports a stage's Dataform runs to the project's Git tab. Name it in the stage's
   repository has only one.
 - limit: how many of the latest runs to read.
 
-Steps are tables, named dataset.table. A disabled table is reported as skipped.
+It does not read the jobs of a run. GCPDataformRunDetails does, only for the runs that are shown.
 """
 
 description = "Reports the latest Dataform runs in the run_status format."

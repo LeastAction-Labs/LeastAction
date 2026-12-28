@@ -162,6 +162,10 @@ bundles a **dbt** runner and a **`postgres-demo`** database and seeds a demo wor
 **starts running on its own within ~3 minutes**, so there's a working pipeline to watch
 immediately.
 
+To see Git commits followed through beta and prod, open the project **`sample_project_preview`** and its **Git** tab:
+real dbt runs and validations every hour. One validation fails on purpose; the
+[demo guide](docs/08-cicd/03-dbt-staging-demo.md) shows how to fix and release it.
+
 **Configuration** lives in one file, `.env` in the repo root (copy [.env.example](.env.example)):
 the Anthropic API key for the AI chat and the agents, the root login, and more. Everything works
 without it except the AI.

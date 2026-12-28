@@ -9,12 +9,14 @@ codeblock = {
     "main.py": """
 from src.common.logger.logger import log_error, log_info
 from src.core.staging.catalog import CatalogClient, CatalogError
-from src.core.staging.step_check import check_step
+from src.core.staging.step_check import CHECK_SECONDS, check_step
 
 
 def run(least_action_action_object, step, **kwargs):
     try:
-        catalog = CatalogClient(least_action_action_object.get("user_access_token"))
+        catalog = CatalogClient(
+            least_action_action_object.get("user_access_token"), timeout=CHECK_SECONDS
+        )
         done, message = check_step(catalog, least_action_action_object, step)
     except CatalogError as e:
         log_error("action", "run", "run_status", str(e))
@@ -43,14 +45,14 @@ guide_docs = """# LeastActionCheckRunStep — Action Guide
 Add it to a validation's pre_actions. The validation then waits until the step it checks, such as
 a table, a dbt model or an Airflow task, is done.
 
-It works with every service: it asks the stage's run_status action, which is named in the stage's
-settings, at most once a minute.
+It works with every service: it asks the stage's run status action, which is named in the stage's
+settings, and the run details action that belongs to it, at most once a minute.
 
 ## Action variables
 
     {"step": "analytics.orders"}
 
-step is the name of the step as the stage's run_status action reports it.
+step is the name of a job of the run, as the Jobs view of the Git tab shows it.
 
 ## Returns
 

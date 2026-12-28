@@ -52,7 +52,7 @@ class FakeCatalog:
         found = self.search("task", name=name, partition=partition)
         return found[0] if found else None
 
-    def find_named(self, item_type, name, project_laui):
+    def find_named(self, item_type, name, project_laui, include=None):
         found = self.search(item_type, name=name)
         if not found:
             raise CatalogError(f"No {item_type} named '{name}' that you can view")
@@ -75,8 +75,10 @@ class FakeCatalog:
         existing = self.child(body["item_type"], body["parent_laui"], body["name"])
         return existing["laui"] if existing else self.save(body)
 
-    def run_sync_action(self, request):
+    def run_sync_action(self, request, timeout=30):
         self.sync_calls.append(request)
+        if callable(self.sync_result):
+            return copy.deepcopy(self.sync_result(request))
         if isinstance(self.sync_result, Exception):
             raise self.sync_result
         return copy.deepcopy(self.sync_result)

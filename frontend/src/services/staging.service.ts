@@ -7,13 +7,15 @@
  */
 // services/staging.service.ts
 import type {
+  FullRun,
   GitData,
-  RunDetails,
-  RunStatusData,
-  StageDetails,
+  JobsPage,
+  RunState,
   StageName,
-  StageRuns,
+  StatusData,
   SyncRequest,
+  ValidationState,
+  ValidationsPage,
 } from '@/components/browse/GitTab/types';
 import { CORE_BACKEND_URL } from '@/config/urls';
 
@@ -45,7 +47,9 @@ async function findAction(name: string, projectLaui: string): Promise<string> {
   return action.laui;
 }
 
-async function requestSyncAction<T>(request: SyncRequest): Promise<T> {
+async function requestSyncAction<T>(
+  request: SyncRequest & { view?: Record<string, unknown> },
+): Promise<T> {
   const { result } = await httpJson<{ result: T }>(SYNC_ACTION_URL, {
     method: 'POST',
     quiet: true,
@@ -81,30 +85,65 @@ export async function runSyncAction<T>(
   }
 }
 
-const read = <T>(action: string) => {
-  return (projectLaui: string) =>
-    runSyncAction<T>(action, projectLaui, { project_laui: projectLaui });
-};
-
-export const getGitStatus = read<GitData>('LeastActionGitStatus');
-export const getStagingRunDetails = read<RunDetails>('LeastActionGitRunDetails');
-
-/**
- * Read a stage's runs with the action its settings name. The page knows no service: the API
- * makes sure that every such action returns the run_status format.
- */
-export async function getRunStatus(stage: StageDetails): Promise<StageRuns> {
-  const setting = stage.settings?.run_status;
-  if (!setting) return { configured: false, data: null, error: null };
-  if (!setting.request) return { configured: true, data: null, error: setting.error };
-  try {
-    const data = await requestSyncAction<RunStatusData>(setting.request);
-    return { configured: true, data, error: null };
-  } catch (e) {
-    const error = e instanceof Error ? e.message : 'The runs could not be read';
-    return { configured: true, data: null, error };
-  }
+interface ReadOptions {
+  limit: number;
+  /** Ask Git and the pipeline's service again instead of using an answer from seconds ago. */
+  fresh: boolean;
 }
+
+export const getGitStatus = (projectLaui: string, options: ReadOptions) =>
+  runSyncAction<GitData>('LeastActionGitStatus', projectLaui, {
+    project_laui: projectLaui,
+    ...options,
+  });
+
+export const getValidationStatus = (projectLaui: string, options: ReadOptions) =>
+  runSyncAction<StatusData>('LeastActionGitValidationStatus', projectLaui, {
+    project_laui: projectLaui,
+    ...options,
+  });
+
+interface Page<State extends string> {
+  states: State[];
+  search: string;
+  start: number;
+  limit: number;
+}
+
+export const getValidations = (
+  projectLaui: string,
+  stage: StageName,
+  commit: string,
+  { states, search, start, limit }: Page<ValidationState>,
+) =>
+  runSyncAction<ValidationsPage>('LeastActionGitValidationDetails', projectLaui, {
+    project_laui: projectLaui,
+    stage,
+    commit,
+    states,
+    search,
+    limit,
+    page_token: String(start),
+  });
+
+export const getPastResults = (projectLaui: string, taskLaui: string) =>
+  runSyncAction<{ runs: FullRun[] }>('LeastActionGitValidationDetails', projectLaui, {
+    project_laui: projectLaui,
+    task_laui: taskLaui,
+    limit: 20,
+  });
+
+/** One page of a run's jobs. The stage's settings name the action, whichever service it asks. */
+export const getJobs = (
+  request: SyncRequest,
+  run: { id: string; end: string | null },
+  { states, search, start, limit }: Page<RunState>,
+) =>
+  requestSyncAction<JobsPage>({
+    ...request,
+    action_variables: { ...request.action_variables, run_id: run.id },
+    view: { states, search, limit, page_token: String(start), ended: run.end },
+  });
 
 export interface StageSettings {
   git: {

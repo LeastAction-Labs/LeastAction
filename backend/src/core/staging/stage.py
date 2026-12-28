@@ -43,6 +43,10 @@ class StageNames:
         return f"{self.stage}_monitor_state"
 
     @property
+    def files_config(self) -> str:
+        return f"{self.stage}_monitor_files"
+
+    @property
     def monitor_task(self) -> str:
         return f"{self.stage}_git_monitor"
 
@@ -105,11 +109,34 @@ def find_run_status(
     catalog: CatalogClient, settings: dict[str, Any], project_laui: str
 ) -> dict[str, Any]:
     """The sync API request for a stage's "run_status" setting."""
-    action = catalog.find_named("action", settings["action"], project_laui)
-    if catalog.get(action["laui"]).get("output_format") != "run_status":
-        raise CatalogError(
-            f"The action '{settings['action']}' does not return the run_status format"
-        )
+    return _request(catalog, settings, settings["action"], "run_status", project_laui)
+
+
+def find_run_details(
+    catalog: CatalogClient, settings: dict[str, Any], project_laui: str
+) -> dict[str, Any]:
+    """The same for the jobs of a run. The page and the wait check add the run_id.
+
+    Without "details_action", the action is found by name: AbcRunStatus has AbcRunDetails.
+    """
+    name = settings.get("details_action")
+    if not name:
+        if not settings["action"].endswith("RunStatus"):
+            raise CatalogError('The stage\'s run_status setting needs a "details_action"')
+        name = settings["action"].removesuffix("RunStatus") + "RunDetails"
+    return _request(catalog, settings, name, "run_details", project_laui)
+
+
+def _request(
+    catalog: CatalogClient,
+    settings: dict[str, Any],
+    name: str,
+    output_format: str,
+    project_laui: str,
+) -> dict[str, Any]:
+    action = catalog.find_named("action", name, project_laui, include=["output_format"])
+    if action.get("output_format") != output_format:
+        raise CatalogError(f"The action '{name}' does not return the {output_format} format")
     connection = settings.get("connection")
     return {
         "item_laui": action["laui"],

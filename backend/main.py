@@ -67,6 +67,7 @@ from src.core.ee.license.repo import LicenseRepository
 from src.core.ee.license.service import LicenseService
 from src.core.email.service import EmailService
 from src.core.encrypt.service import EncryptionService
+from src.core.task.action.job_copies import JobCopies
 from src.core.task.action.pre_action_manager import PreActionManager
 from src.core.task.action.sync_action_service import SyncActionService
 from src.core.task.celery_orchestrator import CeleryOrchestrator
@@ -171,8 +172,12 @@ async def lifespan(app: FastAPI):
         app.state.config_manager,
         connection_manager=app.state.connection_manager,
     )
+    app.state.job_copies = JobCopies(active_db)
+    await app.state.job_copies.create_indexes()
     app.state.sync_action_service = SyncActionService(
-        catalog_service=app.state.catalog_manager, access_reader=app.state.access_reader
+        catalog_service=app.state.catalog_manager,
+        access_reader=app.state.access_reader,
+        job_copies=app.state.job_copies,
     )
     app.state.codeblock_validator = CodeblockValidator()
     app.state.cron_manager = CronManager(
