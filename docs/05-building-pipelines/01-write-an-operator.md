@@ -1202,6 +1202,8 @@ def check_completion(least_action_task_object, client, run_details):
     }
 ```
 
+To show checks and a report on the project's Git tab, use the format in [Validation output](../08-cicd/02-project-staging-page.md#validation-output).
+
 ### 7. Use Type Conversion
 
 ```python

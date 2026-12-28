@@ -8,6 +8,8 @@ This means your task catalog is version-controlled, reviewable via pull requests
 
 > **Public examples**: Working sample task files and workflow configs are available at [https://github.com/LeastAction-Labs/LeastAction-samples](https://github.com/LeastAction-Labs/LeastAction-samples)
 
+> **Beta and prod**: To follow commits through beta and prod and validate each pipeline run, use the [project staging page](02-project-staging-page.md). It reads the same file format.
+
 ---
 
 ## **How It Works**

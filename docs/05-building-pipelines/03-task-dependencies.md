@@ -9,6 +9,8 @@ The `LeastActionCheckIfParentsAreDone` action validates that parent tasks are re
 
 Both validations are **mandatory** and cannot be skipped.
 
+To wait for a run outside LeastAction, such as a Dataform table, a dbt model or an Airflow task, use `LeastActionCheckRunStep`. See [Project staging page](../08-cicd/02-project-staging-page.md#add-a-validation).
+
 ---
 
 ## What This Action Does

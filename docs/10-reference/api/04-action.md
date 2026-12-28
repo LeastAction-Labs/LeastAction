@@ -149,6 +149,54 @@ The response shape depends on what the action's `run()` function returns.
 
 ---
 
+## POST `/api/v1/action/sync`
+
+Run an action in the API process and return its result. No task and no worker is involved. Pages use it to load data.
+
+Only an action whose `sync` field is `true` can be run this way.
+
+### Access Control
+
+You need **view** permission on the action, and on `connection_laui` and `task_laui` if you send them. The action runs with your own access token, so it can only do what you may do.
+
+### Request Body
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `item_laui` | ObjectId | Yes | The action |
+| `connection_laui` | ObjectId | No | Connection to use |
+| `task_laui` | ObjectId | No | Task to pass to the action |
+| `action_variables` | object | No | Variables passed to the action |
+
+```json
+{
+  "item_laui": "507f1f77bcf86cd799439011",
+  "connection_laui": "60d5ecb54b24a67d8c8b4567",
+  "action_variables": { "limit": 10 }
+}
+```
+
+### Success Response
+
+**Status**: 200 OK. `result` is what the action's `run()` returned.
+
+```json
+{ "result": { "runs": [], "schedule": null, "released_commit": null, "step_label": "steps" } }
+```
+
+If the action's `output_format` is set, the API checks the result against that format first. The only format is `run_status`; see [Project staging page](../../08-cicd/02-project-staging-page.md#the-run_status-format).
+
+### Error Responses
+
+| Status | When |
+|--------|------|
+| 403 | You may not view the action, the connection or the task |
+| 404 | An item does not exist |
+| 422 | The action is not marked `sync`, it failed, or its result does not match its `output_format` |
+| 504 | The action took longer than 20 seconds |
+
+---
+
 ## Action Types in Task Context
 
 Actions can also be attached to tasks and executed at different stages of the task lifecycle. See [Task API](/path?laui=getting-started-10-reference-api-03-task&itemtype=doc.file&itemname=03%20Task) for details.

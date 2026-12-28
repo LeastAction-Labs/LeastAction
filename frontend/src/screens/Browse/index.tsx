@@ -23,6 +23,7 @@ import {
 } from '@/components/browse';
 import ChildItemsComponent from '@/components/browse/ChildItemsComponent/ChildItemsComponent';
 import WorkflowDiagram from '@/components/browse/Flows/WorkflowDiagram';
+import GitTab from '@/components/browse/GitTab/GitTab';
 import GroupsView from '@/components/browse/Groups/GroupsView';
 import ItemTabBar from '@/components/browse/ItemTabBar/ItemTabBar';
 import ParentItemsComponent from '@/components/browse/ParentItems/ParentItemsComponent';
@@ -440,6 +441,9 @@ export default function Browse(props?: BrowseDeepLinkProps) {
                             },
                           }}
                         >
+                          {isProjectItem && !isMarketplaceCatalog && (
+                            <Tab value="git" label="Git" />
+                          )}
                           <Tab value="details" label="Item Details" />
                           {catalogState.selectedItem?.item_type?.includes('project') &&
                             ['own', 'edit'].includes(catalogState.selectedItem.permission) && (
@@ -490,6 +494,15 @@ export default function Browse(props?: BrowseDeepLinkProps) {
                           workflowLaui={catalogState.openedFolder?.laui}
                         />
                       )}
+
+                    {activeTab === 'git' && isProjectItem && catalogState.selectedItem && (
+                      <GitTab
+                        key={catalogState.selectedItem.laui}
+                        projectLaui={catalogState.selectedItem.laui}
+                        canEdit={['own', 'edit'].includes(catalogState.selectedItem.permission)}
+                        onOpenScheduler={(event) => handleTabChange(event, 'scheduler')}
+                      />
+                    )}
 
                     {activeTab === 'scheduler' &&
                       catalogState.selectedItem?.item_type?.includes('project') && (

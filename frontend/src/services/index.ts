@@ -13,5 +13,6 @@ export * from './group.service';
 export * from './scheduler.service';
 export * from './schema.service';
 export * from './sseHelper';
+export * from './staging.service';
 export * from './system.service';
 export * from './task.service';

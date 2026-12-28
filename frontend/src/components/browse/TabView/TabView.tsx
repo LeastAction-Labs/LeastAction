@@ -70,7 +70,6 @@ import { LauiDropdown } from '../FieldRenderer/LauiDropdown';
 import SchedulerTab from '../SchedulerTab';
 import OtherActionsDropdown from './OtherActionsDropdown';
 import { WorkflowConfigField } from './WorkflowConfigField';
-
 import { generateTabs, processFormData, renderHtmlTab } from './tabUtils';
 
 // ===== STYLES =====
@@ -415,13 +414,13 @@ export default function TabView({ sidebar }: { sidebar?: ReactNode }) {
 
   const { tabs, tabFields } = useMemo(() => {
     const generated = generateTabs(schema, {
-        mode: mode ?? 'view',
-        userUpdateFields: schema?.user_update_fields,
-        filterType,
-        includeScheduler: true,
-        // Always show subtype for folder (may fall back to text input if no supported types loaded).
-        // For other types (operator, connection), only show when subtypes actually exist.
-        includeSubtypeField: filterType?.split('.')[0] === 'folder' || availableSubtypes.length > 0,
+      mode: mode ?? 'view',
+      userUpdateFields: schema?.user_update_fields,
+      filterType,
+      includeScheduler: true,
+      // Always show subtype for folder (may fall back to text input if no supported types loaded).
+      // For other types (operator, connection), only show when subtypes actually exist.
+      includeSubtypeField: filterType?.split('.')[0] === 'folder' || availableSubtypes.length > 0,
       viewSidebarTabs: ['Version', 'Metadata', 'Status', 'Marketplace Laui'],
     });
     return generated;
@@ -511,7 +510,7 @@ export default function TabView({ sidebar }: { sidebar?: ReactNode }) {
     if (!formData?.codeblock) return;
     setIsValidating(true);
     try {
-      const result = await validateCodeblock(formData.codeblock, filterType);
+      const result = await validateCodeblock(formData.codeblock, filterType, !!formData.sync);
       setValidationResult(result);
     } catch (e: any) {
       const msg = (e?.message || '').includes('valid dictionary')
@@ -1183,7 +1182,11 @@ export default function TabView({ sidebar }: { sidebar?: ReactNode }) {
                 </Tooltip>
               </Typography>
               <Typography
-                sx={{ fontSize: '12px', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}
+                sx={{
+                  fontSize: '12px',
+                  color: 'var(--text-primary)',
+                  fontFamily: 'var(--font-mono)',
+                }}
               >
                 v{currentVersion}
               </Typography>
@@ -1196,7 +1199,11 @@ export default function TabView({ sidebar }: { sidebar?: ReactNode }) {
                 </Tooltip>
               </Typography>
               <Typography
-                sx={{ fontSize: '12px', color: 'var(--text-primary)', fontFamily: 'var(--font-mono)' }}
+                sx={{
+                  fontSize: '12px',
+                  color: 'var(--text-primary)',
+                  fontFamily: 'var(--font-mono)',
+                }}
               >
                 {formatCorePatterns(corePatterns)}
               </Typography>

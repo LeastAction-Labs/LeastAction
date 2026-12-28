@@ -25,3 +25,5 @@ class ValidateCodeblockRequest(BaseModel):
     item_type: str
     # The item's install script: packages it pip-installs count as importable.
     bashblock: dict[str, str] | None = None
+    # The action is marked `sync`, so its run() may return data.
+    sync: bool = False

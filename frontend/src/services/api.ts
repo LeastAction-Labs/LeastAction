@@ -126,7 +126,12 @@ function parseJsonSafe<T>(text: string): T | null {
 
 export async function httpJson<TResponse>(
   input: string,
-  init?: Omit<RequestInit, 'body'> & { method?: HttpMethod; body?: JsonRecord },
+  init?: Omit<RequestInit, 'body'> & {
+    method?: HttpMethod;
+    body?: JsonRecord;
+    /** Throw without showing a notification: the caller shows the error itself. */
+    quiet?: boolean;
+  },
 ): Promise<TResponse> {
   const method = init?.method || 'GET';
 
@@ -166,7 +171,7 @@ export async function httpJson<TResponse>(
     const message = extractErrorMessage(data, res);
     const errData =
       data && typeof data === 'object' ? (data as Record<string, unknown>) : undefined;
-    if (res.status !== 401 && !input.endsWith('/api/v1/admin/get/system')) {
+    if (!init?.quiet && res.status !== 401 && !input.endsWith('/api/v1/admin/get/system')) {
       notify.error({ ...errData, message, sessionId: sessionId ?? undefined });
     }
     throw new Error(message);

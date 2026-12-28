@@ -120,8 +120,11 @@ class ItemOrchestrator:
                     bashblock = getattr(item_model, "bashblock", None) or getattr(
                         existing_item, "bashblock", None
                     )
+                    sync = getattr(item_model, "sync", None)
+                    if sync is None:
+                        sync = getattr(existing_item, "sync", None)
                     result = self.codeblock_validator.validate(
-                        codeblock, item_model.item_type, bashblock=bashblock
+                        codeblock, item_model.item_type, bashblock=bashblock, sync=bool(sync)
                     )
                     if not result.valid:
                         raise UnprocessableEntityError(

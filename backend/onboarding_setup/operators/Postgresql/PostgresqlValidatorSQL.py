@@ -167,7 +167,9 @@ def main(payload, connection, task_object):
                     'severity': severity,
                     'passed': passed,
                     'display': display,
-                    'row_count': len(rows)
+                    'row_count': len(rows),
+                    'value': ', '.join(f'{k} = {v}' for k, v in list(condition_context.items())[-1:]),
+                    'expected': pass_condition
                 })
                 
             except Exception as e:
@@ -183,7 +185,8 @@ def main(payload, connection, task_object):
                     'severity': severity,
                     'passed': False,
                     'display': display,
-                    'error': str(e)
+                    'error': str(e),
+                    'expected': pass_condition
                 })
                 if severity in ['critical', 'warning']:
                     checks_failed += 1
@@ -213,8 +216,9 @@ def main(payload, connection, task_object):
             raise ValueError(f"Failed to insert report: {str(e)}")
         
         # Send HTML report to catalog API if parent_laui is provided
+        report_laui = None
         if output_parent_laui:
-            send_report_to_catalog(html_report, report_title, output_parent_laui, task_object)
+            report_laui = send_report_to_catalog(html_report, report_title, output_parent_laui, task_object)
         
         cursor.close()
 
@@ -224,7 +228,10 @@ def main(payload, connection, task_object):
             'checks_passed': checks_passed,
             'checks_failed': checks_failed,
             'output_table': output_table,
-            'catalog_saved': bool(output_parent_laui)
+            'catalog_saved': bool(output_parent_laui),
+            'message': f"{sum(r['passed'] for r in results)} of {checks_total} checks passed",
+            'checks': [to_check(r) for r in results],
+            'report_laui': report_laui
         }
 
         if failed_critical_names:
@@ -250,6 +257,19 @@ def main(payload, connection, task_object):
             'result': None,
             'error': error_msg
         }
+
+def to_check(result):
+    """One check in the output format that the project staging page shows."""
+    if result['passed']:
+        status = 'passed'
+    else:
+        status = 'failed' if result['severity'] == 'critical' else 'warning'
+    return {
+        'name': result['name'],
+        'status': status,
+        'value': result.get('error') or result.get('value'),
+        'expected': result.get('expected')
+    }
 
 def send_report_to_catalog(html_content, report_title, output_parent_laui, task_object):
     """
@@ -297,6 +317,7 @@ def send_report_to_catalog(html_content, report_title, output_parent_laui, task_
         
         if response.status_code in [200, 201]:
             log_info("task", "send_report_to_catalog", "catalog_upload_success", f"Successfully sent report to catalog: {report_name}")
+            return response.json().get('item_laui')
         else:
             log_error("task", "send_report_to_catalog", "catalog_api_error", f"Catalog API error {response.status_code}: {response.text}")
     
@@ -487,8 +508,14 @@ pass_condition: expression using column names from query result or row_count.
       "checks_passed": 3,
       "checks_failed": 1,
       "output_table": "validation_reports",
-      "catalog_saved": true
+      "catalog_saved": true,
+      "message": "3 of 4 checks passed",
+      "checks": [{"name": "No nulls", "status": "warning",
+                  "value": "null_count = 2", "expected": "null_count == 0"}],
+      "report_laui": "id of the report, when output_parent_laui is set"
     }
+
+message, checks and report_laui are shown on the project staging page (the Git tab).
 """
 
 description = """

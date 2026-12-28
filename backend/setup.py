@@ -526,8 +526,11 @@ def build_action_item(
         "bashblock": getattr(module, "bashblock", {}),
         "action_variables": getattr(module, "action_variables", {}),
         "connection": getattr(module, "connection", {}),
+        "sync": getattr(module, "sync", False),
         "parent_laui": parent_laui,
     }
+    if getattr(module, "output_format", None):
+        item["output_format"] = module.output_format
     if project_laui:
         item["project_laui"] = project_laui
     if account_laui:

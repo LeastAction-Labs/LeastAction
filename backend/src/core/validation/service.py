@@ -97,10 +97,15 @@ class CodeblockValidator:
         return names
 
     def validate(
-        self, codeblock: dict[str, str], item_type: str, bashblock: dict[str, str] | None = None
+        self,
+        codeblock: dict[str, str],
+        item_type: str,
+        bashblock: dict[str, str] | None = None,
+        sync: bool = False,
     ) -> ValidationResult:
         """``bashblock`` is the item's install script: packages it pip-installs are
-        accepted as imports even though the platform does not have them."""
+        accepted as imports even though the platform does not have them.
+        A ``sync`` action returns data to a page, so its run() may return any value."""
         preset = self._preset
         declared = declared_runtime_packages(bashblock)
         base_type = (item_type or "").split(".")[0]
@@ -164,7 +169,8 @@ class CodeblockValidator:
 
         if "main.py" in trees:
             errors += self._check_interface(trees["main.py"], base_type)
-            errors += self._check_return_types(trees["main.py"], base_type)
+            if not (sync and base_type == "action"):
+                errors += self._check_return_types(trees["main.py"], base_type)
 
         return ValidationResult(valid=len(errors) == 0, errors=errors, warnings=warnings)
 

@@ -306,7 +306,7 @@ def run(least_action_action_object, **kwargs):                 # only ONE positi
     return True   # actions are SYNC and return a bool (True = success, False = failure)
 ```
 
-Do **not** add extra positional params (e.g. `def run(obj, parent_laui, ...)`) — the executor passes only the action object positionally, so a required positional raises `run() missing 1 required positional argument: 'parent_laui'`. An **action** takes a **connection** (resolved from `connection_laui`) + `action_variables`, does the work **synchronously**, and returns **true/false** — the sync counterpart of the async operator/task. Codeblocks may not use `async def` or import `threading`; do sync HTTP with `requests`, and reuse platform work by calling an existing endpoint rather than re-implementing it.
+Do **not** add extra positional params (e.g. `def run(obj, parent_laui, ...)`) — the executor passes only the action object positionally, so a required positional raises `run() missing 1 required positional argument: 'parent_laui'`. An **action** takes a **connection** (resolved from `connection_laui`) + `action_variables`, does the work **synchronously**, and returns **true/false** — the sync counterpart of the async operator/task. Exception: an action with `sync: true` is called by a page through `POST /api/v1/action/sync` and may return any JSON; with `output_format: "run_status"` its result must match that format (see `08-cicd/02-project-staging-page.md`). Codeblocks may not use `async def` or import `threading`; do sync HTTP with `requests`, and reuse platform work by calling an existing endpoint rather than re-implementing it.
 
 ### Required fields by item type
 
@@ -1269,6 +1269,7 @@ A verdict is the last thing you produce, not the first. LeastAction is a whole p
 | Actions & lifecycle (pre/post/SLA, task-control, UI actions) | `04-concepts/06-action.md`, `05-building-pipelines/02-write-an-action.md`, `07-working-in-the-ui/02-ui-actions.md` |
 | Workflows & dependencies | `04-concepts/07-workflow.md`, `05-building-pipelines/03-task-dependencies.md` |
 | CI/CD & backfill (Git-to-task, UI or push) | `08-cicd/01-git-to-task.md` (backfill mechanics also in `01-getting-started/02-quickstart.md`; the `leastaction-pipelines-orchestration` usecase covers backfill-at-scale) |
+| Project staging page (beta/prod commits, pipeline runs, validations) | `08-cicd/02-project-staging-page.md`, `02-installation/06-dataform-integration.md` |
 | Asset catalog / CMS (reports, BI embeds, tables, custom types) | `07-working-in-the-ui/01-assets-and-reports.md` |
 | AI generation & no-lock-in, skills, agents, MCP | `06-ai/01-overview.md`, `06-ai/02-service-ai.md`, `06-ai/03-skills.md`, `06-ai/05-mcp.md`, `06-ai/04-usecases.md` |
 | Marketplace | `07-working-in-the-ui/03-marketplace.md`, `07-working-in-the-ui/03-marketplace.md`, `10-reference/api/11-marketplace.md` |

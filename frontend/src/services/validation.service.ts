@@ -27,10 +27,11 @@ export interface ValidationResult {
 export async function validateCodeblock(
   codeblock: Record<string, string>,
   itemType: string,
+  sync: boolean = false,
 ): Promise<ValidationResult> {
   return await httpJson<ValidationResult>(VALIDATE_URL, {
     method: 'POST',
-    body: { codeblock, item_type: itemType },
+    body: { codeblock, item_type: itemType, sync },
   });
 }
 

@@ -1,0 +1,129 @@
+# Copyright (c) 2026 LeastAction Labs, Inc.
+# This file is part of LeastAction and is licensed under the
+# LeastAction Sustainable Use License (see LICENSE.md) or, for files
+# marked EE, the LeastAction Enterprise Edition License (see LICENSE_EE.md).
+# Use of this file outside those terms is not permitted.
+import time
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from bson import ObjectId
+
+from src.common.exceptions import (
+    ActionTimeoutError,
+    AuthorizationError,
+    UnprocessableEntityError,
+)
+from src.core.task.action import sync_action_service
+from src.core.task.action.sync_action_service import SyncActionRequest, SyncActionService
+
+ACTION, CONNECTION, TASK = (str(ObjectId()) for _ in range(3))
+
+
+class Task(SimpleNamespace):
+    def model_dump(self, mode=None):
+        return {"name": self.name, "parent_laui": ObjectId(CONNECTION)}
+
+
+@pytest.fixture
+def items():
+    return {
+        ACTION: SimpleNamespace(
+            item_type="action",
+            name="Echo",
+            sync=True,
+            codeblock={"main.py": "def run(obj, **kwargs):\n    return {'obj': obj, **kwargs}"},
+        ),
+        CONNECTION: SimpleNamespace(
+            item_type="connection.git", name="github", content={"git_token": "t"}
+        ),
+        TASK: Task(item_type="task", name="orders"),
+    }
+
+
+@pytest.fixture
+def service(items, tmp_path, monkeypatch):
+    monkeypatch.setattr(sync_action_service, "get_user_laui", lambda: "viewer")
+    monkeypatch.setattr(sync_action_service, "get_current_token", lambda: "viewer-token")
+    catalog = SimpleNamespace(
+        find_item=AsyncMock(side_effect=lambda item_laui, include_deleted: items[str(item_laui)])
+    )
+    access = SimpleNamespace(check_item_view_access=AsyncMock())
+    return SyncActionService(catalog, access, timeout=5, action_dir=tmp_path)
+
+
+@pytest.mark.asyncio
+async def test_returns_the_result_and_runs_as_the_viewer(service, tmp_path):
+    result = await service.run(
+        SyncActionRequest(
+            item_laui=ACTION,
+            connection_laui=CONNECTION,
+            task_laui=TASK,
+            action_variables={"limit": 3},
+        )
+    )
+    assert result["limit"] == 3
+    assert result["obj"]["user_access_token"] == "viewer-token"
+    assert result["obj"]["connection"] == {"git_token": "t"}
+    assert result["obj"]["task"] == {"name": "orders", "parent_laui": CONNECTION, "laui": TASK}
+    checked = [call.args for call in service.access_reader.check_item_view_access.await_args_list]
+    assert checked == [(ACTION, "viewer"), (CONNECTION, "viewer"), (TASK, "viewer")]
+    assert not list(tmp_path.glob("*.py"))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sync", [False, None])
+async def test_only_marked_actions_run(service, items, sync):
+    items[ACTION].sync = sync
+    with pytest.raises(UnprocessableEntityError, match="cannot run directly"):
+        await service.run(SyncActionRequest(item_laui=ACTION))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("denied", [ACTION, CONNECTION, TASK])
+async def test_every_item_needs_view_access(service, denied):
+    async def check(laui, _):
+        if laui == denied:
+            raise AuthorizationError(message="Access denied")
+
+    service.access_reader.check_item_view_access = check
+    with pytest.raises(AuthorizationError):
+        await service.run(
+            SyncActionRequest(item_laui=ACTION, connection_laui=CONNECTION, task_laui=TASK)
+        )
+
+
+@pytest.mark.asyncio
+async def test_items_must_have_the_right_type(service):
+    with pytest.raises(UnprocessableEntityError):
+        await service.run(SyncActionRequest(item_laui=TASK))
+    with pytest.raises(UnprocessableEntityError):
+        await service.run(SyncActionRequest(item_laui=ACTION, connection_laui=TASK))
+
+
+@pytest.mark.asyncio
+async def test_slow_action_times_out(service, items):
+    items[ACTION].codeblock = {"main.py": "import time\ndef run(obj):\n    time.sleep(1)"}
+    service.timeout = 0.1
+    started = time.monotonic()
+    with pytest.raises(ActionTimeoutError):
+        await service.run(SyncActionRequest(item_laui=ACTION))
+    assert time.monotonic() - started < 0.9
+
+
+@pytest.mark.asyncio
+async def test_error_in_the_action_is_reported(service, items):
+    items[ACTION].codeblock = {"main.py": "def run(obj):\n    raise ValueError('no such table')"}
+    with pytest.raises(UnprocessableEntityError) as error:
+        await service.run(SyncActionRequest(item_laui=ACTION))
+    assert error.value.message == "no such table"
+
+
+@pytest.mark.asyncio
+async def test_a_promised_format_is_enforced(service, items):
+    items[ACTION].output_format = "run_status"
+    with pytest.raises(UnprocessableEntityError, match="did not return the run_status format"):
+        await service.run(SyncActionRequest(item_laui=ACTION))
+    items[ACTION].codeblock = {"main.py": "def run(obj):\n    return {'runs': []}"}
+    assert (await service.run(SyncActionRequest(item_laui=ACTION)))["step_label"] == "steps"

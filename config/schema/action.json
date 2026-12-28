@@ -142,6 +142,27 @@
             }
         },
         {
+            "name": "output_format",
+            "datatype": "enum",
+            "required": false,
+            "enum_values": ["run_status"],
+            "description": "The format a sync action promises to return. The API refuses a result that does not match it.",
+            "tab": {
+                "name": "Metadata",
+                "order": 8
+            }
+        },
+        {
+            "name": "sync",
+            "datatype": "boolean",
+            "required": false,
+            "description": "True if the action may run directly in the API (POST /api/v1/action/sync) and return its result to the page.",
+            "tab": {
+                "name": "Metadata",
+                "order": 7
+            }
+        },
+        {
             "name": "marketplace_laui",
             "datatype": "string",
             "required": false,
