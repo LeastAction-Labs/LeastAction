@@ -92,7 +92,9 @@ class CatalogClient:
                     "get_by_pk": True,
                 },
                 "pagination": {},
-                "projection": {"include": ["name", "parent_laui", "state", "deleted_at"]},
+                "projection": {
+                    "include": ["name", "parent_laui", "state", "deleted_at", "start_date"]
+                },
             },
         )
         items = data.get("items", [])

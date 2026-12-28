@@ -17,7 +17,7 @@ ACTIONS = [
     "LeastActionLabs/LeastActionGitRunDetails",
     "LeastActionLabs/LeastActionGitStagingStart",
     "LeastActionLabs/LeastActionCheckRunStep",
-    "Google/DataformRunStatus",
+    "Google/GCPDataformRunStatus",
 ]
 
 
@@ -41,7 +41,7 @@ def test_only_sync_actions_may_return_data():
     "path",
     [
         "LeastActionLabs/LeastActionGitMonitor.py",
-        "Google/BigQueryValidatorSQL.py",
+        "Google/GCPBigQueryValidatorSQL.py",
         "Postgresql/PostgresqlValidatorSQL.py",
     ],
 )
@@ -67,7 +67,7 @@ class FakeBigQuery:
 
 
 def bigquery_operator():
-    module = runpy.run_path(str(ROOT / "operators/Google/BigQueryValidatorSQL.py"))
+    module = runpy.run_path(str(ROOT / "operators/Google/GCPBigQueryValidatorSQL.py"))
     code = {}
     exec(module["codeblock"]["main.py"], code)
     return code

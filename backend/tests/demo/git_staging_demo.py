@@ -346,7 +346,7 @@ def set_up(app):
                 "connection": git_connection,
                 "connections": {"warehouse": warehouse},
             },
-            "run_status": {"action": "DataformRunStatus", "connection": dataform},
+            "run_status": {"action": "GCPDataformRunStatus", "connection": dataform},
         }
         variables = {"project_laui": project, "stage": stage, "settings": settings}
         result = app.post("/action/sync", item_laui=start, action_variables=variables)["result"]

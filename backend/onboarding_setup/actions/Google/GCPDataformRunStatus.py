@@ -151,17 +151,17 @@ prompt = (
     "in the run_status format for the project staging page. It only reads."
 )
 
-install_docs = """# DataformRunStatus — Install Guide
+install_docs = """# GCPDataformRunStatus — Install Guide
 
 No extra packages. Use a Dataform connection whose service account has the role Dataform Viewer.
 """
 
-guide_docs = """# DataformRunStatus — Action Guide
+guide_docs = """# GCPDataformRunStatus — Action Guide
 
 Reports a stage's Dataform runs to the project's Git tab. Name it in the stage's settings:
 
     "run_status": {
-      "action": "DataformRunStatus",
+      "action": "GCPDataformRunStatus",
       "connection": "dataform_beta",
       "variables": {"workflow_config": "daily"}
     }

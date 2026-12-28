@@ -33,7 +33,7 @@ action_variables = {
                 "warehouse": "warehouse_beta"
             }
         },
-        "run_status": {"action": "DataformRunStatus", "connection": "dataform_beta", "variables": {}},
+        "run_status": {"action": "GCPDataformRunStatus", "connection": "dataform_beta", "variables": {}},
         "parameters": {
             "dataset": "shop_beta"
         }
@@ -75,7 +75,7 @@ The Start button on the project's Git tab calls it. It is safe to repeat: existi
             "warehouse": "warehouse_beta"
           }
         },
-        "run_status": {"action": "DataformRunStatus", "connection": "dataform_beta", "variables": {}},
+        "run_status": {"action": "GCPDataformRunStatus", "connection": "dataform_beta", "variables": {}},
         "parameters": {
           "dataset": "shop_beta"
         }

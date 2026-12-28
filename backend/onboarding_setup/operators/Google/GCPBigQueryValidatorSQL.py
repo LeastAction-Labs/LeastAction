@@ -214,7 +214,7 @@ prompt = (
     "to a report folder to save an HTML report."
 )
 
-install_docs = """# BigQueryValidatorSQL — Install Guide
+install_docs = """# GCPBigQueryValidatorSQL — Install Guide
 
     pip install google-cloud-bigquery
 
@@ -224,7 +224,7 @@ datasets to check. Paste its JSON key into service_account_json.
 maximum_bytes_billed is optional. BigQuery refuses a check that would read more.
 """
 
-guide_docs = """# BigQueryValidatorSQL — Operator Guide
+guide_docs = """# GCPBigQueryValidatorSQL — Operator Guide
 
 Runs SQL checks against BigQuery, saves an HTML report and returns the output format that the
 project staging page shows.

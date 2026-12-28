@@ -30,7 +30,7 @@ CONFIG = {
 def header(**changes):
     meta = {
         "name": "orders_check",
-        "operator_name": "BigQueryValidatorSQL",
+        "operator_name": "GCPBigQueryValidatorSQL",
         "connection_name": "warehouse",
         "actions": {
             "pre_actions": [
@@ -78,7 +78,7 @@ def catalog():
     fake.add("config", "beta_stage", "validations", content=CONFIG)
     for name in ("github", "bq_beta", "alerts_beta"):
         fake.add("connection.x", name, "connections", laui=name, content={})
-    fake.add("operator.bigquery", "BigQueryValidatorSQL", "operators", laui="operator")
+    fake.add("operator.bigquery", "GCPBigQueryValidatorSQL", "operators", laui="operator")
     fake.add("action", "LeastActionCheckRunStep", "actions", laui="action")
     return fake
 
@@ -135,7 +135,8 @@ def test_only_changed_files_are_saved(catalog):
     check(catalog, "sha2", files)
     (saved,) = task_saves(catalog)
     assert saved["name"] == "items_check"
-    assert "start_date" not in saved
+    # The API refuses a scheduled task without one.
+    assert saved["start_date"] == "2026-05-02T04:00:00+00:00"
     entries = state(catalog)["files"]
     assert entries["validations/orders.sql"]["commit"] == "sha1"
     assert entries["validations/items.sql"]["commit"] == "sha2"

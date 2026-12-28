@@ -23,13 +23,13 @@ Create one connection for each stage, for example `dataform_beta` and `dataform_
 
 ## **3. Start the stage**
 
-On the project's **Git** tab select **Start**. Choose `DataformRunStatus` as the run status action and the stage's connection.
+On the project's **Git** tab select **Start**. Choose `GCPDataformRunStatus` as the run status action and the stage's connection.
 
 If the repository has more than one scheduled workflow configuration, name the one to follow in the stage's config (`beta_stage`):
 
 ```json
 "run_status": {
-  "action": "DataformRunStatus",
+  "action": "GCPDataformRunStatus",
   "connection": "dataform_beta",
   "variables": { "workflow_config": "daily" }
 }
@@ -37,13 +37,13 @@ If the repository has more than one scheduled workflow configuration, name the o
 
 ## **4. Validate BigQuery tables**
 
-`BigQueryValidatorSQL` runs SQL checks and saves a report. Its service account needs **BigQuery Job User** on the project and **BigQuery Data Viewer** on the datasets.
+`GCPBigQueryValidatorSQL` runs SQL checks and saves a report. Its service account needs **BigQuery Job User** on the project and **BigQuery Data Viewer** on the datasets.
 
 ```sql
 /*
 {
   "name": "orders_check",
-  "operator_name": "BigQueryValidatorSQL",
+  "operator_name": "GCPBigQueryValidatorSQL",
   "connection_name": "warehouse",
   "actions": {
     "pre_actions": [

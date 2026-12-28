@@ -12,7 +12,7 @@ import pytest
 
 from src.core.task.action.output_formats import check_output
 
-FILE = Path(__file__).parents[3] / "onboarding_setup/actions/Google/DataformRunStatus.py"
+FILE = Path(__file__).parents[3] / "onboarding_setup/actions/Google/GCPDataformRunStatus.py"
 REPOSITORY = "projects/shop-beta/locations/us-central1/repositories/shop"
 A, C = "a" * 40, "c" * 40
 CONFIG = {
@@ -106,7 +106,9 @@ def run(answers=ANSWERS, connection=None, status_code=200, **variables):
 
 @pytest.mark.parametrize("workflow_config", ["", "daily"])
 def test_result_matches_the_format(workflow_config):
-    status = check_output("run_status", run(workflow_config=workflow_config), "DataformRunStatus")
+    status = check_output(
+        "run_status", run(workflow_config=workflow_config), "GCPDataformRunStatus"
+    )
     assert status["released_commit"] == C
     assert status["schedule"]["time_zone"] == "Europe/Berlin"
     assert status["schedule"]["next_run"]

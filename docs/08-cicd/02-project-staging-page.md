@@ -10,15 +10,80 @@ You need:
 
 - One Git repository with one branch for beta and one for prod.
 - A Git connection with read access to it.
-- Optional: a **run status action** for your service. `DataformRunStatus` is included; see [Dataform integration](../02-installation/06-dataform-integration.md). For another service, see [Connect another service](#connect-another-service).
+- Optional: a **run status action** for your service. `GCPDataformRunStatus` is included; see [Dataform integration](../02-installation/06-dataform-integration.md). For another service, see [Connect another service](#connect-another-service).
 
 To try the page with sample data, without a pipeline, see [Test it with sample data](../../backend/src/core/staging/README.md#test-it-with-sample-data).
 
 ---
 
+## **How It Works**
+
+**When you open the Git tab.** The two calls marked 1 run together. The run status action needs the stage settings that `LeastActionGitRunDetails` returns, so it comes after.
+
+```mermaid
+flowchart LR
+  page["Git tab"]
+  page -->|1| status["LeastActionGitStatus"]
+  page -->|1| details["LeastActionGitRunDetails"]
+  page -->|2| run["Run status action<br/>named in the stage's settings,<br/>such as GCPDataformRunStatus"]
+  status --> git[("Git repository")]
+  details --> la[("LeastAction catalog<br/>and task history")]
+  run --> service[("Your service:<br/>Dataform, dbt, Airflow, ...")]
+```
+
+**In the background.** This keeps running while nobody looks at the page.
+
+```mermaid
+flowchart TB
+  start["Start button"] --> starter["LeastActionGitStagingStart"]
+  starter -->|creates| monitor["Task beta_git_monitor<br/>operator LeastActionGitMonitor<br/>every 5 minutes"]
+  monitor -->|reads files from| repo[("Git repository")]
+  monitor -->|creates and updates| task["Validation tasks"]
+  task -->|before each run| check["LeastActionCheckRunStep"]
+  check -->|asks if the step is done| runs["Run status action<br/>of the stage"]
+  task -->|when the step is done| operator["The validation's operator,<br/>such as GCPBigQueryValidatorSQL"]
+```
+
+### **What calls what**
+
+| When | Called | What it does | Where its name is set |
+|---|---|---|---|
+| The page opens, or you select **Refresh** | `LeastActionGitStatus` | Reads commits, and which of them are on prod | Fixed |
+| The same | `LeastActionGitRunDetails` | Reads the stage settings, the validations and their results | Fixed |
+| After that, once for each stage | The run status action | Reads the latest runs of your pipeline from the service | `run_status.action` in the stage settings |
+| You select **Start** | `LeastActionGitStagingStart` | Creates the stage's folders, settings and monitor task | Fixed |
+| Every 5 minutes, or you select **Sync now** | `LeastActionGitMonitor` | Creates and updates validation tasks from the files in Git | Fixed |
+| Before a validation runs | `LeastActionCheckRunStep` | Waits until the pipeline has completed the step | `pre_actions` in the validation file |
+| A validation runs, or you select **Rerun** | The validation's operator | Checks the data | `operator_name` in the validation file |
+
+The fixed ones only work with Git and LeastAction itself, so they are the same for every service. The service is chosen for each stage of each project: one project can show Dataform and another dbt.
+
+Opening the page only reads. It never starts a pipeline run or a validation.
+
+### **What is prebuilt**
+
+Setup adds these to the catalog. Every project can use them.
+
+| Item | Type | Works with |
+|---|---|---|
+| `LeastActionGitStatus`, `LeastActionGitRunDetails`, `LeastActionGitStagingStart` | Actions | Every service |
+| `LeastActionCheckRunStep` | Action | Every service |
+| `LeastActionGitMonitor` | Operator | Every service |
+| `GithubToken` | Connection | Git repositories |
+| `GCPDataformRunStatus` | Run status action | Dataform |
+| `Dataform` | Connection | Dataform |
+| `GCPBigQueryValidatorSQL` | Operator for validations | BigQuery |
+| `PostgresqlValidatorSQL` | Operator for validations | PostgreSQL |
+
+There is no prebuilt run status action for dbt, Airflow or other services yet. [Write one](#connect-another-service) and name it in the stage settings.
+
+You provide the repository, the connections with your logins, and the validation files.
+
+---
+
 ## **Start a Stage**
 
-Open the project, select the **Git** tab and select **Start** in the Beta or Prod column. You need edit access to the project.
+Open the project, select the **Git** tab and select **Start** in the Beta or Prod box. You need edit access to the project.
 
 | Field | What to enter |
 |---|---|
@@ -41,7 +106,7 @@ The prod stage has the same items, named `prod_…`.
 
 ### **Stage settings**
 
-Edit the `beta_stage` config to change them later:
+To change them later, for example to use another run status action, select **Settings** in the stage's box on the Git tab, then **Edit**. This opens the `beta_stage` config:
 
 ```json
 {
@@ -54,7 +119,7 @@ Edit the `beta_stage` config to change them later:
     "connections": { "warehouse": "bigquery_beta" }
   },
   "run_status": {
-    "action": "DataformRunStatus",
+    "action": "GCPDataformRunStatus",
     "connection": "dataform_beta",
     "variables": { "workflow_config": "daily" }
   },
@@ -161,7 +226,7 @@ The page shows the output of any operator. To show checks and a report, return t
 - `report_laui` is the id of a catalog item, such as an HTML report. Links must start with `https://`.
 - `status` decides whether the validation passed. The checks only explain it.
 
-`PostgresqlValidatorSQL` and `BigQueryValidatorSQL` return this format.
+`PostgresqlValidatorSQL` and `GCPBigQueryValidatorSQL` return this format.
 
 ---
 

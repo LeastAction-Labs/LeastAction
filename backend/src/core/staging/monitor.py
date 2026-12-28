@@ -259,7 +259,10 @@ def save_task(
     if frequency != "ADHOC":
         if meta.get("start_date"):
             body["start_date"] = meta["start_date"]
-        elif not existing:
+        elif existing and existing.get("start_date"):
+            # The API asks for it on every save. The task's next date does not change.
+            body["start_date"] = existing["start_date"]
+        else:
             # The latest slot, so a new validation can check today's run at once.
             body["start_date"] = previous_run(frequency, now).isoformat()
     return catalog.save(body), False

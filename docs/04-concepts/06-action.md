@@ -85,7 +85,7 @@ Sync Actions return data to a page while the user waits. They run in the API, no
 **Examples:**
 
 * **LeastActionGitStatus** \- Latest commits for the [project staging page](../08-cicd/02-project-staging-page.md)
-* **DataformRunStatus** \- Latest pipeline runs for the same page
+* **GCPDataformRunStatus** \- Latest pipeline runs for the same page
 
 **Characteristics:**
 

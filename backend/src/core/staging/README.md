@@ -50,7 +50,7 @@ the branch every 5 minutes and creates or updates the validation tasks.
 | `../task/action/output_formats.py` | The `run_status` format |
 | `../task/action/sync_action_service.py` | Runs sync actions |
 
-Dataform itself is only in `onboarding_setup/actions/Google/DataformRunStatus.py`.
+Dataform itself is only in `onboarding_setup/actions/Google/GCPDataformRunStatus.py`.
 
 ## Test it with sample data
 

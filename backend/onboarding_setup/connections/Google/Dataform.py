@@ -26,7 +26,7 @@ Create one connection for beta and one for prod.
 
 guide_docs = """# Dataform — Connection Guide
 
-Used by the DataformRunStatus action, which only reads.
+Used by the GCPDataformRunStatus action, which only reads.
 """
 
 description = "Read-only access to a Dataform repository."
