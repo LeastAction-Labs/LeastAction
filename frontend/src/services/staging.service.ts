@@ -35,7 +35,7 @@ interface NamedItem {
 const actionLauis = new Map<string, Promise<string>>();
 
 /** The project's own copy of an action if it has one, otherwise the installed one. */
-async function findAction(name: string, projectLaui: string): Promise<string> {
+export async function findAction(name: string, projectLaui: string): Promise<string> {
   const data = (await searchCatalogItems('action', false, {
     filters: { name },
     projection: ['name', 'project_laui'],
@@ -157,7 +157,6 @@ export interface StageSettings {
 }
 
 export interface StartResult {
-  error?: string;
   warnings?: string[];
 }
 

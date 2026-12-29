@@ -14,7 +14,7 @@ Execute an action. Can either execute an existing action by LAUI or create and e
 **Router-Level Authorization**: This endpoint validates access permissions **before** reaching the service layer using FastAPI dependencies.
 
 **Permission Checks**:
-- If `item_laui` is provided (running existing action): User must have **own** permission on the action
+- If `item_laui` is provided (running existing action): User must have **view** permission on the action, and on `connection_laui` (if provided)
 - If creating a new action:
   - User must have **edit** permission on `parent_laui`
   - User must have **view** permission on `connection_laui` (if provided)
@@ -213,6 +213,16 @@ An action with the format `run_details` lists the jobs of one pipeline run, whic
 | 403 | You may not view the action, the connection or the task |
 | 404 | An item does not exist |
 | 422 | The action is not marked `sync`, it failed, or its result does not match its `output_format` |
+
+If the action raises an exception, `message` is the text of that exception. `session_id` is the id under which the call was logged. To choose it yourself, send it in the header `X-Session-ID`.
+
+```json
+{
+  "message": "No connection named 'dataform_betta' that you can view",
+  "detail": "StartError in action 'LeastActionGitStagingStart'",
+  "session_id": "4eab052c-2a54-4e80-96f9-5fb1a1747028"
+}
+```
 | 504 | The action took longer than 20 seconds |
 
 ---

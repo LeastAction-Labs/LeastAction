@@ -34,7 +34,7 @@ Create and/or run a task. This endpoint has **dual behavior**:
 - If creating a new task:
   - User must have **edit** permission on `parent_laui`
   - User must have **view** permission on `operator_laui`, `connection_laui`, `payload_laui` (if provided)
-  - User must have **view** permission on all action LAUIs referenced in the `actions` field
+  - User must have **view** permission on all actions referenced in the `actions` field, and on their connections
 
 **Why It Matters**: This is the **only** way to create task items. The generic `/api/v1/catalog/create` endpoint explicitly blocks `task` item types, ensuring all task creation flows through this controlled endpoint with proper permission validation.
 

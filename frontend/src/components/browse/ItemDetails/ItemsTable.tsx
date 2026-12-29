@@ -56,6 +56,7 @@ import _ from 'lodash';
 import BulkPublishUsecaseModal from '@/components/browse/modals/BulkPublishUsecaseModal';
 import LAMarketplaceIcon from '@/components/marketplace/LAMarketplaceIcon/LAMarketplaceIcon';
 import { Chip } from '@/components/ui';
+import EmptyState from '@/components/ui/EmptyState';
 import {
   BUTTON_SIZES,
   COLORS,
@@ -85,6 +86,7 @@ import {
   getProjectionFieldsConfig,
   getSchemaUiPreviewFields,
 } from '@/services/schema.service';
+import { findAction } from '@/services/staging.service';
 import { cancelTask, runTask, runTasks } from '@/services/task.service';
 import { getIconComponent } from '@/utils/iconMapping';
 import { formatDateValue as formatDateValueUtil, getTimeZoneLabel } from '@/utils/timeFormat';
@@ -93,7 +95,6 @@ import { QuickSearch } from '../../ui';
 import { groupTasksByDependency } from '../Flows/WorkflowDiagram';
 import Pagination from '../Pagination';
 import type { CatalogItem } from '../types';
-import EmptyState from '@/components/ui/EmptyState';
 import RecentRunsStrip from './RecentRunsStrip';
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100];
@@ -766,7 +767,7 @@ export default function ItemsTable({
 
   const { showRunAction, setRunActionModalData, setShowRunAction, attachedActions } =
     useActionContext();
-  const { showSuccess } = useNotification();
+  const { showSuccess, showError } = useNotification();
 
   const isMarketplaceCatalog = catalogType === CatalogType.MARKETPLACE;
 
@@ -1153,9 +1154,11 @@ export default function ItemsTable({
     const searchResult = await searchCatalogItems('action', false, {
       filters: { name: uiAction },
     });
-    if (searchResult.items && searchResult.items.length > 0) {
-      const actionLaui = searchResult.items[0].laui;
-      const actionVariables = searchResult.items[0].action_variables;
+    // The search also finds names that only contain this one.
+    const action = searchResult.items?.find((item: CatalogItem) => item.name === uiAction);
+    if (action) {
+      const actionLaui = action.laui;
+      const actionVariables = action.action_variables;
 
       // Map metadata values to action_variables based on matching property names
       Object.keys(metadata).forEach((key) => {
@@ -1278,28 +1281,30 @@ export default function ItemsTable({
         //console.log('Selected tasks run successfully');
       } else {
         const taskDetails = await getCatalogItemById(selectedTasks[0]);
-        // Search for the action by name
-        const searchResult = await searchCatalogItems('action', false, {
-          filters: {
-            name: selectedTaskControlAction,
-            account_laui: taskDetails.account_laui as string,
-            project_laui: taskDetails.project_laui as string,
-            get_by_pk: true,
-          },
-        });
-
-        if (searchResult.items && searchResult.items.length > 0) {
-          const actionLaui = searchResult.items[0].laui;
-
-          // Call runAction with action_laui and task_lauis
-          await runAction({
-            item_laui: actionLaui,
-            action_variables: { task_lauis: selectedTasks },
-          });
-          showSuccess(`Action ${selectedTaskControlAction} ran`);
-        } else {
-          console.error(`Action ${selectedTaskControlAction} not found`);
+        let actionLaui: string;
+        try {
+          actionLaui = await findAction(
+            selectedTaskControlAction,
+            taskDetails.project_laui as string,
+          );
+        } catch (error) {
+          showError(error instanceof Error ? error.message : 'The action could not be found');
+          return;
         }
+        const actionVariables = { task_lauis: selectedTasks };
+        const sessionId = crypto.randomUUID();
+        const run = runAction(
+          { item_laui: actionLaui, action_variables: actionVariables },
+          sessionId,
+        );
+        setRunActionModalData({
+          isOpen: true,
+          actionLaui,
+          actionVariables,
+          mode: RunActionModalMode.RUN,
+          started: { sessionId, run },
+        });
+        await run;
       }
 
       // Clear selection

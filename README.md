@@ -220,7 +220,7 @@ It reads the same `.env` as the Compose path. See [deploy/README.md](deploy/READ
 
 ## Documentation
 
-All product documentation lives in [`docs/`](docs/). Start here:
+All product documentation lives in [`docs/`](docs/). For contributors, [`decisions/`](decisions/) records why the code is the way it is. Start here:
 
 - [Getting Started](docs/01-getting-started/02-quickstart.md) — core concepts, your first task in under 20 minutes
 - [Concepts](docs/04-concepts/) — connections, operators, actions, config, workflows, CI/CD, monitoring

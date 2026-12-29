@@ -10,11 +10,17 @@ from unittest.mock import AsyncMock
 import pytest
 from bson import ObjectId
 
+from src.common.context_vars.session_context import (
+    get_action_context,
+    session_id_context,
+)
 from src.common.exceptions import (
     ActionTimeoutError,
     AuthorizationError,
     UnprocessableEntityError,
 )
+from src.common.logger.logger import LoggerManager
+from src.common.logger import logger as logger_module
 from src.core.task.action import job_copies, sync_action_service
 from src.core.task.action.job_copies import JobCopies
 from src.core.task.action.sync_action_service import SyncActionRequest, SyncActionService
@@ -45,7 +51,14 @@ def items():
 
 
 @pytest.fixture
-def service(items, tmp_path, monkeypatch):
+def logs(tmp_path, monkeypatch):
+    manager = LoggerManager(SimpleNamespace(logs_dir=tmp_path / "logs"))
+    monkeypatch.setattr(logger_module, "_global_logger_manager", manager)
+    return tmp_path / "logs"
+
+
+@pytest.fixture
+def service(items, tmp_path, monkeypatch, logs):
     monkeypatch.setattr(sync_action_service, "get_user_laui", lambda: "viewer")
     monkeypatch.setattr(sync_action_service, "get_current_token", lambda: "viewer-token")
     catalog = SimpleNamespace(
@@ -120,6 +133,29 @@ async def test_error_in_the_action_is_reported(service, items):
     with pytest.raises(UnprocessableEntityError) as error:
         await service.run(SyncActionRequest(item_laui=ACTION))
     assert error.value.message == "no such table"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fails", [False, True])
+async def test_the_log_is_where_the_log_viewer_looks(service, items, logs, fails):
+    line = "raise ValueError('no such table')" if fails else "return True"
+    code = "from src.common.logger.logger import log_info\n"
+    code += f"def run(obj):\n    log_info('action', 'run', 's', 'my line')\n    {line}"
+    items[ACTION].codeblock = {"main.py": code}
+    token = session_id_context.set("the-session")
+    try:
+        await service.run(SyncActionRequest(item_laui=ACTION))
+    except UnprocessableEntityError:
+        assert fails
+    finally:
+        session_id_context.reset(token)
+    [file] = logs.rglob("Echo.log")
+    folder = "task_laui=no-task-laui/session_id=the-session/category=ACTION/Echo.log"
+    assert str(file).endswith(folder)
+    text = file.read_text()
+    assert "my line" in text
+    assert ("no such table" in text, "Finished in" in text) == (fails, not fails)
+    assert get_action_context() == {}
 
 
 @pytest.mark.asyncio

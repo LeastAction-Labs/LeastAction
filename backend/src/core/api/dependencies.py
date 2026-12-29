@@ -19,6 +19,11 @@ async def validate_access_for_create_run(
             await access_reader.check_item_edit_access(request.item_laui, get_user_laui())
             return request
         await access_reader.check_item_view_access(request.item_laui, get_user_laui())
+        # The action gets the content of the connection, so seeing the action is not enough.
+        if getattr(request, "connection_laui", None):
+            await access_reader.check_item_view_access(
+                str(request.connection_laui), get_user_laui()
+            )
         return request
 
     keys = ["operator_laui", "connection_laui", "payload_laui"] if task_api else ["connection_laui"]
@@ -44,6 +49,8 @@ async def validate_access_for_create_run(
         ]:
             for action in action_list:
                 item_lauis_with_permissions.append((action.laui, Permission.VIEW))
+                if action.connection_laui:
+                    item_lauis_with_permissions.append((action.connection_laui, Permission.VIEW))
 
     item_access = await access_reader.batch_check_permissions_aliter(
         item_lauis_with_permissions=item_lauis_with_permissions,

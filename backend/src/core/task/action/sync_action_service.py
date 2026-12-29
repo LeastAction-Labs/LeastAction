@@ -18,6 +18,8 @@ import inspect
 import json
 import sys
 import tempfile
+import time
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -28,9 +30,14 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from pydantic_mongo import PydanticObjectId
 
-from src.common.context_vars.session_context import get_session_id
+from src.common.context_vars.session_context import (
+    get_session_id,
+    set_action_context,
+    set_logger_context,
+)
 from src.common.context_vars.user_context import get_current_token, get_user_laui
 from src.common.exceptions import ActionTimeoutError, LAException, UnprocessableEntityError
+from src.common.logger.logger import log_error, log_info
 from src.core.api.utils import convert_objectid_to_str
 from src.core.catalog.service import CatalogService
 from src.core.celery.utils import create_module_from_codeblock, load_module
@@ -208,8 +215,15 @@ class SyncActionService:
         action_object: dict[str, Any],
         action_variables: dict[str, Any],
     ) -> Any:
+        # Runs in a copy of the request's context, so this does not reach other requests. The log
+        # viewer finds an action's log by session id, in the folder that a worker uses as well.
+        task_laui = action_object["task"].get("laui") or "no-task-laui"
+        set_logger_context({"task_laui": task_laui})
+        set_action_context({"name": action_object["name"], "action_type": None})
         files: list[Path] = []
         module = None
+        started = time.monotonic()
+        log_info("action", "SyncActionService", "started", "Running in the API, without a worker")
         try:
             files = create_module_from_codeblock(codeblock, self.action_dir, session_id)
             module = load_module(files[0])
@@ -218,7 +232,13 @@ class SyncActionService:
                 raise UnprocessableEntityError(
                     message="Action cannot run", detail="The action needs a synchronous run()."
                 )
-            return run(action_object, **action_variables)
+            result = run(action_object, **action_variables)
+            seconds = time.monotonic() - started
+            log_info("action", "SyncActionService", "finished", f"Finished in {seconds:.1f} s")
+            return result
+        except Exception as e:
+            log_error("action", "SyncActionService", "failed", f"{e}\n{traceback.format_exc()}")
+            raise
         finally:
             if module is not None:
                 sys.modules.pop(module.__name__, None)

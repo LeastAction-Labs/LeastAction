@@ -39,13 +39,15 @@ Any variables defined here become form defaults. Users can override them before 
 2. The action button appears in the item's action bar
 3. Click the button — a form opens with the action's fields pre-filled from config defaults
 4. Fill in or adjust any fields
-5. Click **Run** — execution result (true/false) and logs are shown immediately
+5. Click **Run** — the result and the logs are shown in the same window
+
+The action runs with your own permissions, whoever wrote it. An action marked `sync` runs directly and shows the data it returned. Any other action runs on a worker and shows whether it worked.
 
 ---
 
 ## Task Control Actions
 
-Task control actions appear as buttons on tasks in the task list or task detail view. They control task state (run, rerun, cancel, skip).
+Task control actions appear as buttons on tasks in the task list or task detail view. They control task state (run, rerun, cancel, skip). The result and the logs open when you run one on the selected tasks.
 
 ### Attaching Task Control Actions
 
