@@ -354,11 +354,24 @@ export async function getSupportedTypes(itemType: string): Promise<{
   }
 }
 
+const BOOTSTRAP_RETRY_MS = [100, 200, 400, 800, 1500];
+
+/**
+ * Create the standard folders in a project that was just created. The owner of a new item is saved
+ * in the background, so the first request can be refused: try again for about 3 seconds.
+ * Errors are thrown without a notification.
+ */
 export async function bootstrapProject(projectLaui: string): Promise<any> {
-  return await httpJson<any>(
-    `${CORE_BACKEND_URL}/api/v1/catalog/bootstrap?project_laui=${encodeURIComponent(projectLaui)}`,
-    { method: 'POST' },
-  );
+  const url = `${CORE_BACKEND_URL}/api/v1/catalog/bootstrap?project_laui=${encodeURIComponent(projectLaui)}`;
+  for (const wait of BOOTSTRAP_RETRY_MS) {
+    try {
+      return await httpJson<any>(url, { method: 'POST', quiet: true });
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== 'Access denied') throw error;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+  return await httpJson<any>(url, { method: 'POST', quiet: true });
 }
 
 export async function restoreItem(itemLaui: string, marketplace: boolean = false): Promise<any> {
