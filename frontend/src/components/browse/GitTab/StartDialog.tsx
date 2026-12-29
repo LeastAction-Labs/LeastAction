@@ -75,8 +75,7 @@ export default function StartDialog({ projectLaui, stage, other, onClose, onStar
         },
         run_status: { action: values.runAction, connection: values.runConnection },
       });
-      if (result.error) setError(result.error);
-      else onStarted(result.warnings ?? []);
+      onStarted(result.warnings ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The stage could not be started');
     } finally {

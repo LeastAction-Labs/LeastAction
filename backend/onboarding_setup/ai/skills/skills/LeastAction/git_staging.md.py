@@ -125,8 +125,10 @@ Give the user a file for the validations folder of the branch (`settings.folder_
                  "connection": "GithubToken", "connections": {"warehouse": "<connection name>"}},
          "run_status": {"action": "...", "connection": "<connection name>", "variables": {}}}}
 
-4. `run_action` does not return the reason if it could not start. Check with `get_git_staging_status` that
-   `started` is true, and that `run_error` and `monitor.last_error` are empty.
+4. If `result` is false, it did not start. The reason is in the action's log: find
+   `LeastActionGitStagingStart.log` with `list_session_log_files(session_id=<session_id>)` and read its `path`
+   with `read_log_file`. If `result` is true, check with `get_git_staging_status` that `started` is true, and
+   that `run_error` and `monitor.last_error` are empty.
 
 It is safe to repeat: existing items are kept, so it does not change settings. To change them, edit the config
 `<stage>_stage` (`settings.config_laui`).

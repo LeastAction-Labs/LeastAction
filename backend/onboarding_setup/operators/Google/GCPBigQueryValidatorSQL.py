@@ -20,6 +20,7 @@ from google.cloud import bigquery
 from google.oauth2 import service_account
 
 from src.common.logger.logger import log_error, log_info
+from src.core.dataplane.executors import _BQ_SYNONYMS, _pick
 from src.core.staging.catalog import CatalogClient
 
 COMPARE = {
@@ -30,18 +31,18 @@ MAX_ROWS = 1000
 
 
 def initialize(task):
+    """Reads the field names that inspect_data reads, so one connection works for both."""
     settings = task.get("connection") or {}
-    info = settings.get("service_account_json")
     options = {
-        "project": settings.get("project_id") or None,
-        "location": settings.get("location") or None,
+        "project": _pick(settings, "project", _BQ_SYNONYMS) or None,
+        "location": _pick(settings, "location", _BQ_SYNONYMS) or None,
     }
+    info = _pick(settings, "credentials", _BQ_SYNONYMS) or settings.get("service_account_json")
     if info:
         info = json.loads(info) if isinstance(info, str) else info
         options["credentials"] = service_account.Credentials.from_service_account_info(info)
         options["project"] = options["project"] or info.get("project_id")
-    elif not settings.get("use_application_default"):
-        raise ValueError("The BigQuery connection has no service_account_json")
+    # Without a key, Google's default login of the machine is used.
     return bigquery.Client(**options)
 
 
@@ -184,7 +185,7 @@ def finish(task, conn, completion, run_details):
 }
 
 connection = {
-    "service_account_json": "",
+    "credentials_json": "",
     "project_id": "my-gcp-project",
     "location": "US",
     "maximum_bytes_billed": 10000000000,
@@ -219,7 +220,9 @@ install_docs = """# GCPBigQueryValidatorSQL — Install Guide
     pip install google-cloud-bigquery
 
 Create a service account with BigQuery Job User on the project and BigQuery Data Viewer on the
-datasets to check. Paste its JSON key into service_account_json.
+datasets to check. Create a connection of the type connection.gcp and paste the JSON key into
+credentials_json. The agent tools inspect_data and gcp_bigquery can use the same connection.
+Without a key, the default Google login of the machine is used.
 
 maximum_bytes_billed is optional. BigQuery refuses a check that would read more.
 """

@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from src.core.dataplane.executors import _BQ_SYNONYMS
 from src.core.validation.service import CodeblockValidator
 
 ROOT = Path(__file__).parents[3] / "onboarding_setup"
@@ -81,6 +82,26 @@ def bigquery_operator():
 def run_checks(queries):
     task = {"name": "orders", "payload": {"queries": queries}, "connection": {}}
     return bigquery_operator()["run"](task, FakeBigQuery())
+
+
+@pytest.mark.parametrize("name", [*_BQ_SYNONYMS["credentials"], "service_account_json"])
+def test_bigquery_reads_the_key_names_of_inspect_data(name, monkeypatch):
+    code = bigquery_operator()
+    monkeypatch.setattr(code["bigquery"], "Client", lambda **options: options)
+    monkeypatch.setattr(
+        code["service_account"].Credentials, "from_service_account_info", lambda info: info
+    )
+    key = '{"project_id": "from-key"}'
+    options = code["initialize"]({"connection": {name: key, "region": "EU"}})
+    assert options["credentials"] == {"project_id": "from-key"}
+    assert (options["project"], options["location"]) == ("from-key", "EU")
+
+
+def test_bigquery_without_a_key_uses_the_default_login(monkeypatch):
+    code = bigquery_operator()
+    monkeypatch.setattr(code["bigquery"], "Client", lambda **options: options)
+    options = code["initialize"]({"connection": {"credentials_json": "", "project_id": "p"}})
+    assert options == {"project": "p", "location": None}
 
 
 def test_bigquery_output_when_all_checks_pass():

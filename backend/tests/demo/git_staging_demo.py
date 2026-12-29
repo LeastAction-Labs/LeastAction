@@ -372,8 +372,6 @@ def set_up(app, scheduler=True):
         }
         variables = {"project_laui": project, "stage": stage, "settings": settings}
         result = app.post("/action/sync", item_laui=start, action_variables=variables)["result"]
-        if result.get("error"):
-            raise SystemExit(f"{stage}: {result['error']}")
         print(f"Started {stage}", *result["warnings"])
     if scheduler:
         app.post("/cron/manage", project_laui=project, action="START")

@@ -39,6 +39,14 @@ If the repository has more than one scheduled workflow configuration, name the o
 
 `GCPBigQueryValidatorSQL` runs SQL checks and saves a report. Its service account needs **BigQuery Job User** on the project and **BigQuery Data Viewer** on the datasets.
 
+Create one connection of the type `connection.gcp` for each stage. Agents can use the same connection to query the data with `inspect_data`.
+
+| Field | Value |
+|---|---|
+| `credentials_json` | The content of the JSON key. Leave it empty to use the default Google login of the machine |
+| `project_id` | The Google Cloud project |
+| `location` | The location of the datasets, for example `US` |
+
 ```sql
 /*
 {

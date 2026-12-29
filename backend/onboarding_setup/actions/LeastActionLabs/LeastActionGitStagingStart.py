@@ -7,16 +7,13 @@ bashblock = {"script.sh": ""}
 
 codeblock = {
     "main.py": """
-from src.core.staging.catalog import CatalogClient, CatalogError
-from src.core.staging.start import StartError, start_stage
+from src.core.staging.catalog import CatalogClient
+from src.core.staging.start import start_stage
 
 
 def run(least_action_action_object, project_laui, stage, settings=None, **kwargs):
     catalog = CatalogClient(least_action_action_object.get("user_access_token"))
-    try:
-        return start_stage(catalog, project_laui, stage, settings)
-    except (CatalogError, StartError, ValueError) as e:
-        return {"stage": stage, "error": str(e)}
+    return start_stage(catalog, project_laui, stage, settings)
 """
 }
 
@@ -84,7 +81,7 @@ The Start button on the project's Git tab calls it. It is safe to repeat: existi
 
 ## Returns
 
-The created items' ids, `schedule` and `warnings`, or `error`.
+The created items' ids, `schedule` and `warnings`. If the stage cannot start, it raises the reason.
 
 See the documentation: CI/CD, Project staging page.
 """
