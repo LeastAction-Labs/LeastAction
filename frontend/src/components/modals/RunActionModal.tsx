@@ -13,11 +13,18 @@ import { Box, Button, Typography } from '@mui/material';
 import type { RunActionModalDataType } from '@/contexts/ActionContext';
 import { RunActionModalMode, useActionContext } from '@/contexts/ActionContext';
 import { useGlobal } from '@/contexts/GlobalContext';
-import { runAction } from '@/services/index';
+import { getCatalogItemById, runAction } from '@/services/index';
 import type { TaskRunResponse } from '@/services/task.service';
 
 import SessionDetailView from '../logs/SessionDetailView';
-import { AutocompleteCom, BaseModal, ModalForm, QuickSearch, StyledTextField } from '../ui';
+import {
+  AutocompleteCom,
+  BaseModal,
+  ModalForm,
+  QuickSearch,
+  StyledTextField,
+  SyncChip,
+} from '../ui';
 
 interface Outcome {
   ok: boolean;
@@ -72,6 +79,25 @@ export default function RunActionModal({
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessionDate, setSessionDate] = useState<string>('');
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+
+  const [isSync, setIsSync] = useState(false);
+
+  const actionLaui = runActionModalData?.actionLaui;
+  useEffect(() => {
+    setIsSync(false);
+    if (!open || !actionLaui) return;
+    let shown = true;
+    getCatalogItemById(actionLaui)
+      .then((action) => {
+        if (shown) setIsSync(action.sync === true);
+      })
+      .catch(() => {
+        /* Only the label is missing. Running the action reports the problem. */
+      });
+    return () => {
+      shown = false;
+    };
+  }, [open, actionLaui]);
 
   const started = runActionModalData?.started;
   useEffect(() => {
@@ -248,6 +274,11 @@ export default function RunActionModal({
       loadingText={submitting ? 'Running action...' : 'Loading data...'}
       maxWidth={sessionId ? 'md' : 'sm'}
     >
+      {isSync && (
+        <Box sx={{ mb: 1 }}>
+          <SyncChip />
+        </Box>
+      )}
       {sessionId ? (
         <>
           <Typography

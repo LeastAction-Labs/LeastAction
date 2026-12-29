@@ -41,7 +41,7 @@ Any variables defined here become form defaults. Users can override them before 
 4. Fill in or adjust any fields
 5. Click **Run** — the result and the logs are shown in the same window
 
-The action runs with your own permissions, whoever wrote it. An action marked `sync` runs directly and shows the data it returned. Any other action runs on a worker and shows whether it worked.
+The action runs with your own permissions, whoever wrote it. An action marked `sync` has a **Sync** label on its page and in the form. It runs directly and shows the data it returned. Any other action runs on a worker and shows whether it worked.
 
 ---
 

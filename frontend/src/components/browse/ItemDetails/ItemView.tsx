@@ -153,6 +153,7 @@ export default function ItemView() {
               marketplaceLaui={fullItemData.marketplace_laui}
               isPublished={fullItemData.is_published}
               hasUnpublishedChanges={fullItemData.has_unpublished_changes}
+              sync={fullItemData.sync}
             />
           </Box>
         </Box>

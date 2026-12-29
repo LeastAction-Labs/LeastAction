@@ -901,6 +901,7 @@ export default function TabView({ sidebar }: { sidebar?: ReactNode }) {
                 marketplaceLaui={itemData.marketplace_laui}
                 isPublished={itemData.is_published}
                 hasUnpublishedChanges={itemData.has_unpublished_changes}
+                sync={itemData.sync}
               />
             )}
           </Box>

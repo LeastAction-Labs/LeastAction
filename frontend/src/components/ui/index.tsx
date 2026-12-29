@@ -7,7 +7,7 @@
  */
 import AutocompleteCom from './AutocompleteCom';
 import Chip from './Chip';
-import ItemStatusChips from './ItemStatusChips';
+import ItemStatusChips, { SyncChip } from './ItemStatusChips';
 import { ItemTypeTooltip } from './ItemTypeTooltip';
 import LoadingState from './LoadingState';
 import BaseModal from './Modal/BaseModal';
@@ -41,4 +41,5 @@ export {
   ItemTypeTooltip,
   Chip,
   ItemStatusChips,
+  SyncChip,
 };
