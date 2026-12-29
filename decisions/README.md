@@ -10,6 +10,7 @@ Why the code is the way it is, for the people who change it next. The product do
 | [Actions 0002: An action runs as the person who runs it](actions/0002-run-as-the-person-who-runs-it.md) | Accepted |
 | [Actions 0003: Do we still need separate UI actions?](actions/0003-do-we-need-ui-actions.md) | Open |
 | [Security 0001: Whoever runs an action needs access to its connection](security/0001-check-the-connection-of-an-action.md) | Accepted |
+| [Security 0002: Keep secrets out of the worker logs](security/0002-keep-secrets-out-of-worker-logs.md) | Open, fix pending |
 
 ## Layout
 
