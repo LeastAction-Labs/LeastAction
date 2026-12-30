@@ -14,6 +14,7 @@ import { Box, Drawer, IconButton, Typography, useMediaQuery, useTheme } from '@m
 
 import EmptyState from '@/components/ui/EmptyState';
 import { addDocTag, getThread, removeDocTag } from '@/services/am.service';
+import { getCatalogItemById } from '@/services/catalog.service';
 
 import DocWikiDetailPanel from './DocWikiDetailPanel';
 import KnowledgeReader from './KnowledgeReader';
@@ -36,6 +37,8 @@ interface Props {
   folder?: string;
   card?: string;
   docTab?: string;
+  /** Deep-linked agent action, pointed out on the open card. */
+  focusActionLaui?: string;
   onNav: (partial: { team?: string; folder?: string; card?: string; tab?: string }) => void;
   reloadSignal?: number;
   railFooter?: React.ReactNode;
@@ -68,6 +71,7 @@ export default function Mailbox({
   folder,
   card,
   docTab,
+  focusActionLaui,
   onNav,
   reloadSignal,
   railFooter,
@@ -213,7 +217,24 @@ export default function Mailbox({
     () => [...requests, ...knowledge, ...tagGroups.flatMap((g) => g.cards)],
     [requests, knowledge, tagGroups],
   );
-  const selectedCard = useMemo(() => pool.find((c) => c.laui === card) ?? null, [pool, card]);
+  const pooledCard = useMemo(() => pool.find((c) => c.laui === card) ?? null, [pool, card]);
+
+  // a linked card can be outside the loaded page (or of a kind no folder lists) — fetch it
+  const [fetchedCard, setFetchedCard] = useState<DocWikiCard | null>(null);
+  const missingCard = !loading && !pooledCard ? card : undefined;
+  useEffect(() => {
+    if (!missingCard) return;
+    let stop = false;
+    void getCatalogItemById(missingCard)
+      .then((c) => {
+        if (!stop) setFetchedCard(c as unknown as DocWikiCard);
+      })
+      .catch(() => undefined);
+    return () => {
+      stop = true;
+    };
+  }, [missingCard]);
+  const selectedCard = pooledCard ?? (card && fetchedCard?.laui === card ? fetchedCard : null);
 
   const requestsUnread = useMemo(
     () => requests.filter((c) => OPEN_STATUSES.has(c.status ?? 'new')).length,
@@ -326,6 +347,7 @@ export default function Mailbox({
         tab={docTab}
         onTabChange={(t) => onNav({ tab: t })}
         teamLaui={teamLaui}
+        focusActionLaui={focusActionLaui}
       />
     )
   ) : (

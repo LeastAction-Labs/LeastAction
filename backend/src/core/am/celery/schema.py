@@ -31,6 +31,16 @@ class AgentRunContext(BaseModel):
     model_config = ConfigDict(extra="allow")
 
 
+class AutoApprovePost(BaseModel):
+    """One entry in an agent_task's ``auto_approve_posts``: a chat group the agent may
+    post to without approval (see ``src.core.am.mcp.action.auto_approve``)."""
+
+    action_laui: str
+    connection_laui: str
+    channel: str  # the channel's id, not its name
+    label: str | None = None  # the group's name, for people and for the agent
+
+
 class ActionContext(BaseModel):
     """Per-run identity stamped onto every action the run files (built once per turn)."""
 
@@ -42,6 +52,7 @@ class ActionContext(BaseModel):
     source_wiki_laui: PydanticObjectId | None = None
     reason: str | None = None
     automation_mode: str = "manual_confirmation"
+    auto_approve_posts: list[AutoApprovePost] = Field(default_factory=list)
 
 
 class ToolGrant(BaseModel):

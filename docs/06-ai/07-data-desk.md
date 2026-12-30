@@ -56,7 +56,26 @@ Only a person can approve a step. A later step shows what it is waiting on until
 | Runs an action (`run_action`: email, Slack, webhooks) | **Agent actions** | The agent's `automation_mode` |
 | Calls a tool marked `requires_approval` | The chat, as an approve or reject prompt | The agent's `tool_allowlist`. Enforced by the `deep` engine only; the `legacy` engine, which the Data Desk agents use, ignores it. |
 
+Click a waiting action to review it. It opens the Inbox item it belongs to, with exactly what will run, or the chat that queued it when there is no Inbox item. From there:
+
+- **Approve** runs it as shown. **Decline** drops it.
+- **Request changes** sends your comment to the agent in the same chat. The action is declined, and the agent revises it and queues a new one.
+- **Open full chat** shows the whole conversation.
+
+Each action has a link, `/agents?action=<laui>`, that opens the same view. The agent is given the link when it queues an action, so it can pass it on. Set `APP_PUBLIC_URL` so the link points at your address.
+
 `automation_mode` is `manual_confirmation` by default: every action waits for you to approve or decline it. With `automatic`, actions run straight away. Use that only for an agent nobody sits in front of (one a connector wakes, below), and keep its tool allowlist tight.
+
+### Groups an agent may post to without approval
+
+An agent under `manual_confirmation` can still post to chat groups you list, for example to send a review link to your data team. Open the gear in the chat header and, under **External actions**, add the action (`SlackPostMessage`), the Slack connection and the **channel ID**. Slack shows the ID in the channel's details.
+
+- A post goes out at once only when the action, connection and channel ID all match. Every other action, and every other channel, still waits.
+- Nobody checks these messages first, so list internal groups only.
+- The agent is told which groups it may use. Say *when* to post in its skill.
+- An agent cannot change this list, its `automation_mode` or its `tool_allowlist`, and cannot overwrite the action or connection of a listed group.
+
+The list is stored on the agent as `auto_approve_posts`.
 
 A skill's `learning_mode` decides what happens when an agent proposes a change to it:
 

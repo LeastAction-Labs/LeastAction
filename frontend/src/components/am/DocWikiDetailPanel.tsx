@@ -57,6 +57,7 @@ import { getCatalogItemById, getChildCatalogNodesByType } from '@/services/catal
 
 import MarkdownRenderer from '@/components/browse/MarkdownRenderer';
 
+import { ActionRow, PendingActionCard, useCardActions, type AgentActionItem } from './AgentActions';
 import AgentChatSurface from './AgentChatSurface';
 import DocEditorPanel from './DocEditorPanel';
 import DocTemplateDialog from './DocTemplateDialog';
@@ -86,6 +87,8 @@ interface Props {
   onTabChange?: (t: TabKey) => void;
   /** The selected team folder — tags are placed under <team>/tags/<tag>. */
   teamLaui?: string;
+  /** Deep-linked agent action to point out among this card's pending approvals. */
+  focusActionLaui?: string;
 }
 
 /**
@@ -94,7 +97,7 @@ interface Props {
  * Chat = the card's linked agent thread; Docs = the deliverable reader + version
  * picker. The non-tech Read · Ask · Approve loop.
  */
-export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propTab, onTabChange, teamLaui }: Props) {
+export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propTab, onTabChange, teamLaui, focusActionLaui }: Props) {
   const tab: TabKey = propTab === 'chat' || propTab === 'docs' ? propTab : 'details';
   const setTab = (t: TabKey) => onTabChange?.(t);
 
@@ -123,6 +126,9 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
   const [chatThreads, setChatThreads] = useState<WikiThread[]>([]);
   const [chatAgent, setChatAgent] = useState('');
   const [chatThread, setChatThread] = useState(''); // a specific thread (a step's run) over the agent's newest
+
+  // details: agent actions on this card that wait for a person
+  const { pending: pendingActions, focused: focusedAction, refresh: refreshActions } = useCardActions(card, focusActionLaui);
 
   // docs: gated plan steps (on the card) — rendered + approved via <PlanDoc>
   const [steps, setSteps] = useState<WikiStep[]>([]);
@@ -212,13 +218,17 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
   const chatAgents = useMemo(() => {
     const m = new Map<string, { agent: string; thread: string }>();
     for (const t of chatThreads) {
-      if (!m.has(t.agent_task_laui)) m.set(t.agent_task_laui, { agent: t.agent_task_laui, thread: t.thread_laui });
+      if (!m.has(t.agent_task_laui)) m.set(t.agent_task_laui, { agent: t.agent_task_laui, thread: t.laui });
     }
     if (m.size === 0 && card?.thread_laui && card?.assigned_agent_laui) {
       m.set(card.assigned_agent_laui, { agent: card.assigned_agent_laui, thread: card.thread_laui });
     }
+    // a pinned run (an action's or a step's) is reachable even when it is not listed
+    if (chatAgent && chatThread && !m.has(chatAgent)) {
+      m.set(chatAgent, { agent: chatAgent, thread: chatThread });
+    }
     return [...m.values()];
-  }, [chatThreads, card?.thread_laui, card?.assigned_agent_laui]);
+  }, [chatThreads, card?.thread_laui, card?.assigned_agent_laui, chatAgent, chatThread]);
 
   // load change-requests for this card
   const loadCRs = useCallback(async () => {
@@ -365,6 +375,14 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
     setChatThread(s.thread_laui);
     setTab('chat');
   }, [card?.assigned_agent_laui]);
+
+  const openActionChat = useCallback((a: AgentActionItem) => {
+    if (!a.thread_laui || !a.agent_task_laui) return;
+    setChatAgent(a.agent_task_laui);
+    setChatThread(a.thread_laui);
+    setTab('chat');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onTabChange]);
 
   // load versions (for the Docs tab) when the card changes
   const loadVersions = useCallback(async () => {
@@ -566,6 +584,29 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
       {/* DETAILS */}
       {tab === 'details' && (
         <Box sx={{ flex: 1, overflow: 'auto', p: 2 }}>
+          {pendingActions.length > 0 && (
+            <Box sx={{ mb: 2, maxWidth: 820 }}>
+              <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-primary)', mb: 0.75 }}>
+                Needs your approval · {pendingActions.length}
+              </Typography>
+              {pendingActions.map((a) => (
+                <PendingActionCard
+                  key={a.laui}
+                  action={a}
+                  showDetails
+                  highlighted={a.laui === focusActionLaui}
+                  onOpenChat={openActionChat}
+                  onResolved={() => { refreshActions(); onChanged(); }}
+                />
+              ))}
+            </Box>
+          )}
+          {/* the link's action was already decided — show the outcome, not nothing */}
+          {focusedAction && focusedAction.status !== 'pending_approval' && (
+            <Box sx={{ mb: 2, maxWidth: 820 }}>
+              <ActionRow action={focusedAction} />
+            </Box>
+          )}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
             <Typography sx={{ fontSize: '0.8rem' }}>{turn.icon} {turn.label}</Typography>
             {card.tag && (

@@ -38,6 +38,7 @@ from src.core.am.celery.engine.models import build_chat_model, explain_failure, 
 from src.core.am.celery.engine.pricing import UsageAccumulator
 from src.core.am.celery.engine.subagents import compile_subagents
 from src.core.am.celery.engine.tools import ToolGuard, builtin_exclusion_middleware, make_langchain_tools
+from src.core.am.mcp.action.auto_approve import approved_groups_prompt, auto_approve_rules
 from src.core.am.mcp.client import AMMCPClient
 from src.core.am.schema import Role
 from src.core.am.celery.schema import AgentRunContext
@@ -456,6 +457,9 @@ class DeepAgentEngine:
             )
             if attached:
                 system_prompt = f"{system_prompt}\n\n{attached}"
+            groups = approved_groups_prompt(auto_approve_rules(item))
+            if groups:
+                system_prompt = f"{system_prompt}\n\n{groups}"
             system_prompt = f"{system_prompt}\n\n{budget_prompt_paragraph(max_tool_calls)}"
             tool_timeout = float(getattr(item, "tool_timeout_seconds", None) or self.cfg.tool_timeout_seconds)
             base_total = thread.total_cost_usd
@@ -568,6 +572,7 @@ class DeepAgentEngine:
                 thread_laui=ctx.thread_laui,
                 source_wiki_laui=thread.source_wiki_laui,
                 automation_mode=getattr(item, "automation_mode", None) or "manual_confirmation",
+                auto_approve_posts=auto_approve_rules(item),
             )
             async with AMMCPClient(
                 ctx.user_access_token, self.cfg, self.api, str(ctx.thread_laui), action_ctx=action_ctx

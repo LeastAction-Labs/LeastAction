@@ -25,7 +25,8 @@ from fastmcp.client.transports import StreamableHttpTransport
 from src.core.am.celery.schema import ActionContext
 from src.core.am.config import AMConfig
 from src.common.context_vars.thread_context import THREAD_HEADER
-from src.core.am.mcp.action.store import AgentActionStore, is_external_tool
+from src.core.am.mcp.action.auto_approve import APPROVAL_FIELDS, is_auto_approved
+from src.core.am.mcp.action.store import AgentActionStore, approval_url, is_external_tool
 from src.core.celery.client import APIClient
 
 # AM's own MCP tools — never exposed to an agent (recursion guard). Delegation
@@ -78,6 +79,11 @@ def _mcp_url(cfg: AMConfig) -> str:
     if base.endswith("/api/v1"):
         base = base[: -len("/api/v1")]
     return f"{base}/mcp"
+
+
+def _review_link(queued: dict) -> str:
+    url = approval_url(queued.get("laui"))
+    return f" Link for whoever reviews it: {url}" if url else ""
 
 
 def _stringify(result: Any) -> str:
@@ -203,18 +209,57 @@ class AMMCPClient:
         return (
             f"Skill proposal queued: '{name}' will be created for agent '{agent}' once a person approves "
             "it in Agent actions. It is not active until then. Do not retry or create it another way; "
-            "continue with your other work."
+            "continue with your other work." + _review_link(queued)
         )
+
+    async def _approval_bypass(self, name: str, args: dict) -> str | None:
+        """Why a call is refused because it would get around approval, or None.
+
+        An agent must not widen its own permissions, replace the action or connection
+        behind an approved group, or run an action through a tool the gate does not see.
+        """
+        if name not in ("create_catalog_item", "create_task", "create_action"):
+            return None
+        # The tool merges these over its named arguments, or posts them as they are.
+        item = dict(args)
+        for key in ("extra_fields", "task_data", "action_data"):
+            if isinstance(args.get(key), dict):
+                item.update(args[key])
+        if name == "create_action" and item.get("item_laui"):
+            # POST /action creates an action, but with an item_laui it runs that action.
+            return "Tool 'create_action' cannot run an action (item_laui). Use run_action."
+        item_type = str(item.get("item_type") or "").split(".")[0]
+        if item_type == "agent_task" and APPROVAL_FIELDS & set(item):
+            return (
+                "An agent cannot set what an agent may do without approval "
+                f"({', '.join(sorted(APPROVAL_FIELDS & set(item)))}). Ask a person to change it in "
+                "the agent's tool permissions."
+            )
+        if item_type in ("action", "connection"):
+            for rule in getattr(self._action_ctx, "auto_approve_posts", None) or []:
+                pinned = rule.action_laui if item_type == "action" else rule.connection_laui
+                current = (await self._api_client.get_item(self._token, pinned)).model_dump() or {}
+                if current.get("name") == item.get("name"):
+                    return (
+                        f"'{item.get('name')}' is used to post without approval, so an agent cannot "
+                        "change it. Use another name, or ask a person to change it."
+                    )
+        return None
 
     async def _queue_for_approval(self, name: str, args: dict) -> str:
         """Manual-confirmation gate for an external tool.
 
         Every external tool is a single atomic side effect, so it is queued verbatim and
         only runs on approval."""
-        await self._actions.open_pending(self._token, self._action_ctx, name, args)
+        queued = await self._actions.open_pending(self._token, self._action_ctx, name, args)
+        if not queued:
+            return (
+                f"Could not queue '{name}' for approval, so it will not run. Report this to the user."
+            )
         return (
             f"Action queued for the user's approval — '{name}' will run once they approve it in "
             "Agent actions. Do not retry or run it another way; continue with your other work."
+            + _review_link(queued)
         )
 
     async def call(self, name: str, args: dict | None) -> str:
@@ -237,11 +282,14 @@ class AMMCPClient:
                 "(suggest skills need human approval; auto skills apply automatically). "
                 "You may still use this tool on non-skill items."
             )
+        if self._actions is not None and (refusal := await self._approval_bypass(name, args or {})):
+            return refusal
         assert self._client is not None
         if (
             self._actions is not None
             and is_external_tool(name)
             and getattr(self._action_ctx, "automation_mode", "manual_confirmation") == "manual_confirmation"
+            and not is_auto_approved(self._action_ctx.auto_approve_posts, name, args or {})
         ):
             return await self._queue_for_approval(name, args or {})
         action = None

@@ -127,10 +127,11 @@ export interface ThreadView {
 export async function resolveAgentAction(
   actionLaui: string,
   decision: 'approve' | 'reject',
+  message?: string,
 ): Promise<{ action_laui: string; status: string }> {
   return httpJson(`${AM_URL}/agent_action`, {
     method: 'POST',
-    body: { agent_action_laui: actionLaui, decision },
+    body: { agent_action_laui: actionLaui, decision, message },
   });
 }
 
@@ -146,6 +147,15 @@ export async function rejectAgentAction(
   actionLaui: string,
 ): Promise<{ action_laui: string; status: string }> {
   return resolveAgentAction(actionLaui, 'reject');
+}
+
+/** Send a queued action back to its agent with a comment — it never runs; the agent
+ *  revises it in the same conversation and queues a corrected one. */
+export async function requestAgentActionChanges(
+  actionLaui: string,
+  message: string,
+): Promise<{ action_laui: string; status: string }> {
+  return resolveAgentAction(actionLaui, 'reject', message);
 }
 
 export async function runAgentTask(
@@ -779,6 +789,15 @@ export interface ToolGrant {
   interrupt_when?: Record<string, unknown> | null;
 }
 
+/** A chat group an agent may post to without approval. */
+export interface AutoApprovePost {
+  action_laui: string;
+  connection_laui: string;
+  /** The channel's id, not its name. */
+  channel: string;
+  label?: string;
+}
+
 /** A subagent this agent may delegate to, with optional per-parent overrides
  *  of its default skills/tools. */
 export interface SubAgentRef {
@@ -802,6 +821,8 @@ export interface AgentTaskConfig {
   /** How external actions run: 'automatic' executes immediately; 'manual_confirmation'
    *  queues each as a pending_approval agent_action for the user to approve first. */
   automation_mode?: 'automatic' | 'manual_confirmation';
+  /** With 'manual_confirmation': the groups it may still post to without approval. */
+  auto_approve_posts?: AutoApprovePost[] | null;
   /** Which custom viewer this agent opens its work in. An extension point with
    *  no viewers registered today; unset means the generic chat surface. */
   viewer?: string;
@@ -836,6 +857,7 @@ export async function updateAgentTaskConfig(
       | 'skill_lauis'
       | 'engine'
       | 'automation_mode'
+      | 'auto_approve_posts'
       | 'subagents'
       | 'tool_allowlist'
       | 'max_turns'

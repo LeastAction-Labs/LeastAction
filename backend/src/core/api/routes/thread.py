@@ -14,6 +14,7 @@ from src.core.am.thread.service import ThreadService, get_thread_service
 from src.core.am.thread.schema import Thread, ThreadFilter, UpdateThread
 from src.core.am.thread.service import ThreadService, get_thread_service
 from src.core.api.utils import convert_objectid_to_str
+from src.core.ee.keto.access_reader import AccessReader, get_access_reader
 
 thread_router = APIRouter()
 
@@ -22,9 +23,21 @@ thread_router = APIRouter()
 async def list_threads(
     request: Annotated[GetThreadsRequest, Query()],
     tm: ThreadService = Depends(get_thread_service),
+    access_reader: AccessReader = Depends(get_access_reader),
 ):
-    """Recent threads for this agent_task, owned by the calling user (history picker)."""
-    threads = await tm.get_threads(filter=ThreadFilter(**request.model_dump(exclude_none=True), calling_user_laui=ObjectId(get_user_laui())))
+    """Recent threads. By agent_task: the calling user's own (history picker). By
+    wiki_laui: every conversation on that card, whoever started it, for anyone who can
+    view the card (a reviewer is usually not the person whose run produced it)."""
+    if request.wiki_laui:
+        await access_reader.check_item_view_access(str(request.wiki_laui), get_user_laui())
+        thread_filter = ThreadFilter(source_wiki_laui=request.wiki_laui)
+        if request.agent_task_laui:
+            thread_filter.agent_task_laui = request.agent_task_laui
+    else:
+        thread_filter = ThreadFilter(
+            **request.model_dump(exclude_none=True), calling_user_laui=ObjectId(get_user_laui())
+        )
+    threads = await tm.get_threads(filter=thread_filter)
     threads = convert_objectid_to_str([t.model_dump() for t in threads])
     return {"threads": threads}
 

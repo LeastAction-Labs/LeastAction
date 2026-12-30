@@ -33,10 +33,12 @@ import {
   listAvailableTools,
   listSubagents,
   updateAgentTaskConfig,
+  type AutoApprovePost,
   type AvailableTool,
   type ToolGrant,
 } from '@/services/am.service';
 
+import ApprovedGroups from './ApprovedGroups';
 import CreateSubagentDialog from './CreateSubagentDialog';
 
 interface Props {
@@ -58,6 +60,8 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
   const [saving, setSaving] = useState(false);
   const [engine, setEngine] = useState<'legacy' | 'deep'>('legacy');
   const [automationMode, setAutomationMode] = useState<'automatic' | 'manual_confirmation'>('manual_confirmation');
+  const [approvedGroups, setApprovedGroups] = useState<AutoApprovePost[]>([]);
+  const [groupDraft, setGroupDraft] = useState(false);
   const [useAllowlist, setUseAllowlist] = useState(false);
   const [grants, setGrants] = useState<ToolGrant[]>([]);
   const [availableTools, setAvailableTools] = useState<AvailableTool[]>([]);
@@ -88,6 +92,8 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
       .then(([cfg, tools, subagents]) => {
         setEngine(cfg.engine === 'deep' ? 'deep' : 'legacy');
         setAutomationMode(cfg.automation_mode === 'automatic' ? 'automatic' : 'manual_confirmation');
+        setApprovedGroups(cfg.auto_approve_posts ?? []);
+        setGroupDraft(false);
         setUseAllowlist(!!cfg.tool_allowlist);
         setGrants(cfg.tool_allowlist ?? []);
         knownGrants.current = Object.fromEntries((cfg.tool_allowlist ?? []).map((g) => [g.name, g]));
@@ -148,6 +154,7 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
       await updateAgentTaskConfig(agentTaskLaui, {
         engine,
         automation_mode: automationMode,
+        auto_approve_posts: approvedGroups.length ? approvedGroups : null,
         tool_allowlist: useAllowlist ? grants : null,
         subagents: subagentLauis.map((laui) => ({ laui })),
         max_turns: num(maxTurns),
@@ -160,6 +167,8 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
       setSaving(false);
     }
   };
+
+  const unsavedGroup = groupDraft && automationMode === 'manual_confirmation';
 
   const renderToolRow = (t: AvailableTool) => {
     const grant = grantFor(t.name);
@@ -271,6 +280,13 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
                   </Typography>
                 }
               />
+              {automationMode === 'manual_confirmation' && (
+                <ApprovedGroups
+                  value={approvedGroups}
+                  onChange={setApprovedGroups}
+                  onDraft={setGroupDraft}
+                />
+              )}
             </Box>
 
             <Divider />
@@ -413,8 +429,13 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
         )}
       </DialogContent>
       <DialogActions>
+        {unsavedGroup && (
+          <Typography sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)', mr: 'auto', pl: 1 }}>
+            Add or clear the group you started before saving.
+          </Typography>
+        )}
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" disabled={loading || saving} onClick={() => void save()}>
+        <Button variant="contained" disabled={loading || saving || unsavedGroup} onClick={() => void save()}>
           Save
         </Button>
       </DialogActions>

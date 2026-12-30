@@ -38,6 +38,7 @@ from src.core.am.config import AMConfig
 from src.core.am.celery.engine import prompting
 from src.core.am.celery.engine.models import explain_failure
 from src.core.am.celery.engine.pricing import cost_of_message, cost_of_usage
+from src.core.am.mcp.action.auto_approve import approved_groups_prompt, auto_approve_rules
 from src.core.am.mcp.client import AMMCPClient
 from src.core.am.celery.schema import ActionContext, AgentRunContext
 from src.core.am.celery.operators import agent_operator_shell
@@ -448,6 +449,7 @@ class AgentChatLoop:
             thread_laui=ctx.thread_laui,
             source_wiki_laui=thread.source_wiki_laui,
             automation_mode=getattr(item, "automation_mode", None) or "manual_confirmation",
+            auto_approve_posts=auto_approve_rules(item),
         )
 
         def _add_cost(raw: Any) -> None:
@@ -623,6 +625,10 @@ class AgentChatLoop:
             )
             if attached:
                 system_prompt = (system_prompt + "\n\n" + attached).strip()
+
+            groups = approved_groups_prompt(auto_approve_rules(item))
+            if groups:
+                system_prompt = (system_prompt + "\n\n" + groups).strip()
 
             # --- inject medium-term memory (§5.4) ---
             if getattr(item, "auto_memory_enabled", True):

@@ -25,6 +25,7 @@ import uuid
 from dataclasses import dataclass
 
 from src.common.logger.logger import log_error
+from src.common.secrets import get_secret
 from src.core.celery.client import APIClient
 
 _ACTIONS_FOLDER = "actions"
@@ -87,6 +88,15 @@ class ActionContext:
     source_wiki_laui: str | None = None
     reason: str | None = None
     automation_mode: str = "manual_confirmation"
+
+
+def approval_url(action_laui: str | None) -> str | None:
+    """The link a person opens to review one queued action. The UI resolves it to the
+    action's inbox item, or to its chat when there is no inbox item."""
+    if not action_laui:
+        return None
+    base = (get_secret("APP_PUBLIC_URL") or "http://localhost:8080").rstrip("/")
+    return f"{base}/agents?action={action_laui}"
 
 
 def is_external_tool(tool_name: str) -> bool:
@@ -208,7 +218,11 @@ class AgentActionStore:
             "user_laui": str(ac.user_laui) if ac.user_laui else None,
         }
         res = await self.api_client.create_item(token, payload)
-        return payload if res else None
+        if not res:
+            return None
+        if status == "pending_approval":
+            return {**payload, "laui": str(res.get("item_laui") or res.get("laui") or "") or None}
+        return payload
 
     async def open(self, token: str, ac: ActionContext, tool_name: str, args: dict) -> dict | None:
         try:
@@ -222,7 +236,8 @@ class AgentActionStore:
     ) -> dict | None:
         """Queue an external action for human approval instead of running it — a
         pending_approval agent_action carrying the full call_args for later replay.
-        ``note`` overrides the card's description (e.g. the files a queued PR will change)."""
+        ``note`` overrides the card's description (e.g. the files a queued PR will change).
+        The returned dict also carries the new item's ``laui`` (for ``approval_url``)."""
         try:
             return await self._open(token, ac, tool_name, args, "pending_approval", note=note)
         except Exception as e:

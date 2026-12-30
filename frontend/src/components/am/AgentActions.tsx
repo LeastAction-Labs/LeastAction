@@ -17,9 +17,14 @@ import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import { Box, CircularProgress, InputBase, Tab, Tabs, Typography } from '@mui/material';
 
 import { searchCatalogItems } from '@/services/catalog.service';
-import { approveAgentAction, rejectAgentAction } from '@/services/am.service';
+import {
+  approveAgentAction,
+  rejectAgentAction,
+  requestAgentActionChanges,
+} from '@/services/am.service';
 
-import { SCROLL_BRAND } from './scrollFeedShared';
+import { formatCallArgs } from './actionTarget';
+import { SCROLL_BRAND, timeAgo } from './scrollFeedShared';
 import type { AgentItem } from '@/screens/AgentExplorer';
 
 export interface AgentActionItem {
@@ -91,22 +96,6 @@ function unwrap(items: unknown[]): AgentActionItem[] {
     const rec = it as Record<string, unknown>;
     return (rec && rec.item ? rec.item : rec) as AgentActionItem;
   });
-}
-
-function relTime(v?: number | string): string {
-  if (v == null || v === '') return '';
-  let secs: number;
-  if (typeof v === 'number') secs = v > 1e12 ? v / 1000 : v;
-  else {
-    const p = Date.parse(v);
-    if (Number.isNaN(p)) return '';
-    secs = p / 1000;
-  }
-  const d = Date.now() / 1000 - secs;
-  if (!Number.isFinite(d) || d < 60) return 'now';
-  if (d < 3600) return `${Math.floor(d / 60)}m ago`;
-  if (d < 86400) return `${Math.floor(d / 3600)}h ago`;
-  return `${Math.floor(d / 86400)}d ago`;
 }
 
 export interface ActionCounts {
@@ -214,6 +203,66 @@ export function useThreadPendingActions(threadId?: string) {
   return { pending, refresh };
 }
 
+/**
+ * The actions to review on one inbox card: those filed against the card, plus those
+ * queued by its linked conversation (an action from a chat-started plan carries only
+ * the thread). `focused` is the deep-linked action, whatever its status.
+ */
+export function useCardActions(card?: { laui?: string; thread_laui?: string } | null, focusLaui?: string) {
+  const cardLaui = card?.laui;
+  const threadLaui = card?.thread_laui;
+  const [found, setFound] = useState<{ card?: string; actions: AgentActionItem[] }>({ actions: [] });
+  const [nonce, setNonce] = useState(0);
+  const refresh = () => setNonce((n) => n + 1);
+
+  useEffect(() => {
+    if (!cardLaui) return;
+    let stop = false;
+    const search = async (filters: Record<string, string>) =>
+      unwrap(
+        (
+          await searchCatalogItems('agent_action', false, {
+            perPage: 100,
+            projection: PROJECTION,
+            sortBy: 'created_at',
+            sortOrder: 'desc',
+            filters,
+          })
+        )?.items ?? [],
+      );
+    const load = async () => {
+      try {
+        const lists = await Promise.all([
+          search({ source_wiki_laui: cardLaui }),
+          threadLaui ? search({ thread_laui: threadLaui }) : Promise.resolve([]),
+        ]);
+        if (stop) return;
+        const byId = new Map(lists.flat().map((a) => [a.laui, a]));
+        setFound({
+          card: cardLaui,
+          actions: [...byId.values()].sort((a, b) => tsOf(b.created_at) - tsOf(a.created_at)),
+        });
+      } catch {
+        /* transient — keep what is on screen, the next poll retries */
+      }
+    };
+    void load();
+    const id = setInterval(() => void load(), 8000);
+    return () => {
+      stop = true;
+      clearInterval(id);
+    };
+  }, [cardLaui, threadLaui, nonce]);
+
+  // never show the previous card's actions while the next card's load
+  const actions = found.card === cardLaui ? found.actions : [];
+  return {
+    pending: actions.filter((a) => a.status === 'pending_approval'),
+    focused: actions.find((a) => a.laui === focusLaui),
+    refresh,
+  };
+}
+
 function tsOf(v?: number | string): number {
   if (typeof v === 'number') return v > 1e12 ? v / 1000 : v;
   if (typeof v === 'string') {
@@ -227,11 +276,13 @@ export function AgentActionsSidebar({
   agents,
   selectedAgentLaui,
   onOpen,
+  onOpenAction,
   active,
 }: {
   agents: AgentItem[];
   selectedAgentLaui?: string;
   onOpen: () => void;
+  onOpenAction?: (action: AgentActionItem) => void;
   active?: boolean;
 }) {
   const { actions, pending, loading, counts, refresh } = useAgentActions(agents, selectedAgentLaui);
@@ -283,7 +334,7 @@ export function AgentActionsSidebar({
       </Box>
 
       {pending.length > 0 && (
-        <Box sx={{ px: 1, pb: 0.5 }}>
+        <Box sx={{ px: 1, pb: 0.5, overflow: 'auto', minHeight: 0 }}>
           <Typography
             sx={{
               px: 1,
@@ -298,7 +349,13 @@ export function AgentActionsSidebar({
             Needs your approval · {pending.length}
           </Typography>
           {pending.map((a) => (
-            <PendingActionCard key={a.laui} action={a} onResolved={() => refresh()} compact />
+            <PendingActionCard
+              key={a.laui}
+              action={a}
+              onResolved={() => refresh()}
+              onOpen={onOpenAction}
+              compact
+            />
           ))}
         </Box>
       )}
@@ -316,7 +373,7 @@ export function AgentActionsSidebar({
           recent.map((a) => (
             <Box
               key={a.laui}
-              onClick={onOpen}
+              onClick={() => (onOpenAction ? onOpenAction(a) : onOpen())}
               sx={{
                 display: 'flex',
                 alignItems: 'flex-start',
@@ -351,7 +408,7 @@ export function AgentActionsSidebar({
                 >
                   {a.service || ''}
                   {a.service && a.created_at ? ' · ' : ''}
-                  {relTime(a.created_at)}
+                  {timeAgo(a.created_at)}
                 </Typography>
               </Box>
             </Box>
@@ -377,12 +434,22 @@ interface Props {
   agents: AgentItem[];
   selectedAgentLaui?: string;
   onBack: () => void;
-  onOpenCard?: (wikiLaui: string) => void;
+  onOpenAction?: (action: AgentActionItem) => void;
+  /** Deep-linked action, highlighted in the list. */
+  focusLaui?: string;
 }
 
-export default function AgentActions({ agents, selectedAgentLaui, onBack, onOpenCard }: Props) {
+export default function AgentActions({
+  agents,
+  selectedAgentLaui,
+  onBack,
+  onOpenAction,
+  focusLaui,
+}: Props) {
   const { actions, pending, loading, counts, refresh } = useAgentActions(agents, selectedAgentLaui);
-  const [tab, setTab] = useState<ActionTab>('done');
+  // Until the user picks a tab, show what needs them: pending approvals if there are any.
+  const [pickedTab, setTab] = useState<ActionTab | null>(null);
+  const tab: ActionTab = pickedTab ?? (pending.length ? 'pending' : 'done');
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
@@ -513,7 +580,13 @@ export default function AgentActions({ agents, selectedAgentLaui, onBack, onOpen
               </Box>
             ) : (
               pending.map((a) => (
-                <PendingActionCard key={a.laui} action={a} onResolved={() => refresh()} />
+                <PendingActionCard
+                  key={a.laui}
+                  action={a}
+                  onResolved={() => refresh()}
+                  onOpen={onOpenAction}
+                  highlighted={a.laui === focusLaui}
+                />
               ))
             )
           ) : filtered.length === 0 ? (
@@ -526,7 +599,7 @@ export default function AgentActions({ agents, selectedAgentLaui, onBack, onOpen
               </Typography>
             </Box>
           ) : (
-            filtered.map((a) => <ActionRow key={a.laui} action={a} onOpenCard={onOpenCard} />)
+            filtered.map((a) => <ActionRow key={a.laui} action={a} onOpenAction={onOpenAction} />)
           )}
         </Box>
       </Box>
@@ -554,12 +627,12 @@ function SummaryChip({ label, value, color }: { label: string; value: number; co
   );
 }
 
-function ActionRow({
+export function ActionRow({
   action,
-  onOpenCard,
+  onOpenAction,
 }: {
   action: AgentActionItem;
-  onOpenCard?: (wikiLaui: string) => void;
+  onOpenAction?: (action: AgentActionItem) => void;
 }) {
   const color = STATUS_COLOR[action.status ?? 'done'] ?? STATUS_COLOR.done;
   const svcColor = serviceColor(action.service);
@@ -586,7 +659,7 @@ function ActionRow({
           <StatusPill status={action.status} color={color} />
           <Box sx={{ flex: 1 }} />
           <Typography sx={{ fontSize: '0.72rem', color: 'var(--text-dim, #9ca3af)', flexShrink: 0 }}>
-            {relTime(action.created_at)}
+            {timeAgo(action.created_at)}
           </Typography>
         </Box>
         {action.service && (
@@ -615,11 +688,11 @@ function ActionRow({
           {action.agent_name && (
             <Chip icon={<SmartToyOutlinedIcon sx={{ fontSize: 13 }} />} text={action.agent_name} />
           )}
-          {action.source_wiki_laui && (
+          {onOpenAction && (action.source_wiki_laui || action.thread_laui) && (
             <Chip
               icon={<ArticleOutlinedIcon sx={{ fontSize: 13 }} />}
-              text="Inbox item"
-              onClick={onOpenCard ? () => onOpenCard(action.source_wiki_laui!) : undefined}
+              text={action.source_wiki_laui ? 'Inbox item' : 'Open details'}
+              onClick={() => onOpenAction(action)}
               accent
             />
           )}
@@ -640,22 +713,42 @@ function ActionRow({
 export function PendingActionCard({
   action,
   onResolved,
+  onOpen,
+  onOpenChat,
   compact,
+  highlighted,
+  showDetails,
 }: {
   action: AgentActionItem;
   onResolved?: (laui: string) => void;
+  /** Opens the action in context (its inbox item, else its chat). */
+  onOpen?: (action: AgentActionItem) => void;
+  /** Opens the full conversation that queued the action. */
+  onOpenChat?: (action: AgentActionItem) => void;
   compact?: boolean;
+  /** The action a link pointed at. */
+  highlighted?: boolean;
+  /** Show exactly what will run (the captured arguments). */
+  showDetails?: boolean;
 }) {
-  const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
+  const [busy, setBusy] = useState<'approve' | 'reject' | 'changes' | null>(null);
+  const [commenting, setCommenting] = useState(false);
+  const [comment, setComment] = useState('');
+  const [error, setError] = useState('');
   const svcColor = serviceColor(action.service);
+  // a comment goes back to the conversation that queued the action
+  const canComment = !compact && !!action.thread_laui;
 
-  const decide = async (kind: 'approve' | 'reject') => {
+  const decide = async (kind: 'approve' | 'reject' | 'changes') => {
     setBusy(kind);
+    setError('');
     try {
       if (kind === 'approve') await approveAgentAction(action.laui);
-      else await rejectAgentAction(action.laui);
+      else if (kind === 'reject') await rejectAgentAction(action.laui);
+      else await requestAgentActionChanges(action.laui, comment.trim());
       onResolved?.(action.laui);
-    } catch {
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : 'That did not go through. Try again.');
       setBusy(null);
     }
   };
@@ -668,7 +761,7 @@ export function PendingActionCard({
         p: compact ? 1 : 1.5,
         mb: 1,
         borderRadius: 2,
-        border: `1px solid ${svcColor}44`,
+        border: highlighted ? `2px solid ${STATUS_COLOR.pending_approval}` : `1px solid ${svcColor}44`,
         bgcolor: 'var(--bg-secondary, #fafafa)',
       }}
     >
@@ -676,7 +769,23 @@ export function PendingActionCard({
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
           <Typography
-            sx={{ fontSize: compact ? '0.8rem' : '0.9rem', fontWeight: 700, color: 'var(--text-primary)', flex: 1 }}
+            component={onOpen ? 'button' : 'p'}
+            onClick={onOpen ? () => onOpen(action) : undefined}
+            sx={{
+              fontSize: compact ? '0.8rem' : '0.9rem',
+              fontWeight: 700,
+              color: 'var(--text-primary)',
+              flex: 1,
+              ...(onOpen && {
+                p: 0,
+                border: 'none',
+                bgcolor: 'transparent',
+                fontFamily: 'inherit',
+                textAlign: 'left',
+                cursor: 'pointer',
+                '&:hover': { color: SCROLL_BRAND, textDecoration: 'underline' },
+              }),
+            }}
           >
             {action.summary || action.tool_name || 'Action'}
           </Typography>
@@ -714,7 +823,53 @@ export function PendingActionCard({
             {action.note}
           </Typography>
         )}
-        <Box sx={{ display: 'flex', gap: 0.75, mt: 1 }}>
+        {showDetails && action.call_args && (
+          <Box
+            component="pre"
+            sx={{
+              m: 0,
+              mt: 0.75,
+              p: 1,
+              borderRadius: 1,
+              maxHeight: 260,
+              overflow: 'auto',
+              bgcolor: 'var(--bg-tertiary)',
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.7rem',
+              color: 'var(--text-secondary)',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+            }}
+          >
+            {formatCallArgs(action.call_args)}
+          </Box>
+        )}
+        {commenting && (
+          <InputBase
+            autoFocus
+            fullWidth
+            multiline
+            minRows={2}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="What should the agent change? It will revise this and ask for approval again."
+            sx={{
+              mt: 1,
+              px: 1,
+              py: 0.75,
+              borderRadius: 1.5,
+              border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.2))',
+              fontSize: '0.8rem',
+              color: 'var(--text-primary)',
+            }}
+          />
+        )}
+        {error && (
+          <Typography role="alert" sx={{ mt: 0.75, fontSize: '0.74rem', color: STATUS_COLOR.failed }}>
+            {error}
+          </Typography>
+        )}
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, mt: 1 }}>
           <Box
             component="button"
             disabled={!!busy}
@@ -755,8 +910,63 @@ export function PendingActionCard({
           >
             {busy === 'reject' ? 'Declining…' : 'Decline'}
           </Box>
+          {canComment && (
+            <TextButton
+              disabled={!!busy || (commenting && !comment.trim())}
+              onClick={() => (commenting ? void decide('changes') : setCommenting(true))}
+            >
+              {busy === 'changes' ? 'Sending…' : commenting ? 'Send to agent' : 'Request changes'}
+            </TextButton>
+          )}
+          {commenting && (
+            <TextButton
+              disabled={!!busy}
+              onClick={() => {
+                setCommenting(false);
+                setComment('');
+              }}
+            >
+              Cancel
+            </TextButton>
+          )}
+          {onOpenChat && action.thread_laui && (
+            <TextButton onClick={() => onOpenChat(action)}>Open full chat</TextButton>
+          )}
+          {onOpen && <TextButton onClick={() => onOpen(action)}>View details</TextButton>}
         </Box>
       </Box>
+    </Box>
+  );
+}
+
+function TextButton({
+  disabled,
+  onClick,
+  children,
+}: {
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Box
+      component="button"
+      disabled={disabled}
+      onClick={onClick}
+      sx={{
+        px: 0.75,
+        py: 0.45,
+        border: 'none',
+        bgcolor: 'transparent',
+        color: SCROLL_BRAND,
+        fontSize: '0.74rem',
+        fontWeight: 700,
+        cursor: disabled ? 'default' : 'pointer',
+        opacity: disabled ? 0.5 : 1,
+        '&:hover': disabled ? undefined : { textDecoration: 'underline' },
+      }}
+    >
+      {children}
     </Box>
   );
 }

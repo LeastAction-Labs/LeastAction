@@ -12,6 +12,7 @@ from enum import Enum
 from optparse import Option
 from typing import Any, Literal
 
+from bson import ObjectId
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_mongo import PydanticObjectId
 
@@ -224,6 +225,15 @@ class SearchItemsFilter(BaseModel):
             return {"_id": {"$in": self.item_lauis}}
 
         item_filters = self.model_dump(exclude={"get_by_pk", "item_types", "contains"}, exclude_unset=True)
+        # An item type's own link fields (thread_laui, source_wiki_laui, team_laui, …) are
+        # stored as an ObjectId or as a string depending on the type's schema: match both.
+        for key, value in item_filters.items():
+            if (
+                key.endswith("_laui")
+                and key not in type(self).model_fields
+                and isinstance(value, ObjectId)
+            ):
+                item_filters[key] = {"$in": [value, str(value)]}
         if self.item_types:
             patterns = "|".join(re.escape(t) for t in self.item_types)
             item_filters["item_type"] = {"$regex": f"^({patterns})(\\.|$)"}

@@ -5,7 +5,7 @@
  * marked EE, the LeastAction Enterprise Edition License (see LICENSE_EE.md).
  * Use of this file outside those terms is not permitted.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import AddIcon from '@mui/icons-material/Add';
 import ChatOutlinedIcon from '@mui/icons-material/ChatOutlined';
@@ -42,8 +42,14 @@ import {
 
 import { AppBrand, HEADER_SX, HeaderActions } from '@/components/ui/AppHeader';
 import { createAgentTask, listThreads, type ThreadSummary } from '@/services/am.service';
-import { searchCatalogItems } from '@/services/catalog.service';
+import { getCatalogItemById, searchCatalogItems } from '@/services/catalog.service';
 
+import {
+  resolveActionTarget,
+  type ActionRef,
+  type ActionTarget,
+  type CardRef,
+} from '@/components/am/actionTarget';
 import AgentChatTabs from '@/components/am/AgentChatTabs';
 import AgentActions, { AgentActionsSidebar } from '@/components/am/AgentActions';
 import { STATE_COLOR, type ChatStarter } from '@/components/am/AgentChatSurface';
@@ -103,6 +109,8 @@ interface Props {
   folder?: string;
   card?: string;
   docTab?: string;
+  /** Deep-linked agent action (`/agents?action=<laui>`). */
+  actionLaui?: string;
   // A scoped variant reuses this whole surface and only narrows the agent set +
   // label. Everything else — header, mailbox, config — is shared. No variant is
   // registered today; these are extension points.
@@ -129,6 +137,8 @@ interface Props {
   // Mailbox view to that agent's team — one selection across views.
   onPickAgent?: (laui: string | undefined, teamLaui: string | undefined) => void;
   onViewChange?: (view: AgentView) => void;
+  /** Show one agent action in context — sets every search param in one navigation. */
+  onOpenTarget?: (target: ActionTarget, replace?: boolean) => void;
   onScrollNav?: (partial: {
     team?: string;
     folder?: string;
@@ -390,6 +400,7 @@ export default function AgentExplorer({
   folder,
   card,
   docTab,
+  actionLaui,
   title = 'Agents',
   agentFilter,
   renderMain,
@@ -402,6 +413,7 @@ export default function AgentExplorer({
   onPickAgent,
   onViewChange,
   onScrollNav,
+  onOpenTarget,
 }: Props) {
   const [allAgents, setAllAgents] = useState<AgentItem[]>([]);
   const [allTeams, setAllTeams] = useState<TeamItem[]>([]);
@@ -510,6 +522,52 @@ export default function AgentExplorer({
     if (onPickAgent) onPickAgent(laui, ag?.parent_laui);
     else onSelect(laui);
   };
+
+  // Clicking an action, or following a link to one, opens its inbox item — or its
+  // chat when it has no inbox item.
+  const openAction = useCallback(
+    async (action: ActionRef, replace = false) => {
+      const target = await resolveActionTarget(action, {
+        getCard: (laui) =>
+          getCatalogItemById(laui)
+            .then((c) => c as unknown as CardRef)
+            .catch(() => null),
+        findCardByThread: (thread) =>
+          searchCatalogItems('doc_wiki', false, {
+            perPage: 10,
+            projection: ['kind', 'team_laui'],
+            filters: { thread_laui: thread },
+          })
+            .then((r) => {
+              const cards = unwrap<CardRef>(r?.items ?? []);
+              return cards.find((c) => c.kind === 'request') ?? null;
+            })
+            .catch(() => null),
+        teamOf: (agent) => allAgents.find((a) => a.laui === agent)?.parent_laui,
+      });
+      onOpenTarget?.(target, replace);
+    },
+    [allAgents, onOpenTarget],
+  );
+
+  // `/agents?action=<laui>` — the link agents send to reviewers
+  const [linkError, setLinkError] = useState('');
+  const unresolvedAction =
+    !loading && actionLaui && !card && !threadId && view !== 'actions' ? actionLaui : undefined;
+  useEffect(() => {
+    setLinkError('');
+    if (!unresolvedAction) return;
+    let stop = false;
+    void getCatalogItemById(unresolvedAction)
+      .then((a) => (stop ? undefined : openAction(a as unknown as ActionRef, true)))
+      .catch(() => {
+        if (!stop) setLinkError('This approval could not be opened. It may have been deleted, or you may not have access to it.');
+      });
+    return () => {
+      stop = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unresolvedAction]);
 
   return (
     <Box
@@ -635,6 +693,12 @@ export default function AgentExplorer({
         </Box>
       </Box>
 
+      {linkError && (
+        <Typography role="alert" sx={{ px: 2, py: 1, fontSize: '0.82rem', color: '#ef4444' }}>
+          {linkError}
+        </Typography>
+      )}
+
       {viewNode ? (
         viewNode
       ) : view === 'mailbox' || view === 'actions' ? (
@@ -645,6 +709,7 @@ export default function AgentExplorer({
           folder={folder}
           card={card}
           docTab={docTab}
+          focusActionLaui={actionLaui}
           onNav={onScrollNav ?? (() => {})}
           reloadSignal={feedReloadKey}
           railFooter={
@@ -653,6 +718,7 @@ export default function AgentExplorer({
               selectedAgentLaui={agentTaskLaui}
               active={view === 'actions'}
               onOpen={() => onViewChange?.('actions')}
+              onOpenAction={(a) => void openAction(a)}
             />
           }
           mainOverride={
@@ -661,10 +727,8 @@ export default function AgentExplorer({
                 agents={teamAgents}
                 selectedAgentLaui={agentTaskLaui}
                 onBack={() => onViewChange?.('mailbox')}
-                onOpenCard={(wikiLaui) => {
-                  onViewChange?.('mailbox');
-                  onScrollNav?.({ card: wikiLaui });
-                }}
+                onOpenAction={(a) => void openAction(a)}
+                focusLaui={actionLaui}
               />
             ) : undefined
           }
@@ -813,6 +877,7 @@ export default function AgentExplorer({
             agents={agents}
             selectedAgentLaui={agentTaskLaui}
             onOpen={() => onViewChange?.('actions')}
+            onOpenAction={(a) => void openAction(a)}
           />
           </>
           )}

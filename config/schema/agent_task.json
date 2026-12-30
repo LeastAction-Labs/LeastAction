@@ -125,6 +125,17 @@
             }
         },
         {
+            "name": "auto_approve_posts",
+            "datatype": "any",
+            "required": false,
+            "default": null,
+            "description": "Approved groups: list of {action_laui, connection_laui, channel, label?}. With manual_confirmation, a run_action call that posts to exactly this channel id through this action and connection runs without approval; everything else still waits. Edited by people only.",
+            "tab": {
+                "name": "Overview",
+                "order": 8
+            }
+        },
+        {
             "name": "viewer",
             "datatype": "string",
             "required": false,

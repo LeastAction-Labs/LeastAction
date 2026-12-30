@@ -37,11 +37,14 @@ export const Route = createFileRoute('/agents')({
           : undefined,
     card: typeof search.card === 'string' ? search.card : undefined,
     tab: typeof search.tab === 'string' ? search.tab : undefined,
+    // One agent action. On its own (`/agents?action=<laui>`) it is resolved to the
+    // inbox item or chat where it is reviewed.
+    action: typeof search.action === 'string' ? search.action : undefined,
   }),
 });
 
 function AgentsRouteComponent() {
-  const { laui, thread, view, team, folder, card, tab } = Route.useSearch();
+  const { laui, thread, view, team, folder, card, tab, action } = Route.useSearch();
   const navigate = Route.useNavigate();
 
   return (
@@ -53,9 +56,10 @@ function AgentsRouteComponent() {
       folder={folder}
       card={card}
       docTab={tab}
+      actionLaui={action}
       attachments
       onSelect={(nextLaui, nextThread) =>
-        void navigate({ search: (prev) => ({ ...prev, laui: nextLaui, thread: nextThread }) })
+        void navigate({ search: (prev) => ({ ...prev, laui: nextLaui, thread: nextThread, action: undefined }) })
       }
       onPickAgent={(nextLaui, nextTeam) =>
         void navigate({
@@ -65,13 +69,36 @@ function AgentsRouteComponent() {
             thread: undefined,
             team: nextTeam,
             card: undefined,
+            action: undefined,
           }),
         })
       }
       onViewChange={(nextView) =>
-        void navigate({ search: (prev) => ({ ...prev, view: nextView }) })
+        void navigate({ search: (prev) => ({ ...prev, view: nextView, action: undefined }) })
       }
-      onScrollNav={(partial) => void navigate({ search: (prev) => ({ ...prev, ...partial }) })}
+      onScrollNav={(partial) =>
+        void navigate({
+          search: (prev) => ({
+            ...prev,
+            ...partial,
+            // the highlighted action belongs to the open card; switching its tabs keeps it
+            action: 'card' in partial || 'folder' in partial ? undefined : prev.action,
+          }),
+        })
+      }
+      onOpenTarget={(target, replace) =>
+        void navigate({
+          replace,
+          search: (prev) => ({
+            ...prev,
+            folder: undefined,
+            card: undefined,
+            tab: undefined,
+            thread: undefined,
+            ...target,
+          }),
+        })
+      }
     />
   );
 }

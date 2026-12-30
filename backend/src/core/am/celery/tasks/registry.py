@@ -206,6 +206,7 @@ def _transform_payload(payload: dict, result: str, failed: bool) -> dict:
 async def _run_agent_action(item_laui: str, token: str, api_client: APIClient) -> dict:
     import json
 
+    from src.core.am.mcp.action.store import AgentActionStore
     from src.core.am.mcp.client import AMMCPClient
 
     cfg = get_am_config()
@@ -213,6 +214,10 @@ async def _run_agent_action(item_laui: str, token: str, api_client: APIClient) -
     if not item:
         log_error("am", "execute_agent_action", "no_item", f"action={item_laui}")
         return {"ok": False, "error": "item not found"}
+    # Only the columns /catalog/create accepts. The full record also carries server
+    # metadata (created_at is a datetime) that cannot be posted back, so recording the
+    # outcome raised and an approved action stayed on "executing" after it had run.
+    item = AgentActionStore(api_client).writable(item)
     tool_name = item.get("tool_name")
     if not tool_name:
         item["status"] = "failed"
@@ -222,8 +227,12 @@ async def _run_agent_action(item_laui: str, token: str, api_client: APIClient) -
         args = json.loads(item.get("call_args") or "{}")
     except Exception:
         args = {}
-    async with AMMCPClient(token, cfg, api_client, thread_laui=item.get("thread_laui"), replay=True) as mcp:
-        result = await mcp.call(tool_name, args)
+    try:
+        async with AMMCPClient(token, cfg, api_client, thread_laui=item.get("thread_laui"), replay=True) as mcp:
+            result = await mcp.call(tool_name, args)
+    except Exception as e:  # e.g. the MCP session could not be opened
+        log_error("am", "execute_agent_action", "replay_failed", f"action={item_laui}: {e}")
+        result = f"Tool '{tool_name}' failed: {e}"
     failed = result.startswith(f"Tool '{tool_name}' failed:")
     payload = _transform_payload(item, result, failed=failed)
     await api_client.create_item(token, payload)

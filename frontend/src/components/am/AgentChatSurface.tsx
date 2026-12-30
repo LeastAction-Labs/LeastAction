@@ -534,7 +534,7 @@ export default function AgentChatSurface({
 
   useEffect(() => {
     if (streamRef.current) streamRef.current.scrollTop = streamRef.current.scrollHeight;
-  }, [thread, optimistic, busy]);
+  }, [thread, optimistic, busy, pendingActions.length]);
 
   // Truthful run status derived from the polled thread state — the local `busy`
   // flag only covers a send in THIS mount, so a refreshed/reopened running
@@ -1377,7 +1377,15 @@ export default function AgentChatSurface({
               nothing runs until you approve.
             </Typography>
             {pendingActions.map((a) => (
-              <PendingActionCard key={a.laui} action={a} onResolved={() => refreshPendingActions()} />
+              <PendingActionCard
+                key={a.laui}
+                action={a}
+                showDetails
+                onResolved={() => {
+                  refreshPendingActions();
+                  setPollKey((k) => k + 1); // a change request restarts this conversation
+                }}
+              />
             ))}
           </Box>
         )}

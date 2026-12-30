@@ -21,6 +21,8 @@ x-backend-image: &backend-image
 
 x-backend-env: &backend-env
   PYTHONUNBUFFERED: "1"
+  # Agents put it in the review links they send out.
+  APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8080}
   REDIS_HOST: redis
   REDIS_URL: redis://redis:6379
   MONGO_URI: mongodb://mongodb:27017/LeastAction?replicaSet=rs0
