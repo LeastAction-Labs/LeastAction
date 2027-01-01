@@ -42,7 +42,14 @@ class RedirectHandler:
         self.frontend_urls = {
             "login": self.app_public_url + "/public/login",
         }
-        self.sso_redirect_url = get_secret("KEYCLOAK_REDIRECT_URL")
+        # Where the browser reaches Keycloak. Defaults to the app's own origin, where
+        # the edge nginx proxies /realms/leastaction/ and /resources/ to Keycloak.
+        keycloak_public_url = (
+            get_secret("KEYCLOAK_PUBLIC_URL") or self.app_public_url
+        ).rstrip("/")
+        self.sso_redirect_url = (
+            f"{keycloak_public_url}/realms/leastaction/protocol/openid-connect/auth"
+        )
 
     def get_backend_redirect_with_code_url(self, user_laui: str) -> str:
         return f"{self.backend_urls['redirect_with_code']}?{urlencode({'user_laui': user_laui})}"

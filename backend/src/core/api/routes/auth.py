@@ -67,12 +67,23 @@ async def auth_config():
     )
 
 
+def _assert_signup_available(config: dict) -> None:
+    if not config.get("signup_enabled", False):
+        raise InvalidArgumentError(message="signup is not enabled on this instance")
+    if config.get("sso_enabled", False):
+        raise InvalidArgumentError(
+            message="signup is handled by the identity provider when sso is enabled"
+        )
+
+
 @auth_router.post("/signup")
 async def signup_user(
     request: SignupRequest,
     admin_service: AdminService = Depends(get_admin_service),
     user_repo: UserRepository = Depends(get_user_repository)
 ):
+    # Checked before the try so a refused signup is a plain 400, not logged as an error.
+    _assert_signup_available(load_system_config())
     try:
         set_user_laui((await user_repo.find_system_user()).laui)
         await admin_service.create_user(
@@ -374,20 +385,7 @@ def _signup_key(email: str) -> str:
     #Where a pending signup lives in redis, keyed so it cannot collide with an auth code.
     return f"signup:{email.strip().lower()}"
 
-def _assert_signup_available(config: dict) -> None:
-    # The two conditions under which self-signup is not a thing on this instance.
-    # Off by default: an install that has been running for a year should not start
-    # accepting strangers because it took an upgrade. And when SSO is on, the
-    # identity provider owns registration — AM provisions the account on first
-    # login instead (see `credentials/validator.py`), so a second way in here
-    # would create accounts the provider knows nothing about.
-
-    if not config.get("signup_enabled", False):
-        raise InvalidArgumentError(message="signup is not enabled on this instance")
-    if config.get("sso_enabled", False):
-        raise InvalidArgumentError(
-            message="signup is handled by the identity provider when sso is enabled"
-        )
+# _assert_signup_available lives above `signup_user`, near the top of this file.
 
 
 @auth_router.post("/signup", response_model=SignupResponse)

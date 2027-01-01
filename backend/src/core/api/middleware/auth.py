@@ -16,6 +16,33 @@ from src.core.ee.iam.session.service import get_session_service
 from src.core.ee.iam.user.repo import get_user_repository
 
 
+# Everything needs a session except these. The auth routes are the ones a caller
+# uses before it has a session (see src/core/api/routes/auth.py), so they cannot
+# require one. Matched exactly, so a new route is private unless it is added here.
+PUBLIC_ROUTES = frozenset(
+    {
+        # src/core/api/routes/auth.py
+        "/api/v1/auth/config",
+        "/api/v1/signup",
+        "/api/v1/login",
+        "/api/v1/auth",
+        "/api/v1/redirect-with-code",
+        "/api/v1/get-mcp-token",
+        "/api/v1/token",
+        "/api/v1/logout",
+        # container healthcheck (docker-compose); says nothing beyond "up"
+        "/api/v1/health",
+        # MCP clients probe this before connecting and must get its fixed 404 back
+        # (main.py), not a 401, or they try OAuth instead of the Bearer token.
+        "/.well-known/oauth-authorization-server",
+    }
+)
+
+
+def _is_public(path: str) -> bool:
+    return path.rstrip("/") in PUBLIC_ROUTES
+
+
 async def auth_middleware(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
@@ -23,25 +50,7 @@ async def auth_middleware(
     if request.method == "OPTIONS":
         return await call_next(request)
 
-    # TODO: We should be excluding public routes when all the apis are access controlled
-    private_routes = [
-        "/api/v1/access",
-        "/api/v1/action",
-        "/api/v1/admin",
-        "/api/v1/ai",
-        "/api/v1/am",
-        "/api/v1/catalog/",
-        "/api/v1/check/",
-        "/api/v1/cron/",
-        "/api/v1/docs",
-        "/api/v1/group",
-        "/api/v1/query",
-        "/api/v1/task",
-        "/api/v1/user",
-        "/mcp",
-    ]
-
-    if not any(request.url.path.startswith(route) for route in private_routes):
+    if _is_public(request.url.path):
         return await call_next(request)
 
     session_service = get_session_service(request)

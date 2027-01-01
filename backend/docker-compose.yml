@@ -42,7 +42,9 @@ x-backend-env: &backend-env
   MICROSOFT_OAUTH_CLIENT_SECRET: ${MICROSOFT_OAUTH_CLIENT_SECRET:-}
   MICROSOFT_OAUTH_REDIRECT_URI: ${MICROSOFT_OAUTH_REDIRECT_URI:-}
   KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
-  KEYCLOAK_REDIRECT_URL: http://localhost:8082/realms/leastaction/protocol/openid-connect/auth
+  # Where the browser reaches Keycloak. Leave unset to use APP_PUBLIC_URL: the
+  # frontend nginx proxies /realms/leastaction/ and /resources/ to Keycloak.
+  KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_PUBLIC_URL:-}
   KEYCLOAK_SERVER_URL: http://keycloak:8080/
   SMTP_USER: ${SMTP_USER:-}
   SMTP_PASS: ${SMTP_PASS:-}
