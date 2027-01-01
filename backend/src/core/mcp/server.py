@@ -405,12 +405,14 @@ def create_mcp_server(orchestrator, proxy: McpProxyManager | None = None) -> Fas
         """
         if err := _check_tool_access("create_catalog_item"):
             return err
-        payload = stamp_thread_provenance({
-            "name": name,
-            "item_type": item_type,
-            "parent_laui": parent_laui,
-            **(extra_fields or {}),
-        })
+        payload = stamp_thread_provenance(
+            {
+                "name": name,
+                "item_type": item_type,
+                "parent_laui": parent_laui,
+                **(extra_fields or {}),
+            }
+        )
         # project_laui/account_laui are not inferred server-side, and every other
         # caller (wiki.ingest, wiki.manage, the frontend's uploadReferenceFile)
         # resolves them the same way: off the parent folder. Doing it here too

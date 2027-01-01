@@ -59,11 +59,14 @@ const _CONSUMER_BASE_URL = 'https://onedrive.live.com/picker';
  *  Microsoft account or a work/school one — they need entirely different auth (see
  *  MicrosoftTokenRequest.personal on the backend). Graph's `driveType` is the one reliable
  *  signal; "business"/"documentLibrary" both mean work/school. */
-async function _resolveDriveInfo(graphAccessToken: string): Promise<{ baseUrl: string; isPersonal: boolean }> {
+async function _resolveDriveInfo(
+  graphAccessToken: string,
+): Promise<{ baseUrl: string; isPersonal: boolean }> {
   const resp = await fetch('https://graph.microsoft.com/v1.0/me/drive?$select=webUrl,driveType', {
     headers: { Authorization: `Bearer ${graphAccessToken}` },
   });
-  if (!resp.ok) throw new Error('Could not resolve your OneDrive account (Graph /me/drive failed).');
+  if (!resp.ok)
+    throw new Error('Could not resolve your OneDrive account (Graph /me/drive failed).');
   const data = (await resp.json()) as { webUrl?: string; driveType?: string };
   if (data.driveType === 'personal') return { baseUrl: _CONSUMER_BASE_URL, isPersonal: true };
   if (!data.webUrl) throw new Error('Your OneDrive account has no webUrl to open the picker with.');
@@ -72,7 +75,9 @@ async function _resolveDriveInfo(graphAccessToken: string): Promise<{ baseUrl: s
 
 /** Open the OneDrive File Picker v8 in a popup and resolve with the items the user picks (or
  *  reject on error / popup blocked / user cancel — cancel rejects with message "cancelled"). */
-export async function openOneDrivePicker(args: OpenOneDrivePickerArgs): Promise<OneDrivePickedItem[]> {
+export async function openOneDrivePicker(
+  args: OpenOneDrivePickerArgs,
+): Promise<OneDrivePickedItem[]> {
   const { graphAccessToken, getAccessToken } = args;
   const { baseUrl, isPersonal } = await _resolveDriveInfo(graphAccessToken);
   const channelId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -90,12 +95,17 @@ export async function openOneDrivePicker(args: OpenOneDrivePickerArgs): Promise<
   };
 
   const accessToken = await getAccessToken({ resource: baseUrl, personal: isPersonal });
-  const queryString = new URLSearchParams({ filePicker: JSON.stringify(options), locale: 'en-us' }).toString();
+  const queryString = new URLSearchParams({
+    filePicker: JSON.stringify(options),
+    locale: 'en-us',
+  }).toString();
   // `baseUrl` means different things per account type: for work/school it's a SharePoint
   // *site* root, and the picker page lives under `/_layouts/15/FilePicker.aspx` on that
   // site; for personal accounts `https://onedrive.live.com/picker` IS the picker page
   // already — appending the SharePoint path there 404s ("This item might not exist").
-  const url = isPersonal ? `${baseUrl}?${queryString}` : `${baseUrl}/_layouts/15/FilePicker.aspx?${queryString}`;
+  const url = isPersonal
+    ? `${baseUrl}?${queryString}`
+    : `${baseUrl}/_layouts/15/FilePicker.aspx?${queryString}`;
 
   const form = win.document.createElement('form');
   form.setAttribute('action', url);
@@ -143,7 +153,10 @@ export async function openOneDrivePicker(args: OpenOneDrivePickerArgs): Promise<
             // For personal accounts the backend ignores `resource` anyway (see
             // MicrosoftTokenRequest.personal) — pass it through in case a future picker
             // revision starts caring, but `isPersonal` is what actually selects the flow.
-            const token = await getAccessToken({ resource: command.resource || baseUrl, personal: isPersonal });
+            const token = await getAccessToken({
+              resource: command.resource || baseUrl,
+              personal: isPersonal,
+            });
             port.postMessage({ type: 'result', id: payload.id, data: { result: 'token', token } });
           } else if (command.command === 'pick') {
             const items: OneDrivePickedItem[] = (command.items || [])
@@ -157,7 +170,10 @@ export async function openOneDrivePicker(args: OpenOneDrivePickerArgs): Promise<
             port.postMessage({
               type: 'result',
               id: payload.id,
-              data: { result: 'error', error: { code: 'unsupportedCommand', message: String(command.command) } },
+              data: {
+                result: 'error',
+                error: { code: 'unsupportedCommand', message: String(command.command) },
+              },
             });
           }
         } catch (e) {
@@ -166,7 +182,10 @@ export async function openOneDrivePicker(args: OpenOneDrivePickerArgs): Promise<
             id: payload.id,
             data: {
               result: 'error',
-              error: { code: 'unableToObtainToken', message: e instanceof Error ? e.message : String(e) },
+              error: {
+                code: 'unableToObtainToken',
+                message: e instanceof Error ? e.message : String(e),
+              },
             },
           });
         }

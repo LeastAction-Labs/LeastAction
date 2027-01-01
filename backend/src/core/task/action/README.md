@@ -50,10 +50,10 @@ Actions attached to tasks that execute at specific points in the task lifecycle:
 task = {
     "name": "ETL Job",
     "actions": {
-        "pre_actions": [...],      # Before task execution
-        "running_actions": [...],   # During task execution
-        "post_actions": [...]       # After task execution
-    }
+        "pre_actions": [...],  # Before task execution
+        "running_actions": [...],  # During task execution
+        "post_actions": [...],  # After task execution
+    },
 }
 ```
 
@@ -405,6 +405,7 @@ Since independent actions are fire-and-forget, monitoring requires:
 3. **Celery task monitoring**: Use Celery tools to track async results
    ```python
    from celery.result import AsyncResult
+
    result = AsyncResult(task_id)
    print(result.state)  # PENDING, SUCCESS, FAILURE
    ```
@@ -416,7 +417,7 @@ Since independent actions are fire-and-forget, monitoring requires:
            "action",
            "MyAction",
            "execute",
-           f"Action {action_item.laui} executing with vars: {action_item.action_variables}"
+           f"Action {action_item.laui} executing with vars: {action_item.action_variables}",
        )
    ```
 
@@ -458,13 +459,13 @@ Represents a single action to be executed.
 
 ```python
 class ActionItem(BaseAction):
-    laui: str                                # Action operator LAUI (required)
-    task_laui: Optional[str] = None          # Task LAUI (injected by ActionManager)
-    session_id: Optional[str] = None         # Session ID (injected by ActionManager)
-    connection_laui: Optional[str] = None    # Connection to use (optional)
-    connection: Optional[str] = None         # Connection details (optional)
-    action_variables: Dict[str, Any]         # Action-specific parameters
-    sla: Optional[int] = None                # Service Level Agreement in seconds
+    laui: str  # Action operator LAUI (required)
+    task_laui: Optional[str] = None  # Task LAUI (injected by ActionManager)
+    session_id: Optional[str] = None  # Session ID (injected by ActionManager)
+    connection_laui: Optional[str] = None  # Connection to use (optional)
+    connection: Optional[str] = None  # Connection details (optional)
+    action_variables: Dict[str, Any]  # Action-specific parameters
+    sla: Optional[int] = None  # Service Level Agreement in seconds
 ```
 
 **Field Descriptions:**
@@ -499,20 +500,17 @@ task = TaskValidationModel(
         "pre_actions": [
             {
                 "laui": "validate_schema_operator_laui",
-                "action_variables": {"schema_version": "v2.0"}
+                "action_variables": {"schema_version": "v2.0"},
             }
         ],
         "post_actions": [
             {
                 "laui": "send_email_operator_laui",
                 "connection_laui": "smtp_connection_laui",
-                "action_variables": {
-                    "to": "team@example.com",
-                    "subject": "ETL completed"
-                }
+                "action_variables": {"to": "team@example.com", "subject": "ETL completed"},
             }
-        ]
-    }
+        ],
+    },
 )
 ```
 
@@ -629,15 +627,17 @@ Core execution logic for all action types.
 
 ```python
 # 1. Task Creation
-task = create_task({
-    "name": "Data Import",
-    "actions": {
-        "create_actions": [...],
-        "pre_actions": [...],
-        "running_actions": [...],
-        "post_actions": [...]
+task = create_task(
+    {
+        "name": "Data Import",
+        "actions": {
+            "create_actions": [...],
+            "pre_actions": [...],
+            "running_actions": [...],
+            "post_actions": [...],
+        },
     }
-})
+)
 
 # create_actions executed here (async)
 action_manager.create_actions(Actions(**task.actions), str(task.laui))
@@ -649,10 +649,7 @@ validated_task = await task_manager.validate_task_creation(task)
 # ... time passes ...
 
 # 4. Pre-Actions (BLOCKING)
-pre_success = action_manager.pre_actions(
-    Actions(**task.actions),
-    str(task.laui)
-)
+pre_success = action_manager.pre_actions(Actions(**task.actions), str(task.laui))
 
 if not pre_success:
     # Task execution aborted
@@ -678,9 +675,9 @@ Actions are executed by operators. First, create an operator that defines the ac
 ```python
 # In your operator implementation
 def send_email_action(action_item: ActionItem):
-    to = action_item.action_variables['to']
-    subject = action_item.action_variables['subject']
-    body = action_item.action_variables.get('body', '')
+    to = action_item.action_variables["to"]
+    subject = action_item.action_variables["subject"]
+    body = action_item.action_variables.get("body", "")
 
     # Use connection if provided
     if action_item.connection:
@@ -718,12 +715,12 @@ task = {
                 "action_variables": {
                     "to": "team@example.com",
                     "subject": "Daily Report Complete",
-                    "body": "The daily report has been generated successfully."
+                    "body": "The daily report has been generated successfully.",
                 },
-                "sla": 10  # Expected to complete in 10 seconds
+                "sla": 10,  # Expected to complete in 10 seconds
             }
         ]
-    }
+    },
 }
 ```
 
@@ -742,9 +739,9 @@ actions = {
             "action_variables": {
                 "bucket": "data-lake",
                 "key": "raw/{{ ds }}/input.csv",
-                "min_size_bytes": 1000
+                "min_size_bytes": 1000,
             },
-            "sla": 5
+            "sla": 5,
         }
     ]
 }
@@ -770,10 +767,7 @@ actions = {
         {
             "laui": "publish_progress_operator",
             "connection_laui": "redis_connection",
-            "action_variables": {
-                "channel": "task_progress",
-                "interval_seconds": 30
-            }
+            "action_variables": {"channel": "task_progress", "interval_seconds": 30},
         }
     ]
 }
@@ -799,29 +793,21 @@ actions = {
         {
             "laui": "check_api_rate_limit_operator",
             "connection_laui": "api_connection",
-            "action_variables": {
-                "min_remaining": 100
-            },
-            "sla": 2
+            "action_variables": {"min_remaining": 100},
+            "sla": 2,
         },
         {
             "laui": "validate_schema_operator",
             "connection_laui": "db_connection",
-            "action_variables": {
-                "table": "target_table",
-                "expected_schema": "v2.0"
-            },
-            "sla": 5
+            "action_variables": {"table": "target_table", "expected_schema": "v2.0"},
+            "sla": 5,
         },
         {
             "laui": "acquire_lock_operator",
             "connection_laui": "redis_connection",
-            "action_variables": {
-                "lock_key": "etl_job_lock",
-                "ttl_seconds": 3600
-            },
-            "sla": 3
-        }
+            "action_variables": {"lock_key": "etl_job_lock", "ttl_seconds": 3600},
+            "sla": 3,
+        },
     ]
 }
 ```
@@ -840,25 +826,22 @@ actions = {
             "connection_laui": "file_system_connection",
             "action_variables": {
                 "directory": "/tmp/task_{{ task_laui }}",
-                "max_age_hours": 0  # Delete immediately
-            }
+                "max_age_hours": 0,  # Delete immediately
+            },
         },
         {
             "laui": "send_slack_notification_operator",
             "connection_laui": "slack_connection",
             "action_variables": {
                 "channel": "#data-ops",
-                "message": "Task {{ task_name }} completed at {{ ts }}"
-            }
+                "message": "Task {{ task_name }} completed at {{ ts }}",
+            },
         },
         {
             "laui": "update_data_catalog_operator",
             "connection_laui": "catalog_api_connection",
-            "action_variables": {
-                "dataset_id": "analytics_daily",
-                "last_updated": "{{ ts }}"
-            }
-        }
+            "action_variables": {"dataset_id": "analytics_daily", "last_updated": "{{ ts }}"},
+        },
     ]
 }
 ```
@@ -875,46 +858,34 @@ actions = {
         {
             "laui": "create_audit_log_operator",
             "connection_laui": "audit_db_connection",
-            "action_variables": {
-                "event_type": "task_created",
-                "task_name": "{{ task_name }}"
-            }
+            "action_variables": {"event_type": "task_created", "task_name": "{{ task_name }}"},
         }
     ],
     "pre_actions": [
         {
             "laui": "validate_prerequisites_operator",
-            "action_variables": {
-                "checks": ["data_available", "resources_ready"]
-            },
-            "sla": 10
+            "action_variables": {"checks": ["data_available", "resources_ready"]},
+            "sla": 10,
         }
     ],
     "running_actions": [
         {
             "laui": "monitor_metrics_operator",
             "connection_laui": "metrics_connection",
-            "action_variables": {
-                "metrics": ["cpu_usage", "memory_usage"],
-                "interval_seconds": 60
-            }
+            "action_variables": {"metrics": ["cpu_usage", "memory_usage"], "interval_seconds": 60},
         }
     ],
     "post_actions": [
         {
             "laui": "cleanup_resources_operator",
-            "action_variables": {
-                "resource_types": ["temp_files", "cache"]
-            }
+            "action_variables": {"resource_types": ["temp_files", "cache"]},
         },
         {
             "laui": "send_completion_email_operator",
             "connection_laui": "smtp_connection",
-            "action_variables": {
-                "recipients": ["team@example.com"]
-            }
-        }
-    ]
+            "action_variables": {"recipients": ["team@example.com"]},
+        },
+    ],
 }
 ```
 
@@ -1019,22 +990,22 @@ import requests
 test_cases = [
     {"input": "valid_data.csv", "expected": "success"},
     {"input": "empty_data.csv", "expected": "failure"},
-    {"input": "malformed.csv", "expected": "error"}
+    {"input": "malformed.csv", "expected": "error"},
 ]
 
 for test in test_cases:
     response = requests.post(
         "http://localhost:8000/api/action",
-        headers={"Cookie":f"frontend_token={token}"},
+        headers={"Cookie": f"frontend_token={token}"},
         json={
             "item_type": "action",
             "item_laui": "file_validator_action_laui",
             "connection_laui": "file_system_connection_laui",
             "action_variables": {
                 "file_path": f"/test/data/{test['input']}",
-                "validation_rules": ["not_empty", "valid_csv"]
-            }
-        }
+                "validation_rules": ["not_empty", "valid_csv"],
+            },
+        },
     )
     print(f"Test {test['input']}: {response.json()}")
 ```
@@ -1055,8 +1026,8 @@ result = client.execute_action(
     action_variables={
         "query": "SELECT * FROM orders WHERE created_at >= '2026-01-01'",
         "output_format": "parquet",
-        "s3_path": "s3://exports/orders/2026-01-08.parquet"
-    }
+        "s3_path": "s3://exports/orders/2026-01-08.parquet",
+    },
 )
 
 print(f"Action executed: {result['item_laui']}")
@@ -1069,10 +1040,10 @@ result = client.create_and_execute_action(
     action_variables={
         "report_type": "weekly_sales",
         "week_start": "2026-01-01",
-        "recipients": ["management@example.com"]
+        "recipients": ["management@example.com"],
     },
     project_laui=project_id,
-    account_laui=account_id
+    account_laui=account_id,
 )
 
 print(f"New action created and executed: {result['item_laui']}")
@@ -1151,11 +1122,7 @@ print(f"New action created and executed: {result['item_laui']}")
 
 ```python
 # Good
-action_variables = {
-    "retry_attempts": 3,
-    "retry_delay_seconds": 60,
-    "timeout_seconds": 300
-}
+action_variables = {"retry_attempts": 3, "retry_delay_seconds": 60, "timeout_seconds": 300}
 
 # Bad
 action_variables = {
@@ -1244,7 +1211,7 @@ curl -X POST /api/action -d '{
 ```python
 def independent_action_operator(action_item: ActionItem):
     # Always validate inputs
-    required_vars = ['param1', 'param2']
+    required_vars = ["param1", "param2"]
     for var in required_vars:
         if var not in action_item.action_variables:
             log_error("action", "Operator", "execute", f"Missing required variable: {var}")
@@ -1255,8 +1222,7 @@ def independent_action_operator(action_item: ActionItem):
         "action",
         "Operator",
         "execute",
-        f"Executing independent action {action_item.laui} "
-        f"with session {action_item.session_id}"
+        f"Executing independent action {action_item.laui} with session {action_item.session_id}",
     )
 
     # Implement idempotent logic
@@ -1334,7 +1300,7 @@ def independent_action_operator(action_item: ActionItem):
 1. Log action_variables in ActionManager before submission
 2. Use `.get()` with defaults in operators:
    ```python
-   value = action_item.action_variables.get('key', default_value)
+   value = action_item.action_variables.get("key", default_value)
    ```
 3. Ensure all variables are JSON-serializable (no custom objects)
 
@@ -1377,7 +1343,7 @@ log_info(
     "CustomAction",
     "execute",
     f"Executing action with variables: {action_item.action_variables}, "
-    f"session_id: {action_item.session_id}, task_laui: {action_item.task_laui}"
+    f"session_id: {action_item.session_id}, task_laui: {action_item.task_laui}",
 )
 ```
 
@@ -1462,11 +1428,13 @@ class ActionItem(BaseAction):
     action_variables: Dict[str, Any]
     sla: Optional[int] = None
 
+
 class Actions(BaseModel):
     create_actions: List[ActionItem] = []
     pre_actions: List[ActionItem] = []
     running_actions: List[ActionItem] = []
     post_actions: List[ActionItem] = []
+
 
 class ActionType(str, Enum):
     PRE_ACTIONS = "pre_actions"

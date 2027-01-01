@@ -41,7 +41,7 @@ async def remember_conversation(
     user_text: str,
     assistant_text: str,
     api_client: APIClient,
-    team_laui: PydanticObjectId
+    team_laui: PydanticObjectId,
 ) -> None:
     if not getattr(item, "auto_memory_enabled", True):
         return
@@ -56,10 +56,12 @@ async def remember_conversation(
 
     turn = ctx.thread_laui
     body = "\n\n".join(
-        part for part in (
+        part
+        for part in (
             f"User: {user_text}" if user_text else "",
             f"Assistant: {assistant_text}" if assistant_text else "",
-        ) if part
+        )
+        if part
     )
     try:
         res = await api_client.ingest_documents(
@@ -75,8 +77,9 @@ async def remember_conversation(
             ctx.user_access_token,
         )
         if res.get("error"):
-            log_error("am", "engine.post_turn", "remember_conversation",
-                      f"thread={turn}: {res['error']}")
+            log_error(
+                "am", "engine.post_turn", "remember_conversation", f"thread={turn}: {res['error']}"
+            )
     except Exception as e:
         log_error("am", "engine.post_turn", "remember_conversation", f"thread={turn}: {e}")
 
@@ -170,6 +173,11 @@ async def maybe_checkpoint(
                 f"thread={ctx.thread_laui} net skill={target['laui']} -> {res.get('status')}",
             )
         if facts:
-            log_info("am", "engine.post_turn", "memory", f"thread={ctx.thread_laui} wrote {len(facts)} memories")
+            log_info(
+                "am",
+                "engine.post_turn",
+                "memory",
+                f"thread={ctx.thread_laui} wrote {len(facts)} memories",
+            )
     except Exception as e:
         log_error("am", "engine.post_turn", "maybe_checkpoint", f"{e}")

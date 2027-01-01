@@ -23,9 +23,27 @@ export const VIEWS: {
   short: string;
   Icon: typeof ExploreOutlinedIcon;
 }[] = [
-  { mode: 'agent', to: '/agents', label: 'Agent view', short: 'Agents', Icon: SmartToyOutlinedIcon },
-  { mode: 'business', to: '/explore', label: 'Explorer view', short: 'Explorer', Icon: ExploreOutlinedIcon },
-  { mode: 'developer', to: '/path', label: 'Developer view', short: 'Developer', Icon: TerminalOutlinedIcon },
+  {
+    mode: 'agent',
+    to: '/agents',
+    label: 'Agent view',
+    short: 'Agents',
+    Icon: SmartToyOutlinedIcon,
+  },
+  {
+    mode: 'business',
+    to: '/explore',
+    label: 'Explorer view',
+    short: 'Explorer',
+    Icon: ExploreOutlinedIcon,
+  },
+  {
+    mode: 'developer',
+    to: '/path',
+    label: 'Developer view',
+    short: 'Developer',
+    Icon: TerminalOutlinedIcon,
+  },
 ];
 
 /** Section heading inside a header menu ("Change view", "Theme"). */

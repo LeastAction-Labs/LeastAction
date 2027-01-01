@@ -37,7 +37,12 @@ import {
   Typography,
 } from '@mui/material';
 
+import MarkdownRenderer from '@/components/browse/MarkdownRenderer';
 import {
+  type CR,
+  type WikiSearchHit,
+  type WikiStep,
+  type WikiThread,
   addDocTag,
   approveWikiStep,
   cancelThread,
@@ -48,21 +53,23 @@ import {
   runAgentTask,
   searchWiki,
   updateWiki,
-  type CR,
-  type WikiSearchHit,
-  type WikiStep,
-  type WikiThread,
 } from '@/services/am.service';
 import { getCatalogItemById, getChildCatalogNodesByType } from '@/services/catalog.service';
-
-import MarkdownRenderer from '@/components/browse/MarkdownRenderer';
 
 import AgentChatSurface from './AgentChatSurface';
 import DocEditorPanel from './DocEditorPanel';
 import DocTemplateDialog from './DocTemplateDialog';
 import EmailDetailView from './EmailDetailView';
 import PlanDoc, { normTitle, revisePrompt } from './PlanDoc';
-import { SCROLL_BRAND, isEmailSource, statusColor, tagStyle, timeAgo, whoseTurn, type DocWikiCard } from './scrollFeedShared';
+import {
+  type DocWikiCard,
+  SCROLL_BRAND,
+  isEmailSource,
+  statusColor,
+  tagStyle,
+  timeAgo,
+  whoseTurn,
+} from './scrollFeedShared';
 
 interface AgentOption {
   laui: string;
@@ -94,7 +101,14 @@ interface Props {
  * Chat = the card's linked agent thread; Docs = the deliverable reader + version
  * picker. The non-tech Read · Ask · Approve loop.
  */
-export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propTab, onTabChange, teamLaui }: Props) {
+export default function DocWikiDetailPanel({
+  card,
+  agents,
+  onChanged,
+  tab: propTab,
+  onTabChange,
+  teamLaui,
+}: Props) {
   const tab: TabKey = propTab === 'chat' || propTab === 'docs' ? propTab : 'details';
   const setTab = (t: TabKey) => onTabChange?.(t);
 
@@ -212,10 +226,14 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
   const chatAgents = useMemo(() => {
     const m = new Map<string, { agent: string; thread: string }>();
     for (const t of chatThreads) {
-      if (!m.has(t.agent_task_laui)) m.set(t.agent_task_laui, { agent: t.agent_task_laui, thread: t.thread_laui });
+      if (!m.has(t.agent_task_laui))
+        m.set(t.agent_task_laui, { agent: t.agent_task_laui, thread: t.thread_laui });
     }
     if (m.size === 0 && card?.thread_laui && card?.assigned_agent_laui) {
-      m.set(card.assigned_agent_laui, { agent: card.assigned_agent_laui, thread: card.thread_laui });
+      m.set(card.assigned_agent_laui, {
+        agent: card.assigned_agent_laui,
+        thread: card.thread_laui,
+      });
     }
     return [...m.values()];
   }, [chatThreads, card?.thread_laui, card?.assigned_agent_laui]);
@@ -277,39 +295,45 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
     }
   }, [card?.laui, tagInput, teamLaui, tags, onChanged]);
 
-  const removeTag = useCallback(async (t: string) => {
-    if (!card?.laui || !teamLaui) return;
-    setTagBusy(true);
-    try {
-      const res = await removeDocTag(card.laui, t, teamLaui);
-      setTags(res.tags ?? tags.filter((x) => x !== t));
-      onChanged();
-    } finally {
-      setTagBusy(false);
-    }
-  }, [card?.laui, teamLaui, tags, onChanged]);
+  const removeTag = useCallback(
+    async (t: string) => {
+      if (!card?.laui || !teamLaui) return;
+      setTagBusy(true);
+      try {
+        const res = await removeDocTag(card.laui, t, teamLaui);
+        setTags(res.tags ?? tags.filter((x) => x !== t));
+        onChanged();
+      } finally {
+        setTagBusy(false);
+      }
+    },
+    [card?.laui, teamLaui, tags, onChanged],
+  );
 
   const openCrs = useMemo(() => crs.filter((c) => c.status === 'open'), [crs]);
   const canAct = !!card?.assigned_agent_laui && !!card?.thread_laui && openCrs.length > 0;
 
   // batch: feed every open CR back into the doc's OWN thread (full drafting
   // context) → one revision that resolves them all (update_wiki cr_lauis=[…])
-  const actOnRequests = useCallback(async (list: CR[]) => {
-    if (!card?.laui || !card.assigned_agent_laui || !card.thread_laui || !list.length) return;
-    setCrBusy(true);
-    try {
-      await runAgentTask(card.assigned_agent_laui, {
-        prompt: revisePrompt(String(card.laui), list, steps.length > 0),
-        thread_laui: card.thread_laui,
-        source_wiki_laui: card.laui,
-      });
-      onTabChange?.('chat');
-      onChanged();
-      await loadCRs();
-    } finally {
-      setCrBusy(false);
-    }
-  }, [card, steps.length, onChanged, loadCRs, onTabChange]);
+  const actOnRequests = useCallback(
+    async (list: CR[]) => {
+      if (!card?.laui || !card.assigned_agent_laui || !card.thread_laui || !list.length) return;
+      setCrBusy(true);
+      try {
+        await runAgentTask(card.assigned_agent_laui, {
+          prompt: revisePrompt(String(card.laui), list, steps.length > 0),
+          thread_laui: card.thread_laui,
+          source_wiki_laui: card.laui,
+        });
+        onTabChange?.('chat');
+        onChanged();
+        await loadCRs();
+      } finally {
+        setCrBusy(false);
+      }
+    },
+    [card, steps.length, onChanged, loadCRs, onTabChange],
+  );
 
   // steps live on the card (full item — not in the feed projection); a new version
   // may redeclare them, and a running step is polled until its run reports back
@@ -335,36 +359,46 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
   }, [stepsInFlight, loadSteps]);
 
   // human approval → the step(s) run in a new thread; open that conversation
-  const approveStep = useCallback(async (s: WikiStep, all: boolean) => {
-    if (!card?.laui) return;
-    const res = await approveWikiStep(String(card.laui), s.id, { all });
-    setSteps(res.steps);
-    await loadChatThreads();
-    setChatAgent(s.agent_laui || card.assigned_agent_laui || '');
-    setChatThread(res.thread_laui);
-    onChanged();
-    setTab('chat');
-  }, [card, loadChatThreads, onChanged]);
+  const approveStep = useCallback(
+    async (s: WikiStep, all: boolean) => {
+      if (!card?.laui) return;
+      const res = await approveWikiStep(String(card.laui), s.id, { all });
+      setSteps(res.steps);
+      await loadChatThreads();
+      setChatAgent(s.agent_laui || card.assigned_agent_laui || '');
+      setChatThread(res.thread_laui);
+      onChanged();
+      setTab('chat');
+    },
+    [card, loadChatThreads, onChanged],
+  );
 
   // plan-mode "no, change this": file the feedback as a CR on the step, revise now
-  const rejectStep = useCallback(async (s: WikiStep, instruction: string) => {
-    if (!card?.laui) return;
-    const sv = versions.find((v) => v.laui === docLaui);
-    const res = await createCR(card.laui, {
-      anchor: s.title,
-      instruction,
-      target_revision: sv?.revision,
-      agent_laui: card.assigned_agent_laui,
-    });
-    if (res.cr_laui) await actOnRequests([{ laui: res.cr_laui, anchor: s.title, instruction, status: 'open' }]);
-  }, [card, versions, docLaui, actOnRequests]);
+  const rejectStep = useCallback(
+    async (s: WikiStep, instruction: string) => {
+      if (!card?.laui) return;
+      const sv = versions.find((v) => v.laui === docLaui);
+      const res = await createCR(card.laui, {
+        anchor: s.title,
+        instruction,
+        target_revision: sv?.revision,
+        agent_laui: card.assigned_agent_laui,
+      });
+      if (res.cr_laui)
+        await actOnRequests([{ laui: res.cr_laui, anchor: s.title, instruction, status: 'open' }]);
+    },
+    [card, versions, docLaui, actOnRequests],
+  );
 
-  const openRun = useCallback((s: WikiStep) => {
-    if (!s.thread_laui) return;
-    setChatAgent(s.agent_laui || card?.assigned_agent_laui || '');
-    setChatThread(s.thread_laui);
-    setTab('chat');
-  }, [card?.assigned_agent_laui]);
+  const openRun = useCallback(
+    (s: WikiStep) => {
+      if (!s.thread_laui) return;
+      setChatAgent(s.agent_laui || card?.assigned_agent_laui || '');
+      setChatThread(s.thread_laui);
+      setTab('chat');
+    },
+    [card?.assigned_agent_laui],
+  );
 
   // load versions (for the Docs tab) when the card changes
   const loadVersions = useCallback(async () => {
@@ -391,7 +425,7 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
   useEffect(() => {
     if (tab !== 'docs' || !docLaui) return;
     setDocLoading(true);
-    (async () => {
+    void (async () => {
       try {
         const full: any = await getCatalogItemById(String(docLaui));
         setBody(full?.body || full?.summary || '_No document content yet._');
@@ -405,24 +439,27 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
 
   // shared runner: kick off the selected agent with a prompt, mark the card in-progress,
   // and jump to its chat thread. Both "Run" and "Fix issue with agent" go through this.
-  const runAgentWithPrompt = useCallback(async (prompt: string) => {
-    if (!card?.laui || !agentLaui) return;
-    setRunning(true);
-    try {
-      const res = await runAgentTask(agentLaui, { prompt, source_wiki_laui: card.laui });
-      await updateWiki(card.laui, {
-        status: 'in_progress',
-        thread_laui: res.thread_laui,
-        assigned_agent_laui: agentLaui,
-      }).catch(() => undefined);
-      onChanged();
-      await loadChatThreads();
-      setChatAgent(agentLaui);
-      setTab('chat');
-    } finally {
-      setRunning(false);
-    }
-  }, [card, agentLaui, onChanged, loadChatThreads]);
+  const runAgentWithPrompt = useCallback(
+    async (prompt: string) => {
+      if (!card?.laui || !agentLaui) return;
+      setRunning(true);
+      try {
+        const res = await runAgentTask(agentLaui, { prompt, source_wiki_laui: card.laui });
+        await updateWiki(card.laui, {
+          status: 'in_progress',
+          thread_laui: res.thread_laui,
+          assigned_agent_laui: agentLaui,
+        }).catch(() => undefined);
+        onChanged();
+        await loadChatThreads();
+        setChatAgent(agentLaui);
+        setTab('chat');
+      } finally {
+        setRunning(false);
+      }
+    },
+    [card, agentLaui, onChanged, loadChatThreads],
+  );
 
   // Card-level cancel: stop the run behind an in-progress card without opening
   // its chat, and put the card back to `assigned` so its badge stays truthful.
@@ -452,18 +489,21 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
   }, [card, instruction, runAgentWithPrompt]);
 
   // approve a deliverable version → it (and the request card) move to done
-  const approveVersion = useCallback(async (versionLaui: string) => {
-    if (!card?.laui) return;
-    setBusy(true);
-    try {
-      await updateWiki(versionLaui, { status: 'done' });
-      await updateWiki(card.laui, { status: 'done' });
-      onChanged();
-      await loadVersions();
-    } finally {
-      setBusy(false);
-    }
-  }, [card?.laui, onChanged, loadVersions]);
+  const approveVersion = useCallback(
+    async (versionLaui: string) => {
+      if (!card?.laui) return;
+      setBusy(true);
+      try {
+        await updateWiki(versionLaui, { status: 'done' });
+        await updateWiki(card.laui, { status: 'done' });
+        onChanged();
+        await loadVersions();
+      } finally {
+        setBusy(false);
+      }
+    },
+    [card?.laui, onChanged, loadVersions],
+  );
 
   // reopen a done card → back to Pending. Also revert any approved draft to
   // 'needs_review' so its "Looks good" button comes back (mirror of approve).
@@ -545,7 +585,16 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
           borderBottom: '1px solid rgba(var(--color-text-base), 0.06)',
         }}
       >
-        <Typography sx={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <Typography
+          sx={{
+            fontSize: '0.95rem',
+            fontWeight: 700,
+            color: 'var(--text-primary)',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
           {card.name}
         </Typography>
         <Box sx={{ flex: 1 }} />
@@ -553,23 +602,57 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
           {isEmailSource(card.source) ? '' : [card.source_ref].filter(Boolean).join(' · ')}
         </Typography>
         {card.status && (
-          <Chip label={card.status} size="small" sx={{ height: 18, fontSize: '0.6rem', bgcolor: statusColor(card.status), color: '#fff' }} />
+          <Chip
+            label={card.status}
+            size="small"
+            sx={{
+              height: 18,
+              fontSize: '0.6rem',
+              bgcolor: statusColor(card.status),
+              color: '#fff',
+            }}
+          />
         )}
       </Box>
 
-      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ px: 1.5, minHeight: 38, borderBottom: '1px solid rgba(var(--color-text-base), 0.06)', '& .MuiTabs-indicator': { backgroundColor: SCROLL_BRAND } }}>
+      <Tabs
+        value={tab}
+        onChange={(_, v) => setTab(v)}
+        sx={{
+          px: 1.5,
+          minHeight: 38,
+          borderBottom: '1px solid rgba(var(--color-text-base), 0.06)',
+          '& .MuiTabs-indicator': { backgroundColor: SCROLL_BRAND },
+        }}
+      >
         <Tab value="details" label="Details" sx={{ minHeight: 38, textTransform: 'none' }} />
         <Tab value="chat" label="Chat" sx={{ minHeight: 38, textTransform: 'none' }} />
-        <Tab value="docs" label={`Docs${versions.length ? ` (${versions.length})` : ''}`} sx={{ minHeight: 38, textTransform: 'none' }} />
+        <Tab
+          value="docs"
+          label={`Docs${versions.length ? ` (${versions.length})` : ''}`}
+          sx={{ minHeight: 38, textTransform: 'none' }}
+        />
       </Tabs>
 
       {/* DETAILS */}
       {tab === 'details' && (
         <Box sx={{ flex: 1, overflow: 'auto', p: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-            <Typography sx={{ fontSize: '0.8rem' }}>{turn.icon} {turn.label}</Typography>
+            <Typography sx={{ fontSize: '0.8rem' }}>
+              {turn.icon} {turn.label}
+            </Typography>
             {card.tag && (
-              <Chip label={card.tag} size="small" sx={{ height: 18, fontSize: '0.62rem', fontWeight: 700, bgcolor: tagStyle(card.tag).bg, color: tagStyle(card.tag).fg }} />
+              <Chip
+                label={card.tag}
+                size="small"
+                sx={{
+                  height: 18,
+                  fontSize: '0.62rem',
+                  fontWeight: 700,
+                  bgcolor: tagStyle(card.tag).bg,
+                  color: tagStyle(card.tag).fg,
+                }}
+              />
             )}
           </Box>
           {sourceMeta && (
@@ -579,11 +662,18 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
               rel="noopener noreferrer"
               underline="none"
               sx={{
-                display: 'inline-flex', alignItems: 'center', gap: 0.75, mb: 2,
-                px: 1, py: 0.5, borderRadius: 1.5,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.75,
+                mb: 2,
+                px: 1,
+                py: 0.5,
+                borderRadius: 1.5,
                 border: '1px solid rgba(148,163,184,0.35)',
                 bgcolor: 'rgba(148,163,184,0.08)',
-                color: 'var(--text-secondary)', fontSize: '0.72rem', fontWeight: 600,
+                color: 'var(--text-secondary)',
+                fontSize: '0.72rem',
+                fontWeight: 600,
                 '&:hover': { borderColor: SCROLL_BRAND, color: SCROLL_BRAND },
               }}
             >
@@ -616,7 +706,14 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
             </>
           ) : (
             card.summary && (
-              <Typography sx={{ fontSize: '0.86rem', color: 'var(--text-primary)', mb: 2, whiteSpace: 'pre-wrap' }}>
+              <Typography
+                sx={{
+                  fontSize: '0.86rem',
+                  color: 'var(--text-primary)',
+                  mb: 2,
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
                 {card.summary}
               </Typography>
             )
@@ -644,7 +741,9 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
             <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75, mb: 1 }}>
               <TagOutlinedIcon sx={{ fontSize: 16, color: 'var(--text-secondary)' }} />
               {tags.length === 0 && (
-                <Typography sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>No tags yet</Typography>
+                <Typography sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                  No tags yet
+                </Typography>
               )}
               {tags.map((t) => (
                 <Chip
@@ -653,34 +752,92 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
                   size="small"
                   onDelete={teamLaui ? () => void removeTag(t) : undefined}
                   disabled={tagBusy}
-                  sx={{ height: 22, fontSize: '0.66rem', fontWeight: 600, bgcolor: tagStyle(t).bg, color: tagStyle(t).fg }}
+                  sx={{
+                    height: 22,
+                    fontSize: '0.66rem',
+                    fontWeight: 600,
+                    bgcolor: tagStyle(t).bg,
+                    color: tagStyle(t).fg,
+                  }}
                 />
               ))}
             </Box>
             {teamLaui ? (
               <Box sx={{ display: 'flex', gap: 1, maxWidth: 360 }}>
-                <TextField size="small" fullWidth placeholder="Add a tag…" value={tagInput} onChange={(e) => setTagInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void addTag(); }} />
-                <Button size="small" variant="outlined" disabled={tagBusy || !tagInput.trim()} onClick={() => void addTag()} sx={{ textTransform: 'none', borderColor: SCROLL_BRAND, color: SCROLL_BRAND }}>
+                <TextField
+                  size="small"
+                  fullWidth
+                  placeholder="Add a tag…"
+                  value={tagInput}
+                  onChange={(e) => setTagInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void addTag();
+                  }}
+                />
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={tagBusy || !tagInput.trim()}
+                  onClick={() => void addTag()}
+                  sx={{ textTransform: 'none', borderColor: SCROLL_BRAND, color: SCROLL_BRAND }}
+                >
                   Add
                 </Button>
               </Box>
             ) : (
-              <Typography sx={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>Select a team (top-left) to tag this card.</Typography>
+              <Typography sx={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
+                Select a team (top-left) to tag this card.
+              </Typography>
             )}
           </Box>
 
           {/* Execute with an agent (requests/deliverables) */}
           {card.kind !== 'knowledge' && (
-            <Box sx={{ mb: 2.5, p: 1.5, borderRadius: 2, border: '1px solid rgba(var(--color-text-base), 0.08)' }}>
-              <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, mb: 1 }}>Ask an agent</Typography>
-              <TextField select size="small" fullWidth label="Agent" value={agentLaui} onChange={(e) => setAgentLaui(e.target.value)} sx={{ mb: 1 }}>
+            <Box
+              sx={{
+                mb: 2.5,
+                p: 1.5,
+                borderRadius: 2,
+                border: '1px solid rgba(var(--color-text-base), 0.08)',
+              }}
+            >
+              <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, mb: 1 }}>
+                Ask an agent
+              </Typography>
+              <TextField
+                select
+                size="small"
+                fullWidth
+                label="Agent"
+                value={agentLaui}
+                onChange={(e) => setAgentLaui(e.target.value)}
+                sx={{ mb: 1 }}
+              >
                 {teamAgents.map((a) => (
-                  <MenuItem key={a.laui} value={a.laui}>{a.name}</MenuItem>
+                  <MenuItem key={a.laui} value={a.laui}>
+                    {a.name}
+                  </MenuItem>
                 ))}
               </TextField>
-              <TextField size="small" fullWidth multiline minRows={2} label="What should it do? (optional)" value={instruction} onChange={(e) => setInstruction(e.target.value)} sx={{ mb: 1 }} />
+              <TextField
+                size="small"
+                fullWidth
+                multiline
+                minRows={2}
+                label="What should it do? (optional)"
+                value={instruction}
+                onChange={(e) => setInstruction(e.target.value)}
+                sx={{ mb: 1 }}
+              />
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                <Button variant="contained" size="small" disabled={!agentLaui || running} startIcon={running ? <CircularProgress size={14} /> : <PlayArrowIcon />} onClick={() => void execute()} sx={{ textTransform: 'none' }}>
+                <Button
+                  variant="contained"
+                  size="small"
+                  disabled={!agentLaui || running}
+                  startIcon={running ? <CircularProgress size={14} /> : <PlayArrowIcon />}
+                  onClick={() => void execute()}
+                  sx={{ textTransform: 'none' }}
+                >
                   Run
                 </Button>
                 {card.status === 'in_progress' && card.thread_laui && (
@@ -688,7 +845,9 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
                     variant="outlined"
                     size="small"
                     disabled={stopping}
-                    startIcon={stopping ? <CircularProgress size={14} /> : <StopCircleOutlinedIcon />}
+                    startIcon={
+                      stopping ? <CircularProgress size={14} /> : <StopCircleOutlinedIcon />
+                    }
                     onClick={() => void stopAgent()}
                     sx={{ textTransform: 'none', borderColor: '#d97706', color: '#d97706' }}
                   >
@@ -701,24 +860,62 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
 
           {/* Vector search (knowledge cards) */}
           {card.collection_name && (
-            <Box sx={{ p: 1.5, borderRadius: 2, border: '1px solid rgba(var(--color-text-base), 0.08)' }}>
-              <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, mb: 1 }}>Vector search</Typography>
+            <Box
+              sx={{
+                p: 1.5,
+                borderRadius: 2,
+                border: '1px solid rgba(var(--color-text-base), 0.08)',
+              }}
+            >
+              <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, mb: 1 }}>
+                Vector search
+              </Typography>
               <Box sx={{ display: 'flex', gap: 1 }}>
-                <TextField size="small" fullWidth placeholder="Search this knowledge base…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void runSearch(); }} />
-                <Button variant="contained" size="small" onClick={() => void runSearch()} disabled={searching || !query.trim()} startIcon={searching ? <CircularProgress size={14} /> : <SearchIcon />} sx={{ textTransform: 'none' }}>
+                <TextField
+                  size="small"
+                  fullWidth
+                  placeholder="Search this knowledge base…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void runSearch();
+                  }}
+                />
+                <Button
+                  variant="contained"
+                  size="small"
+                  onClick={() => void runSearch()}
+                  disabled={searching || !query.trim()}
+                  startIcon={searching ? <CircularProgress size={14} /> : <SearchIcon />}
+                  sx={{ textTransform: 'none' }}
+                >
                   Search
                 </Button>
               </Box>
-              {hits && hits.map((h, i) => (
-                <Box key={i} sx={{ mt: 1, p: 1, borderRadius: 1.5, bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.02))', border: '1px solid rgba(var(--color-text-base), 0.06)' }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Chip label={h.key} size="small" sx={{ height: 18, fontSize: '0.6rem' }} />
-                    <Box sx={{ flex: 1 }} />
-                    <Typography sx={{ fontSize: '0.66rem', fontWeight: 700, color: SCROLL_BRAND }}>{h.score.toFixed(3)}</Typography>
+              {hits &&
+                hits.map((h, i) => (
+                  <Box
+                    key={i}
+                    sx={{
+                      mt: 1,
+                      p: 1,
+                      borderRadius: 1.5,
+                      bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.02))',
+                      border: '1px solid rgba(var(--color-text-base), 0.06)',
+                    }}
+                  >
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Chip label={h.key} size="small" sx={{ height: 18, fontSize: '0.6rem' }} />
+                      <Box sx={{ flex: 1 }} />
+                      <Typography
+                        sx={{ fontSize: '0.66rem', fontWeight: 700, color: SCROLL_BRAND }}
+                      >
+                        {h.score.toFixed(3)}
+                      </Typography>
+                    </Box>
+                    <Typography sx={{ fontSize: '0.78rem', mt: 0.5 }}>{h.text}</Typography>
                   </Box>
-                  <Typography sx={{ fontSize: '0.78rem', mt: 0.5 }}>{h.text}</Typography>
-                </Box>
-              ))}
+                ))}
             </Box>
           )}
         </Box>
@@ -728,24 +925,55 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
       {tab === 'chat' && (
         <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           {chatAgents.length === 0 ? (
-            <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3 }}>
-              <Typography sx={{ fontSize: '0.85rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+            <Box
+              sx={{
+                flex: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                p: 3,
+              }}
+            >
+              <Typography
+                sx={{ fontSize: '0.85rem', color: 'var(--text-secondary)', textAlign: 'center' }}
+              >
                 No conversation yet. Pick an agent under <b>Details</b> and hit Run to start.
               </Typography>
             </Box>
           ) : (
             <>
               {/* agent sub-tabs */}
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1, py: 0.5, borderBottom: '1px solid rgba(var(--color-text-base), 0.06)', flexWrap: 'wrap' }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 0.5,
+                  px: 1,
+                  py: 0.5,
+                  borderBottom: '1px solid rgba(var(--color-text-base), 0.06)',
+                  flexWrap: 'wrap',
+                }}
+              >
                 {chatAgents.map((ca) => {
                   const on = (chatAgent || chatAgents[0]?.agent) === ca.agent;
                   return (
                     <Box
                       key={ca.agent}
-                      onClick={() => { setChatAgent(ca.agent); setChatThread(''); }}
+                      onClick={() => {
+                        setChatAgent(ca.agent);
+                        setChatThread('');
+                      }}
                       sx={{
-                        px: 1.25, py: 0.4, borderRadius: 1, cursor: 'pointer', fontSize: '0.76rem', fontWeight: on ? 700 : 500,
-                        color: 'var(--text-primary)', bgcolor: on ? 'var(--accent-soft)' : 'var(--bg-secondary, rgba(var(--color-text-base), 0.04))',
+                        px: 1.25,
+                        py: 0.4,
+                        borderRadius: 1,
+                        cursor: 'pointer',
+                        fontSize: '0.76rem',
+                        fontWeight: on ? 700 : 500,
+                        color: 'var(--text-primary)',
+                        bgcolor: on
+                          ? 'var(--accent-soft)'
+                          : 'var(--bg-secondary, rgba(var(--color-text-base), 0.04))',
                       }}
                     >
                       {agentName(ca.agent)}
@@ -753,12 +981,16 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
                   );
                 })}
                 <Tooltip title="Ask another agent">
-                  <IconButton size="small" onClick={() => setTab('details')}><AddIcon sx={{ fontSize: 16 }} /></IconButton>
+                  <IconButton size="small" onClick={() => setTab('details')}>
+                    <AddIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
                 </Tooltip>
               </Box>
               {/* the selected agent's conversation */}
               {(() => {
-                const cur = chatAgents.find((c) => c.agent === (chatAgent || chatAgents[0]?.agent)) ?? chatAgents[0];
+                const cur =
+                  chatAgents.find((c) => c.agent === (chatAgent || chatAgents[0]?.agent)) ??
+                  chatAgents[0];
                 const thread = chatThread || cur.thread; // "View run" pins a step's own thread
                 return (
                   <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -780,9 +1012,21 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
       {tab === 'docs' && (
         <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
           {/* left rail: the source + its versions (newest first) */}
-          <Box sx={{ width: 200, flexShrink: 0, overflow: 'auto', borderRight: '1px solid rgba(var(--color-text-base), 0.06)', py: 0.5 }}>
+          <Box
+            sx={{
+              width: 200,
+              flexShrink: 0,
+              overflow: 'auto',
+              borderRight: '1px solid rgba(var(--color-text-base), 0.06)',
+              py: 0.5,
+            }}
+          >
             {[
-              { laui: String(card.laui), label: card.kind === 'request' ? '📧 Request' : '📄 Overview', sub: 'source' },
+              {
+                laui: String(card.laui),
+                label: card.kind === 'request' ? '📧 Request' : '📄 Overview',
+                sub: 'source',
+              },
               ...versions.map((v) => ({
                 laui: String(v.laui),
                 label: `📄 ${v.revision ? `v${v.revision}` : v.name}`,
@@ -799,15 +1043,28 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
                     py: 0.9,
                     cursor: 'pointer',
                     borderLeft: active ? `3px solid ${SCROLL_BRAND}` : '3px solid transparent',
-                    bgcolor: active ? 'var(--bg-secondary, rgba(var(--color-text-base), 0.03))' : 'transparent',
+                    bgcolor: active
+                      ? 'var(--bg-secondary, rgba(var(--color-text-base), 0.03))'
+                      : 'transparent',
                     '&:hover': { bgcolor: 'var(--bg-hover, rgba(var(--color-text-base), 0.03))' },
                   }}
                 >
-                  <Typography sx={{ fontSize: '0.78rem', fontWeight: active ? 700 : 500, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <Typography
+                    sx={{
+                      fontSize: '0.78rem',
+                      fontWeight: active ? 700 : 500,
+                      color: 'var(--text-primary)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {it.label}
                   </Typography>
                   {it.sub && (
-                    <Typography sx={{ fontSize: '0.62rem', color: 'var(--text-secondary)' }}>{it.sub}</Typography>
+                    <Typography sx={{ fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+                      {it.sub}
+                    </Typography>
                   )}
                 </Box>
               );
@@ -815,22 +1072,44 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
           </Box>
           {/* right: the reader (with per-version review actions) */}
           <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1, borderBottom: '1px solid rgba(var(--color-text-base), 0.06)' }}>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                px: 2,
+                py: 1,
+                borderBottom: '1px solid rgba(var(--color-text-base), 0.06)',
+              }}
+            >
               {selectedVersion ? (
                 <>
-                  <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  <Typography
+                    sx={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}
+                  >
                     v{selectedVersion.revision ?? '?'} · by {agentName(card.assigned_agent_laui)}
                   </Typography>
                   {selectedVersion.status && (
                     <Chip
-                      label={selectedVersion.status === 'needs_review' ? '🔵 your review' : selectedVersion.status}
+                      label={
+                        selectedVersion.status === 'needs_review'
+                          ? '🔵 your review'
+                          : selectedVersion.status
+                      }
                       size="small"
-                      sx={{ height: 18, fontSize: '0.6rem', bgcolor: statusColor(selectedVersion.status), color: '#fff' }}
+                      sx={{
+                        height: 18,
+                        fontSize: '0.6rem',
+                        bgcolor: statusColor(selectedVersion.status),
+                        color: '#fff',
+                      }}
                     />
                   )}
                 </>
               ) : (
-                <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                <Typography
+                  sx={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}
+                >
                   {card.kind === 'request' ? 'Request' : 'Overview'}
                 </Typography>
               )}
@@ -841,7 +1120,13 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
                   <Button
                     size="small"
                     disabled={!body.trim() || docLoading || dlBusy !== null}
-                    startIcon={dlBusy ? <CircularProgress size={14} /> : <DownloadOutlinedIcon sx={{ fontSize: 16 }} />}
+                    startIcon={
+                      dlBusy ? (
+                        <CircularProgress size={14} />
+                      ) : (
+                        <DownloadOutlinedIcon sx={{ fontSize: 16 }} />
+                      )
+                    }
                     onClick={(e) => setDlAnchor(e.currentTarget)}
                     sx={{ textTransform: 'none', color: SCROLL_BRAND }}
                   >
@@ -850,10 +1135,16 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
                 </span>
               </Tooltip>
               <Menu anchorEl={dlAnchor} open={Boolean(dlAnchor)} onClose={() => setDlAnchor(null)}>
-                <MenuItem onClick={() => void downloadAs('docx')} sx={{ fontSize: '0.82rem', gap: 1 }}>
+                <MenuItem
+                  onClick={() => void downloadAs('docx')}
+                  sx={{ fontSize: '0.82rem', gap: 1 }}
+                >
                   <DownloadOutlinedIcon sx={{ fontSize: 16 }} /> Word (.docx)
                 </MenuItem>
-                <MenuItem onClick={() => void downloadAs('pdf')} sx={{ fontSize: '0.82rem', gap: 1 }}>
+                <MenuItem
+                  onClick={() => void downloadAs('pdf')}
+                  sx={{ fontSize: '0.82rem', gap: 1 }}
+                >
                   <DownloadOutlinedIcon sx={{ fontSize: 16 }} /> PDF (.pdf)
                 </MenuItem>
               </Menu>
@@ -876,7 +1167,11 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
                   disabled={busy}
                   startIcon={busy ? <CircularProgress size={14} /> : <CheckCircleOutlineIcon />}
                   onClick={() => void approveVersion(String(selectedVersion.laui))}
-                  sx={{ textTransform: 'none', bgcolor: '#16a34a', '&:hover': { bgcolor: '#15803d' } }}
+                  sx={{
+                    textTransform: 'none',
+                    bgcolor: '#16a34a',
+                    '&:hover': { bgcolor: '#15803d' },
+                  }}
                 >
                   Looks good
                 </Button>
@@ -885,22 +1180,63 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
             <Box sx={{ flex: 1, overflow: 'auto', p: 2 }} onMouseUp={captureSelection}>
               {/* highlight → request a change on this span */}
               {selText && (
-                <Box sx={{ position: 'sticky', top: 0, zIndex: 2, mb: 1.5, p: 1.25, borderRadius: 1.5, bgcolor: 'var(--bg-secondary)', border: `1px solid ${SCROLL_BRAND}`, boxShadow: '0 1px 6px rgba(0,0,0,0.08)' }}>
+                <Box
+                  sx={{
+                    position: 'sticky',
+                    top: 0,
+                    zIndex: 2,
+                    mb: 1.5,
+                    p: 1.25,
+                    borderRadius: 1.5,
+                    bgcolor: 'var(--bg-secondary)',
+                    border: `1px solid ${SCROLL_BRAND}`,
+                    boxShadow: '0 1px 6px rgba(0,0,0,0.08)',
+                  }}
+                >
                   <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)', mb: 0.5 }}>
-                    Change request on: “{selText.slice(0, 90)}{selText.length > 90 ? '…' : ''}”
+                    Change request on: “{selText.slice(0, 90)}
+                    {selText.length > 90 ? '…' : ''}”
                   </Typography>
                   <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                    <TextField size="small" fullWidth placeholder="What should change here?" value={crInstruction} onChange={(e) => setCrInstruction(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void fileCR(); }} />
-                    <Button variant="contained" size="small" disabled={crBusy || !crInstruction.trim()} startIcon={crBusy ? <CircularProgress size={14} /> : <RateReviewOutlinedIcon />} onClick={() => void fileCR()} sx={{ textTransform: 'none' }}>
+                    <TextField
+                      size="small"
+                      fullWidth
+                      placeholder="What should change here?"
+                      value={crInstruction}
+                      onChange={(e) => setCrInstruction(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void fileCR();
+                      }}
+                    />
+                    <Button
+                      variant="contained"
+                      size="small"
+                      disabled={crBusy || !crInstruction.trim()}
+                      startIcon={
+                        crBusy ? <CircularProgress size={14} /> : <RateReviewOutlinedIcon />
+                      }
+                      onClick={() => void fileCR()}
+                      sx={{ textTransform: 'none' }}
+                    >
                       Request
                     </Button>
-                    <IconButton size="small" onClick={() => { setSelText(''); setCrInstruction(''); }}><CloseIcon sx={{ fontSize: 16 }} /></IconButton>
+                    <IconButton
+                      size="small"
+                      onClick={() => {
+                        setSelText('');
+                        setCrInstruction('');
+                      }}
+                    >
+                      <CloseIcon sx={{ fontSize: 16 }} />
+                    </IconButton>
                   </Box>
                 </Box>
               )}
 
               {docLoading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}><CircularProgress size={22} /></Box>
+                <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+                  <CircularProgress size={22} />
+                </Box>
               ) : (
                 <Box sx={{ maxWidth: 820 }}>
                   {selectedVersion && steps.length > 0 ? (
@@ -925,8 +1261,17 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
               {crs.length > 0 && (
                 <Box sx={{ mt: 3, maxWidth: 820 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-                    <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                      Change requests ({crs.length}{openCrs.length ? ` · ${openCrs.length} open` : ''})
+                    <Typography
+                      sx={{
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        color: 'var(--text-secondary)',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.06em',
+                      }}
+                    >
+                      Change requests ({crs.length}
+                      {openCrs.length ? ` · ${openCrs.length} open` : ''})
                     </Typography>
                     <Box sx={{ flex: 1 }} />
                     {canAct && (
@@ -935,7 +1280,13 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
                           variant="contained"
                           size="small"
                           disabled={crBusy}
-                          startIcon={crBusy ? <CircularProgress size={14} /> : <PlayArrowIcon sx={{ fontSize: 16 }} />}
+                          startIcon={
+                            crBusy ? (
+                              <CircularProgress size={14} />
+                            ) : (
+                              <PlayArrowIcon sx={{ fontSize: 16 }} />
+                            )
+                          }
                           onClick={() => void actOnRequests(openCrs)}
                           sx={{ textTransform: 'none' }}
                         >
@@ -945,24 +1296,55 @@ export default function DocWikiDetailPanel({ card, agents, onChanged, tab: propT
                     )}
                   </Box>
                   {crs.map((cr) => {
-                    const outdated = !!cr.anchor && !!body && !body.includes(cr.anchor) && cr.status === 'open';
+                    const outdated =
+                      !!cr.anchor && !!body && !body.includes(cr.anchor) && cr.status === 'open';
                     const resolved = cr.status === 'addressed' || cr.status === 'resolved';
                     const label = outdated ? 'outdated' : cr.status || 'open';
                     const color = resolved ? '#16a34a' : outdated ? '#94a3b8' : '#8b5cf6';
                     return (
-                      <Box key={cr.laui} sx={{ mb: 1, p: 1.25, borderRadius: 1.5, bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.02))', border: '1px solid rgba(var(--color-text-base), 0.06)' }}>
+                      <Box
+                        key={cr.laui}
+                        sx={{
+                          mb: 1,
+                          p: 1.25,
+                          borderRadius: 1.5,
+                          bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.02))',
+                          border: '1px solid rgba(var(--color-text-base), 0.06)',
+                        }}
+                      >
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <Chip label={label} size="small" sx={{ height: 18, fontSize: '0.6rem', bgcolor: color, color: '#fff' }} />
+                          <Chip
+                            label={label}
+                            size="small"
+                            sx={{ height: 18, fontSize: '0.6rem', bgcolor: color, color: '#fff' }}
+                          />
                           {cr.resolved_in_revision && (
-                            <Typography sx={{ fontSize: '0.62rem', color: 'var(--text-secondary)' }}>→ v{cr.resolved_in_revision}</Typography>
+                            <Typography
+                              sx={{ fontSize: '0.62rem', color: 'var(--text-secondary)' }}
+                            >
+                              → v{cr.resolved_in_revision}
+                            </Typography>
                           )}
                         </Box>
                         {cr.anchor && (
-                          <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)', mt: 0.5, borderLeft: '2px solid rgba(var(--color-text-base), 0.12)', pl: 1 }}>
-                            “{cr.anchor.slice(0, 120)}{cr.anchor.length > 120 ? '…' : ''}”
+                          <Typography
+                            sx={{
+                              fontSize: '0.7rem',
+                              color: 'var(--text-secondary)',
+                              mt: 0.5,
+                              borderLeft: '2px solid rgba(var(--color-text-base), 0.12)',
+                              pl: 1,
+                            }}
+                          >
+                            “{cr.anchor.slice(0, 120)}
+                            {cr.anchor.length > 120 ? '…' : ''}”
                           </Typography>
                         )}
-                        <Typography sx={{ fontSize: '0.8rem', mt: 0.5, color: 'var(--text-primary)' }}>{cr.instruction}</Typography>
+                        <Typography
+                          sx={{ fontSize: '0.8rem', mt: 0.5, color: 'var(--text-primary)' }}
+                        >
+                          {cr.instruction}
+                        </Typography>
                       </Box>
                     );
                   })}

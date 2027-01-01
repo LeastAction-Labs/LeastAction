@@ -83,7 +83,11 @@ export default function UploadFilesDialog({
     const results = await Promise.allSettled(
       arr.map(async (f, i) => {
         const laui = await uploadReferenceFile(
-          f, teamLaui, parentLaui, setWarning, undefined,
+          f,
+          teamLaui,
+          parentLaui,
+          setWarning,
+          undefined,
           threadLaui ? { created_by_thread_laui: threadLaui } : undefined,
         );
         done.push({ laui, name: f.name });
@@ -120,9 +124,9 @@ export default function UploadFilesDialog({
       <DialogTitle>{title}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="var(--text-secondary)" sx={{ mb: 2 }}>
-          Upload .docx, .pdf, .md or .txt files — stored in your team's connected
-          Drive/OneDrive when there is one (otherwise kept with the document itself) and
-          indexed so an agent can read and search them.
+          Upload .docx, .pdf, .md or .txt files — stored in your team's connected Drive/OneDrive
+          when there is one (otherwise kept with the document itself) and indexed so an agent can
+          read and search them.
         </Typography>
         {blocked && (
           <Alert severity="error" sx={{ mb: 2, fontSize: '0.8rem' }}>
@@ -151,7 +155,9 @@ export default function UploadFilesDialog({
               <ListItemText
                 primary={f.name}
                 secondary={f.state === 'error' ? f.error : f.state}
-                secondaryTypographyProps={{ color: f.state === 'error' ? 'error' : 'var(--text-secondary)' }}
+                secondaryTypographyProps={{
+                  color: f.state === 'error' ? 'error' : 'var(--text-secondary)',
+                }}
               />
             </ListItem>
           ))}

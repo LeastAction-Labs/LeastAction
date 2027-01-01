@@ -62,6 +62,7 @@ Links are considered equal if they have the same `parent_laui` and `child_laui`.
 def __eq__(self, other):
     return self.child_laui == other.child_laui and self.parent_laui == other.parent_laui
 
+
 def __hash__(self):
     return hash((self.parent_laui, self.child_laui))
 ```
@@ -137,10 +138,7 @@ The `SupportedItemTypesManager` loads the mapping from `config/catalog.json`. Wh
 ```python
 def _check_item_type_compatible(self, item_type, supported_item_types):
     for supported_item_type in supported_item_types:
-        if (
-            item_type == supported_item_type
-            or item_type.startswith(supported_item_type + ".")
-        ):
+        if item_type == supported_item_type or item_type.startswith(supported_item_type + "."):
             return True
     return False
 ```
@@ -225,9 +223,7 @@ await link_repo.get_link_by_pk(child_laui=child, parent_laui=parent)
 
 ```python
 await link_repo.find_links(
-    filter={"parent_laui": parent_id, "child_type": {"$regex": "^task"}},
-    offset=0,
-    limit=10
+    filter={"parent_laui": parent_id, "child_type": {"$regex": "^task"}}, offset=0, limit=10
 )
 # Returns List[Link]
 ```
@@ -264,9 +260,7 @@ Links are never deleted individually — they're always deleted in bulk as part 
 
 ```python
 has_next = await link_repo.check_next_page_exists(
-    filter=link_filters,
-    offset=current_offset,
-    limit=page_size
+    filter=link_filters, offset=current_offset, limit=page_size
 )
 # Checks if at least one more record exists beyond the current page
 ```
@@ -348,7 +342,7 @@ await self.link_repo.create_link(
         child_laui=task_laui2,
         child_type="task",
         parent_type="task",
-        true_parent=False  # Soft link
+        true_parent=False,  # Soft link
     )
 )
 ```
@@ -425,7 +419,7 @@ The final response returns a tree of `ItemDirectoryItemNode` objects:
 
 ```python
 class ItemDirectoryItemNode(BaseModel):
-    item: ItemProjection    # The actual item data
+    item: ItemProjection  # The actual item data
     children: List[ItemDirectoryItemNode] = []
     parents: List[ItemDirectoryItemNode] = []
 ```

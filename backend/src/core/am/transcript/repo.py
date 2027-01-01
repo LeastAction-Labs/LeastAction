@@ -17,16 +17,12 @@ class TranscriptRepository:
         self.db = db
         self.collection_name = "am_transcripts"
 
-    async def create_transcript(
-        self,
-        transcript: CreateTranscript
-    ) -> PydanticObjectId:
+    async def create_transcript(self, transcript: CreateTranscript) -> PydanticObjectId:
         try:
             session = session_context.get()
 
             result = await self.db[self.collection_name].insert_one(
-                transcript.model_dump(),
-                session=session
+                transcript.model_dump(), session=session
             )
 
             return result.inserted_id
@@ -35,16 +31,12 @@ class TranscriptRepository:
             log_error("API", "transcript_repository", "create_transcript", str(e))
             raise
 
-    async def get_transcript(
-        self,
-        laui: PydanticObjectId
-    ) -> Transcript:
+    async def get_transcript(self, laui: PydanticObjectId) -> Transcript:
         try:
             session = session_context.get()
 
             transcript = await self.db[self.collection_name].find_one(
-                {"_id": laui},
-                session=session
+                {"_id": laui}, session=session
             )
 
             if not transcript:
@@ -80,10 +72,7 @@ class TranscriptRepository:
                 .to_list(length=None)
             )
 
-            return [
-                TranscriptProjection(**transcript)
-                for transcript in transcripts
-            ]
+            return [TranscriptProjection(**transcript) for transcript in transcripts]
 
         except Exception as e:
             log_error("API", "transcript_repository", "find_transcripts", str(e))
@@ -103,10 +92,7 @@ class TranscriptRepository:
             sort_direction = 1 if sort_order != "desc" else -1
 
             transcript = await self.db[self.collection_name].find_one(
-                filter,
-                sort=[(sort_by, sort_direction)],
-                projection=projections,
-                session=session
+                filter, sort=[(sort_by, sort_direction)], projection=projections, session=session
             )
 
             if not transcript:
@@ -118,20 +104,14 @@ class TranscriptRepository:
             log_error("API", "transcript_repository", "find_transcript", str(e))
             raise
 
-    async def delete_transcripts(
-        self,
-        filter: dict[str, Any]
-    ) -> None:
+    async def delete_transcripts(self, filter: dict[str, Any]) -> None:
         try:
             if not filter:
                 raise ValueError("delete_transcripts requires a non-empty filter")
 
             session = session_context.get()
 
-            await self.db[self.collection_name].delete_many(
-                filter,
-                session=session
-            )
+            await self.db[self.collection_name].delete_many(filter, session=session)
 
         except Exception as e:
             log_error("API", "transcript_repository", "delete_transcripts", str(e))

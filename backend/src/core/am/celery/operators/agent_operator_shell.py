@@ -144,7 +144,10 @@ def run(task: dict, client: Any) -> dict:
             except Exception:
                 pass
 
-    return {"status": "cancelled" if cancelled else "success", "output": {"reply": text, "usage": usage}}
+    return {
+        "status": "cancelled" if cancelled else "success",
+        "output": {"reply": text, "usage": usage},
+    }
 
 
 def check_completion(task: dict, client: Any, result: Any) -> dict:

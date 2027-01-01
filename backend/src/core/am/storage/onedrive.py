@@ -31,7 +31,8 @@ _GRAPH = "https://graph.microsoft.com/v1.0"
 class OneDriveStore:
     def __init__(
         self,
-        refresh_token: str, owner_team_laui: str,
+        refresh_token: str,
+        owner_team_laui: str,
         connector_oauth_service: ConnectorOAuthService,
         folder_id: str | None = None,
     ):
@@ -45,10 +46,16 @@ class OneDriveStore:
     async def _token(self) -> str:
         if not self._access_token:
             p = self.connector_oauth_service.get_provider(self._oauth_provider)
-            self.connector_oauth_service.require_app(p)  # a missing install-level app is a config error, not a 502
-            token = (await self.connector_oauth_service.refresh_tokens(p, self.refresh_token)).get("access_token")
+            self.connector_oauth_service.require_app(
+                p
+            )  # a missing install-level app is a config error, not a 502
+            token = (await self.connector_oauth_service.refresh_tokens(p, self.refresh_token)).get(
+                "access_token"
+            )
             if not token:
-                raise RuntimeError(f"{p.display_name} returned no access token for the one drive connection")
+                raise RuntimeError(
+                    f"{p.display_name} returned no access token for the one drive connection"
+                )
             return token
         return self._access_token
 
@@ -66,11 +73,16 @@ class OneDriveStore:
                 content=b"",
             )
         if r.status_code >= 400:
-            raise RuntimeError(f"OneDrive placeholder create failed: {r.status_code} {r.text[:200]}")
+            raise RuntimeError(
+                f"OneDrive placeholder create failed: {r.status_code} {r.text[:200]}"
+            )
         return r.json()["id"]
 
     async def apresign_put(
-        self, filename: str, content_type: str | None = None, size_hint: int | None = None,
+        self,
+        filename: str,
+        content_type: str | None = None,
+        size_hint: int | None = None,
     ) -> dict[str, Any]:
         file_id = await self._create_placeholder(filename)
         async with httpx.AsyncClient(timeout=20) as c:
@@ -93,7 +105,9 @@ class OneDriveStore:
             put_headers["Content-Range"] = f"bytes 0-{size_hint - 1}/{size_hint}"
         return {"url": upload_url, "method": "PUT", "headers": put_headers, "ref": ref.to_dict()}
 
-    async def aput_bytes(self, filename: str, data: bytes, content_type: str | None = None) -> StorageRef:
+    async def aput_bytes(
+        self, filename: str, data: bytes, content_type: str | None = None
+    ) -> StorageRef:
         async with httpx.AsyncClient(timeout=60) as c:
             r = await c.put(
                 self._content_url(filename),
@@ -108,7 +122,9 @@ class OneDriveStore:
             raise RuntimeError(f"OneDrive upload failed: {r.status_code} {r.text[:200]}")
         return StorageRef("onedrive", r.json()["id"], self.owner_team_laui)
 
-    async def aupdate_bytes(self, ref: StorageRef, data: bytes, content_type: str | None = None) -> None:
+    async def aupdate_bytes(
+        self, ref: StorageRef, data: bytes, content_type: str | None = None
+    ) -> None:
         async with httpx.AsyncClient(timeout=60) as c:
             r = await c.put(
                 f"{_GRAPH}/me/drive/items/{ref.file_id}/content",

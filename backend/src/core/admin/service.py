@@ -9,7 +9,12 @@ from src.common.context_vars.catalog_context import catalog_context
 from src.common.exceptions import LicenseError, NotFoundError
 from src.common.utils import load_system_config
 from src.core.admin.api_request import AdminCreateUserRequest, AdminLicenseUpdate, UpdateUserPayload
-from src.core.catalog.api_request import BaseCreateItemRequest, SearchItemsFilter, SearchItemsProjection, SearchRequest
+from src.core.catalog.api_request import (
+    BaseCreateItemRequest,
+    SearchItemsFilter,
+    SearchItemsProjection,
+    SearchRequest,
+)
 from src.core.catalog.config.catalog_loader import load_catalog_config
 from src.core.catalog.orchestrator import ItemOrchestrator
 from src.core.db.transaction import transactional
@@ -20,7 +25,12 @@ from src.core.ee.license.service import LicenseService
 
 
 class AdminService:
-    def __init__(self, user_service: UserService, license_service: LicenseService, item_orchestrator: ItemOrchestrator):
+    def __init__(
+        self,
+        user_service: UserService,
+        license_service: LicenseService,
+        item_orchestrator: ItemOrchestrator,
+    ):
         self.user_service = user_service
         self.license_service = license_service
         self.item_orchestrator = item_orchestrator
@@ -57,27 +67,27 @@ class AdminService:
 
             catalog_config = load_catalog_config()
             with catalog_context(config=catalog_config):
-                users_folder = (await self.item_orchestrator.search(
-                    SearchRequest(
-                        item_filter=SearchItemsFilter(
-                            item_type="folder.users",
+                users_folder = (
+                    await self.item_orchestrator.search(
+                        SearchRequest(
+                            item_filter=SearchItemsFilter(
+                                item_type="folder.users",
+                            ),
+                            projection=SearchItemsProjection(include=["account_laui"]),
                         ),
-                        projection=SearchItemsProjection(include=["account_laui"])
-                    ),
-                )).items[0]
+                    )
+                ).items[0]
                 await self.item_orchestrator.create_item(
-                BaseCreateItemRequest(
-                    name=create_user_response.username,
-                    parent_laui=users_folder.laui,
-                    item_type="folder.user",
-                    account_laui=users_folder.account_laui,
-                    access_patch={
-                        "add": {
-                            "owners": {f"U{create_user_response.user_laui}": ""}
-                        }
-                    }
+                    BaseCreateItemRequest(
+                        name=create_user_response.username,
+                        parent_laui=users_folder.laui,
+                        item_type="folder.user",
+                        account_laui=users_folder.account_laui,
+                        access_patch={
+                            "add": {"owners": {f"U{create_user_response.user_laui}": ""}}
+                        },
+                    )
                 )
-            )
 
             return create_user_response
 

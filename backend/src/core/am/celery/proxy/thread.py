@@ -9,6 +9,7 @@ State of record lives in Mongo (``am_threads`` + ``am_transcripts``); Redis
 carries only the push transport and the cancel signal, so a Redis outage never
 loses a thread's turn state (``agent_design.md`` §4).
 """
+
 from datetime import UTC, datetime
 import time
 from typing import Any
@@ -48,8 +49,13 @@ class ThreadProxy:
     async def get_thread(self, thread_laui: PydanticObjectId, auth_token: str) -> Thread:
         return await self.api_client.get_thread(thread_laui, auth_token)
 
-    async def set_state(self, thread_laui: PydanticObjectId, state: ThreadState, auth_token: str,
-                        error: str | None = None, ) -> None:
+    async def set_state(
+        self,
+        thread_laui: PydanticObjectId,
+        state: ThreadState,
+        auth_token: str,
+        error: str | None = None,
+    ) -> None:
         """Move the thread to ``state``, recording ``error`` when one caused it.
 
         A thread that fails used to store the state and nothing else, so the UI
@@ -69,71 +75,75 @@ class ThreadProxy:
 
         return await self.api_client.update_thread(body, auth_token)
 
-    async def raise_limits(self, thread_laui: PydanticObjectId, auth_token: str, extra_turns: int = 0, extra_tool_calls: int = 0) -> None:
+    async def raise_limits(
+        self,
+        thread_laui: PydanticObjectId,
+        auth_token: str,
+        extra_turns: int = 0,
+        extra_tool_calls: int = 0,
+    ) -> None:
         """User chose to keep going past a run limit: grant this thread extra
         turns / tool calls on top of its agent_task's configured budget."""
         body = UpdateThreadRequest(
             thread_laui=thread_laui,
             limit_extra_runs=extra_turns,
-            limit_extra_tool_calls=extra_tool_calls
+            limit_extra_tool_calls=extra_tool_calls,
         )
         return await self.api_client.update_thread(body, auth_token)
 
     async def waive_cost_ceiling(self, thread_laui: PydanticObjectId, auth_token: str) -> None:
         """User chose to continue past the cost ceiling — every later run of
         this thread ignores the item's cost_ceiling_thread_usd."""
-        body = UpdateThreadRequest(
-            thread_laui=thread_laui,
-            cost_ceiling_waived=True
-        )
+        body = UpdateThreadRequest(thread_laui=thread_laui, cost_ceiling_waived=True)
         return await self.api_client.update_thread(body, auth_token)
 
-    async def add_source_wikis(self, thread_laui: PydanticObjectId, source_wiki_lauis: list[PydanticObjectId], auth_token: str) -> list[PydanticObjectId]:
+    async def add_source_wikis(
+        self,
+        thread_laui: PydanticObjectId,
+        source_wiki_lauis: list[PydanticObjectId],
+        auth_token: str,
+    ) -> list[PydanticObjectId]:
         if not source_wiki_lauis:
             thread = await self.api_client.get_thread(thread_laui, auth_token)
             return thread.source_wiki_lauis
         body = UpdateThreadRequest(
-            thread_laui=thread_laui,
-            source_wiki_lauis=source_wiki_lauis,
-            return_thread=True
+            thread_laui=thread_laui, source_wiki_lauis=source_wiki_lauis, return_thread=True
         )
         thread = Thread(**await self.api_client.update_thread(body, auth_token))
         return thread.source_wiki_lauis
 
-    async def set_skill_lauis(self, thread_laui: PydanticObjectId, skill_lauis: list[PydanticObjectId], auth_token: str) -> None:
+    async def set_skill_lauis(
+        self, thread_laui: PydanticObjectId, skill_lauis: list[PydanticObjectId], auth_token: str
+    ) -> None:
         """Record the skills this run actually loaded into its system prompt.
 
         The agent's configured skills are a *default*; what a given turn ran on is
         a property of the thread (a subagent override, or a skill added/removed
         between conversations). The right rail reads this so it shows what THIS
         chat is running on rather than the agent's current config."""
-        body = UpdateThreadRequest(
-            thread_laui=thread_laui,
-            skill_lauis=skill_lauis
-        )
+        body = UpdateThreadRequest(thread_laui=thread_laui, skill_lauis=skill_lauis)
         return await self.api_client.update_thread(body, auth_token)
 
     async def heartbeat(self, thread_laui: PydanticObjectId, auth_token: str) -> None:
         """Liveness proof from the worker driving this thread's current run."""
-        body = UpdateThreadRequest(
-            thread_laui=thread_laui,
-            last_heartbeat=datetime.now(UTC)
-        )
+        body = UpdateThreadRequest(thread_laui=thread_laui, last_heartbeat=datetime.now(UTC))
         return await self.api_client.update_thread(body, auth_token)
 
-    async def add_cost(self, thread_laui: PydanticObjectId, cost_usd: float, auth_token: str) -> float:
+    async def add_cost(
+        self, thread_laui: PydanticObjectId, cost_usd: float, auth_token: str
+    ) -> float:
         """Increment cumulative cost; returns the new total (for ceiling checks)."""
         body = UpdateThreadRequest(
-            thread_laui=thread_laui,
-            total_cost_usd=cost_usd,
-            return_thread=True
+            thread_laui=thread_laui, total_cost_usd=cost_usd, return_thread=True
         )
         thread = Thread(**await self.api_client.update_thread(body, auth_token))
         return thread.total_cost_usd
 
     # ---- transcript ----
     async def append_turn(
-        self, role: Role, content: str,
+        self,
+        role: Role,
+        content: str,
         thread_laui: PydanticObjectId,
         auth_token: str,
         meta: dict[str, Any] | None = None,
@@ -141,42 +151,36 @@ class ThreadProxy:
     ) -> int:
         return await self.api_client.append_turn(
             body=TurnRequest(
-                role=role,
-                content=content,
-                meta=meta,
-                thread_laui=thread_laui,
-                cost_usd=cost_usd
+                role=role, content=content, meta=meta, thread_laui=thread_laui, cost_usd=cost_usd
             ),
-            auth_token=auth_token
+            auth_token=auth_token,
         )
 
-    async def set_title(self, thread_laui: PydanticObjectId, calling_user_laui: str, title: str, auth_token: str) -> None:
+    async def set_title(
+        self, thread_laui: PydanticObjectId, calling_user_laui: str, title: str, auth_token: str
+    ) -> None:
         """User-chosen matter name (frontend §3.3.2 inline rename), owner-scoped."""
         body = UpdateThreadRequest(
-            thread_laui=thread_laui,
-            title=title,
-            calling_user_laui=ObjectId(calling_user_laui)
+            thread_laui=thread_laui, title=title, calling_user_laui=ObjectId(calling_user_laui)
         )
         return await self.api_client.update_thread(body, auth_token)
 
     # ---- HITL approvals (deep engine interrupts) ----
-    async def set_pending_approvals(self, thread_laui: PydanticObjectId, actions: list[dict], auth_token: str) -> None:
-        body = UpdateThreadRequest(
-            thread_laui=thread_laui,
-            pending_approvals=actions
-        )
+    async def set_pending_approvals(
+        self, thread_laui: PydanticObjectId, actions: list[dict], auth_token: str
+    ) -> None:
+        body = UpdateThreadRequest(thread_laui=thread_laui, pending_approvals=actions)
         return await self.api_client.update_thread(body, auth_token)
 
     async def clear_pending_approvals(self, thread_laui: PydanticObjectId, auth_token: str) -> None:
-        body = UpdateThreadRequest(
-            thread_laui=thread_laui,
-            pending_approvals=[]
-        )
+        body = UpdateThreadRequest(thread_laui=thread_laui, pending_approvals=[])
         return await self.api_client.update_thread(body, auth_token)
 
     # ---- push transport (Redis) ----
     async def publish_push(self, thread_laui: PydanticObjectId, prompt: str) -> None:
-        await self.redis.xadd(f"{PUSH_STREAM_PREFIX}{str(thread_laui)}", {"prompt": prompt, "ts": str(time.time())})
+        await self.redis.xadd(
+            f"{PUSH_STREAM_PREFIX}{str(thread_laui)}", {"prompt": prompt, "ts": str(time.time())}
+        )
         log_info("am", "ThreadManager", "publish_push", f"push -> {str(thread_laui)}")
 
     async def drain_pushes(self, thread_laui: PydanticObjectId) -> list[str]:
@@ -200,11 +204,7 @@ class ThreadProxy:
     # ---- cancellation ----
     async def request_cancel(self, thread_laui: PydanticObjectId, auth_token: str) -> None:
         await self.api_client.update_thread(
-            UpdateThreadRequest(
-                thread_laui=thread_laui,
-                cancel_requested=True
-            ),
-            auth_token
+            UpdateThreadRequest(thread_laui=thread_laui, cancel_requested=True), auth_token
         )
         r = self.redis()
         await r.publish(f"{CANCEL_CHANNEL_PREFIX}{thread_laui}", "cancel")
@@ -213,7 +213,9 @@ class ThreadProxy:
         thread = await self.get_thread(thread_laui, auth_token)
         return thread.cancel_requested
 
-    async def wait_cancelled(self, thread_laui: PydanticObjectId, auth_token: str, poll_interval: float = 0.5) -> None:
+    async def wait_cancelled(
+        self, thread_laui: PydanticObjectId, auth_token: str, poll_interval: float = 0.5
+    ) -> None:
         """Return as soon as this thread is cancelled — via the Redis cancel
         channel (instant) or a Mongo ``cancel_requested`` poll (fallback). The
         caller runs this as a task and cancels it when the turn finishes; the

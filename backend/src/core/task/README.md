@@ -49,21 +49,21 @@ Core data structure for a task:
 
 ```python
 class BaseTaskModel(ItemBase):
-    name: str                                    # Task name
-    operator_laui: PydanticObjectId              # Operator to execute
-    connection_laui: PydanticObjectId            # Connection to use
-    payload_laui: Optional[PydanticObjectId]     # Optional payload item reference
-    payload: Optional[str]                       # Optional inline payload
-    parent_laui: PydanticObjectId                # Parent workflow
-    frequency: str = "ADHOC"                     # Execution frequency (ADHOC or cron)
-    start_date: Optional[datetime]               # Start date for scheduled tasks
-    end_date: Optional[datetime]                 # End date for scheduled tasks
-    config: Dict[str, Any]                       # Task configuration
-    attached_config_lauis: List[PydanticObjectId]# Attached config items
-    project_laui: PydanticObjectId               # Project reference
-    account_laui: PydanticObjectId               # Account reference
-    actions: Dict[str, Any]                      # Action definitions
-    state: str                                   # Task state
+    name: str  # Task name
+    operator_laui: PydanticObjectId  # Operator to execute
+    connection_laui: PydanticObjectId  # Connection to use
+    payload_laui: Optional[PydanticObjectId]  # Optional payload item reference
+    payload: Optional[str]  # Optional inline payload
+    parent_laui: PydanticObjectId  # Parent workflow
+    frequency: str = "ADHOC"  # Execution frequency (ADHOC or cron)
+    start_date: Optional[datetime]  # Start date for scheduled tasks
+    end_date: Optional[datetime]  # End date for scheduled tasks
+    config: Dict[str, Any]  # Task configuration
+    attached_config_lauis: List[PydanticObjectId]  # Attached config items
+    project_laui: PydanticObjectId  # Project reference
+    account_laui: PydanticObjectId  # Account reference
+    actions: Dict[str, Any]  # Action definitions
+    state: str  # Task state
 ```
 
 ### TaskCreationValidationModel
@@ -76,8 +76,8 @@ Used during task execution, adds runtime context:
 
 ```python
 class TaskValidationModel(BaseTaskModel):
-    laui: PydanticObjectId                       # Task ID
-    connection: Optional[Dict[str, Any]]         # Resolved connection data
+    laui: PydanticObjectId  # Task ID
+    connection: Optional[Dict[str, Any]]  # Resolved connection data
 ```
 
 ## Task Lifecycle
@@ -316,13 +316,14 @@ See [Config Manager README](./config/README.md) for detailed documentation.
 
 ```python
 class ActionItem(BaseAction):
-    laui: str                                # Action operator LAUI
-    task_laui: Optional[str]                 # Injected by ActionManager
-    session_id: Optional[str]                # Injected by ActionManager
-    connection_laui: Optional[str]           # Connection for action
-    connection: Optional[str]                # Connection details
-    action_variables: Dict[str, Any]         # Action-specific parameters
-    sla: Optional[int]                       # Service level agreement (seconds)
+    laui: str  # Action operator LAUI
+    task_laui: Optional[str]  # Injected by ActionManager
+    session_id: Optional[str]  # Injected by ActionManager
+    connection_laui: Optional[str]  # Connection for action
+    connection: Optional[str]  # Connection details
+    action_variables: Dict[str, Any]  # Action-specific parameters
+    sla: Optional[int]  # Service level agreement (seconds)
+
 
 class Actions(BaseModel):
     create_actions: List[ActionItem] = []
@@ -362,22 +363,19 @@ task_data = TaskCreationValidationModel(
     frequency="0 2 * * *",  # Daily at 2 AM
     start_date=datetime(2026, 1, 1),
     end_date=datetime(2026, 12, 31),
-    config={
-        "parameters": {
-            "table_name": "analytics_data_{{ ds }}",
-            "batch_size": 1000
-        }
-    },
+    config={"parameters": {"table_name": "analytics_data_{{ ds }}", "batch_size": 1000}},
     project_laui=project_id,
     account_laui=account_id,
     actions={
-        "pre_actions": [{
-            "laui": "check_table_exists_action_laui",
-            "connection_laui": "db_connection_laui",
-            "action_variables": {"table": "analytics_data"}
-        }]
+        "pre_actions": [
+            {
+                "laui": "check_table_exists_action_laui",
+                "connection_laui": "db_connection_laui",
+                "action_variables": {"table": "analytics_data"},
+            }
+        ]
     },
-    state="active"
+    state="active",
 )
 
 # Validate and create
@@ -409,11 +407,7 @@ task_data = TaskCreationValidationModel(
     parent_laui=workflow_id,
     frequency="ADHOC",
     payload='{"message": "Task completed at {{ ts }}", "severity": "info"}',
-    config={
-        "parameters": {
-            "api_endpoint": "https://api.example.com/notify"
-        }
-    },
+    config={"parameters": {"api_endpoint": "https://api.example.com/notify"}},
     # ... other fields
 )
 ```
@@ -428,11 +422,7 @@ task_data = TaskCreationValidationModel(
     parent_laui=workflow_id,
     frequency="ADHOC",
     payload_laui=sql_query_payload_id,  # References a payload item with SQL query
-    config={
-        "parameters": {
-            "database": "analytics"
-        }
-    },
+    config={"parameters": {"database": "analytics"}},
     # ... other fields
 )
 ```
@@ -445,30 +435,27 @@ actions = {
         {
             "laui": "validate_schema_action",
             "connection_laui": "db_connection",
-            "action_variables": {"schema_version": "v2"}
+            "action_variables": {"schema_version": "v2"},
         }
     ],
     "running_actions": [
-        {
-            "laui": "monitor_progress_action",
-            "action_variables": {"interval_seconds": 60}
-        }
+        {"laui": "monitor_progress_action", "action_variables": {"interval_seconds": 60}}
     ],
     "post_actions": [
         {
             "laui": "send_completion_email_action",
             "action_variables": {
                 "recipients": ["team@example.com"],
-                "subject": "Task {{ task_name }} completed"
-            }
+                "subject": "Task {{ task_name }} completed",
+            },
         }
-    ]
+    ],
 }
 
 task_data = TaskCreationValidationModel(
     name="Complex ETL Pipeline",
     # ... other fields
-    actions=actions
+    actions=actions,
 )
 ```
 

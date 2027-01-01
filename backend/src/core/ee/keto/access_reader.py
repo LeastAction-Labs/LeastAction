@@ -323,7 +323,7 @@ class AccessReader:
         "Returns item_id and what permssion user_laui has for that item"
         if is_system_user():
             return {
-               item_laui: Permission.OWN for item_laui, _ in item_lauis_with_true_parent_permission
+                item_laui: Permission.OWN for item_laui, _ in item_lauis_with_true_parent_permission
             }
         permission_map = {
             item_laui: true_parent_permission
@@ -379,7 +379,7 @@ class AccessReader:
         return permission_map
 
     async def get_user_group_relation(self, user_laui: str, group_laui: str) -> Relation:
-        if  is_system_user():
+        if is_system_user():
             return Relation.OWNERS
 
         relations = [Relation.OWNERS, Relation.EDITORS, Relation.VIEWERS]
@@ -406,7 +406,7 @@ class AccessReader:
         self, user_laui: str, request: GetAccessRelationsRequest
     ) -> GetAccessRelationsResponse:
 
-        if  is_system_user():
+        if is_system_user():
             return await self._get_all_access_relations_root(request)
 
         user_groups = (await self.get_user_groups(user_laui=user_laui)).groups

@@ -24,15 +24,18 @@ async def list_threads(
     tm: ThreadService = Depends(get_thread_service),
 ):
     """Recent threads for this agent_task, owned by the calling user (history picker)."""
-    threads = await tm.get_threads(filter=ThreadFilter(**request.model_dump(exclude_none=True), calling_user_laui=ObjectId(get_user_laui())))
+    threads = await tm.get_threads(
+        filter=ThreadFilter(
+            **request.model_dump(exclude_none=True), calling_user_laui=ObjectId(get_user_laui())
+        )
+    )
     threads = convert_objectid_to_str([t.model_dump() for t in threads])
     return {"threads": threads}
 
 
 @thread_router.post("/thread/update")
 async def update_thread(
-    request: UpdateThreadRequest,
-    thread_service: ThreadService = Depends(get_thread_service)
+    request: UpdateThreadRequest, thread_service: ThreadService = Depends(get_thread_service)
 ):
     response = await thread_service.handle_update_thread_request(request)
     if isinstance(response, Thread):
@@ -57,14 +60,15 @@ async def get_thread(
     thread_service: ThreadService = Depends(get_thread_service),
 ):
     if enhanced:
-        return convert_objectid_to_str((await thread_service.get_thread_enhanced(thread_laui)).model_dump())
+        return convert_objectid_to_str(
+            (await thread_service.get_thread_enhanced(thread_laui)).model_dump()
+        )
     return convert_objectid_to_str((await thread_service.get_thread(thread_laui)).model_dump())
 
 
 @thread_router.post("/thread/push")
 async def push_to_thread(
-    request: PushRequest,
-    agent_manager: AgentManager = Depends(get_agent_manager)
+    request: PushRequest, agent_manager: AgentManager = Depends(get_agent_manager)
 ):
     """Mid-run chat push: deliver a prompt to a thread (Redis transport).
 
@@ -88,7 +92,4 @@ async def add_turn(
     )
     if request.cost_usd:
         update_thread.total_cost_usd = request.cost_usd
-    return await thread_service.append_turn(
-        Turn(**request.model_dump()),
-        update_thread
-    )
+    return await thread_service.append_turn(Turn(**request.model_dump()), update_thread)

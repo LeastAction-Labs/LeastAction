@@ -1,25 +1,27 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+import DeleteIcon from '@mui/icons-material/Delete';
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
+  Autocomplete,
+  Box,
   Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  IconButton,
+  Paper,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
-  Paper,
-  Autocomplete,
   TextField,
-  IconButton,
   Typography,
-  CircularProgress,
-  Box
 } from '@mui/material';
-import DeleteIcon from '@mui/icons-material/Delete';
+
 import { createCatalogItem, searchCatalogItems } from '@/services';
 import { searchUsers } from '@/services/user.service';
 
@@ -36,7 +38,7 @@ export default function ConnectionConfigDialog({
   open,
   onClose,
   teamLaui,
-  connectionSubtype
+  connectionSubtype,
 }: ConnectionConfigDialogProps) {
   // Loading & Error states
   const [loading, setLoading] = useState<boolean>(false);
@@ -61,14 +63,10 @@ export default function ConnectionConfigDialog({
     setLoading(true);
     try {
       // Fetch matching doc_wiki folder
-      const catalogResponse = await searchCatalogItems(
-        'folder.doc_wiki',
-        false,
-        {
-          filters: { name: connectorLabel},
-          projection: ['*']
-        }
-      );
+      const catalogResponse = await searchCatalogItems('folder.doc_wiki', false, {
+        filters: { name: connectorLabel },
+        projection: ['*'],
+      });
       const folder = catalogResponse?.items?.[0] || null;
       setDocWikiFolder(folder);
 
@@ -99,8 +97,8 @@ export default function ConnectionConfigDialog({
       ...prev,
       [connectorId]: {
         ...prev[connectorId],
-        user_laui: selectedUser ? selectedUser.laui : null
-      }
+        user_laui: selectedUser ? selectedUser.laui : null,
+      },
     }));
   };
 
@@ -109,8 +107,8 @@ export default function ConnectionConfigDialog({
       ...prev,
       [connectorId]: {
         ...prev[connectorId],
-        user_laui: null
-      }
+        user_laui: null,
+      },
     }));
   };
 
@@ -140,23 +138,21 @@ export default function ConnectionConfigDialog({
             connectorId,
             oldLaui,
             newLaui,
-            spaces: newVal.spaces || oldVal.spaces || []
+            spaces: newVal.spaces || oldVal.spaces || [],
           });
         }
       }
 
       // Group access modifications by space ID
-      const spacePatches: Record<
-        string,
-        { addEditors: Set<string>; removeEditors: Set<string> }
-      > = {};
+      const spacePatches: Record<string, { addEditors: Set<string>; removeEditors: Set<string> }> =
+        {};
 
       for (const entry of changedEntries) {
         for (const spaceId of entry.spaces) {
           if (!spacePatches[spaceId]) {
             spacePatches[spaceId] = {
               addEditors: new Set(),
-              removeEditors: new Set()
+              removeEditors: new Set(),
             };
           }
 
@@ -175,19 +171,25 @@ export default function ConnectionConfigDialog({
 
         if (addEditors.size > 0) {
           access_patch.add = {
-            editors: Array.from(addEditors).reduce((acc, laui) => {
-              acc[`U${laui}`] = '';
-              return acc;
-            }, {} as Record<string, string>)
+            editors: Array.from(addEditors).reduce(
+              (acc, laui) => {
+                acc[`U${laui}`] = '';
+                return acc;
+              },
+              {} as Record<string, string>,
+            ),
           };
         }
 
         if (removeEditors.size > 0) {
           access_patch.remove = {
-            editors: Array.from(removeEditors).reduce((acc, laui) => {
-              acc[`U${laui}`] = '';
-              return acc;
-            }, {} as Record<string, string>)
+            editors: Array.from(removeEditors).reduce(
+              (acc, laui) => {
+                acc[`U${laui}`] = '';
+                return acc;
+              },
+              {} as Record<string, string>,
+            ),
           };
         }
 
@@ -197,7 +199,7 @@ export default function ConnectionConfigDialog({
           parent_laui: docWikiFolder.laui,
           access_patch,
           project_laui: docWikiFolder.project_laui,
-          account_laui: docWikiFolder.account_laui
+          account_laui: docWikiFolder.account_laui,
         });
       }
 
@@ -206,8 +208,8 @@ export default function ConnectionConfigDialog({
         ...docWikiFolder,
         folder_metadata: {
           ...(docWikiFolder.folder_metadata || {}),
-          users: currentConfig
-        }
+          users: currentConfig,
+        },
       };
 
       await createCatalogItem(updatedDocWikiFolder);
@@ -235,11 +237,21 @@ export default function ConnectionConfigDialog({
             <Table aria-label="user mapping table" size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell><strong>{connectorLabel} ID</strong></TableCell>
-                  <TableCell><strong>{connectorLabel} Display Name</strong></TableCell>
-                  <TableCell><strong>Mapped User</strong></TableCell>
-                  <TableCell><strong>Mapped LAUI</strong></TableCell>
-                  <TableCell align="center"><strong>Actions</strong></TableCell>
+                  <TableCell>
+                    <strong>{connectorLabel} ID</strong>
+                  </TableCell>
+                  <TableCell>
+                    <strong>{connectorLabel} Display Name</strong>
+                  </TableCell>
+                  <TableCell>
+                    <strong>Mapped User</strong>
+                  </TableCell>
+                  <TableCell>
+                    <strong>Mapped LAUI</strong>
+                  </TableCell>
+                  <TableCell align="center">
+                    <strong>Actions</strong>
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -260,7 +272,11 @@ export default function ConnectionConfigDialog({
                           value={mappedUser || null}
                           onChange={(_, newValue) => handleUserChange(connectorId, newValue)}
                           renderInput={(params) => (
-                            <TextField {...params} placeholder="Search user..." variant="outlined" />
+                            <TextField
+                              {...params}
+                              placeholder="Search user..."
+                              variant="outlined"
+                            />
                           )}
                           isOptionEqualToValue={(option, value) => option.laui === value.laui}
                         />
@@ -299,7 +315,7 @@ export default function ConnectionConfigDialog({
         </Button>
         <Button
           variant="contained"
-          onClick={handleSave}
+          onClick={() => void handleSave()}
           disabled={loading || saving}
           startIcon={saving ? <CircularProgress size={14} color="inherit" /> : null}
           sx={{

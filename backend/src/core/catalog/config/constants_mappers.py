@@ -17,7 +17,7 @@ system_fields = [
     "laui",
     "project_laui",
     "account_laui",
-    "inherit"
+    "inherit",
 ]
 system_field_schemas = {
     "item_type": {"name": "item_type", "required": True, "datatype": "string"},
@@ -66,7 +66,7 @@ system_field_schemas = {
         "required": False,
         "datatype": "ObjectId",
         "default": None,
-    }
+    },
 }
 
 immutable_system_fields = [

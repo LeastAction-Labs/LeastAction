@@ -85,10 +85,7 @@ Merges configurations from multiple sources.
 ```python
 result = config_manager.merge_configs(
     task_config={"parameters": {"env": "prod"}},
-    configs_data={
-        "workflow_configs": [...],
-        "task_configs": [...]
-    }
+    configs_data={"workflow_configs": [...], "task_configs": [...]},
 )
 
 merged_config = result["merged_config"]
@@ -100,15 +97,9 @@ value_sources = result["merged_value_sources"]
 Replaces template placeholders with actual values.
 
 ```python
-payload = {
-    "url": "https://api.example.com/data/{{ ds }}",
-    "environment": "{{ env }}"
-}
+payload = {"url": "https://api.example.com/data/{{ ds }}", "environment": "{{ env }}"}
 
-parameters = {
-    "ds": "2026-01-08",
-    "env": "production"
-}
+parameters = {"ds": "2026-01-08", "env": "production"}
 
 result = config_manager.replace_placeholders(payload, parameters)
 # Result: {"url": "https://api.example.com/data/2026-01-08", "environment": "production"}
@@ -154,30 +145,17 @@ config_manager = ConfigManager()
 # Merge configurations (called during task creation, NOT execution)
 result = config_manager.merge_configs(
     task_config={
-        "parameters": {
-            "database": "analytics_db",
-            "table": "events_{{ ds }}"
-        },
-        "not_overridable": ["database"]
+        "parameters": {"database": "analytics_db", "table": "events_{{ ds }}"},
+        "not_overridable": ["database"],
     },
     configs_data={
-        "workflow_configs": [{
-            "laui": "workflow-001",
-            "content": {
-                "parameters": {
-                    "environment": "production"
-                }
-            }
-        }],
-        "task_configs": [{
-            "laui": "task-config-001",
-            "content": {
-                "parameters": {
-                    "batch_size": 1000
-                }
-            }
-        }]
-    }
+        "workflow_configs": [
+            {"laui": "workflow-001", "content": {"parameters": {"environment": "production"}}}
+        ],
+        "task_configs": [
+            {"laui": "task-config-001", "content": {"parameters": {"batch_size": 1000}}}
+        ],
+    },
 )
 
 merged_config = result["merged_config"]

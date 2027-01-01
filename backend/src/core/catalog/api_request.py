@@ -223,7 +223,9 @@ class SearchItemsFilter(BaseModel):
         if self.item_lauis:
             return {"_id": {"$in": self.item_lauis}}
 
-        item_filters = self.model_dump(exclude={"get_by_pk", "item_types", "contains"}, exclude_unset=True)
+        item_filters = self.model_dump(
+            exclude={"get_by_pk", "item_types", "contains"}, exclude_unset=True
+        )
         if self.item_types:
             patterns = "|".join(re.escape(t) for t in self.item_types)
             item_filters["item_type"] = {"$regex": f"^({patterns})(\\.|$)"}
@@ -296,7 +298,7 @@ class SearchRequest(BaseModel):
         projections_dict = {"item_type": 1, "pk": 1, "name": 1}
         if not self.projection:
             return projections_dict
-        if '*' in self.projection.include:
+        if "*" in self.projection.include:
             return {}
         if self.projection.include:
             for field in self.projection.include:

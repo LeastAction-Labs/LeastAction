@@ -319,7 +319,11 @@ class APIClient:
         return data
 
     async def list_children(
-        self, token: str, parent_laui: str, item_type: str, limit: int = 100,
+        self,
+        token: str,
+        parent_laui: str,
+        item_type: str,
+        limit: int = 100,
     ) -> list[dict]:
         """POST /catalog/search filtered by parent_laui + item_type; returns items.
         A ``projection.include`` is required — without it the endpoint returns
@@ -479,11 +483,13 @@ class APIClient:
         — narrows server-side instead of paging through everything and filtering
         client-side, which silently truncates at ``per_page``.
         """
-        json = {
-            "item_filter": {"item_type": item_type, **(filters or {})},
-            "projection": {"include": projection or ["name"]},
-            "pagination": {"per_page": per_page, "page": 1},
-        },
+        json = (
+            {
+                "item_filter": {"item_type": item_type, **(filters or {})},
+                "projection": {"include": projection or ["name"]},
+                "pagination": {"per_page": per_page, "page": 1},
+            },
+        )
         response = await self._request(
             "post",
             "/catalog/search",

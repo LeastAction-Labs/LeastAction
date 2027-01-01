@@ -18,8 +18,14 @@ from src.core.catalog.config.schema.schema_model import ColumnModel, SchemaModel
 _IGNORE_ACCOUNT_AND_PROEJCT_LAUI = ["connection_queue"]
 _IGNORE_PROEJCT_LAUI = ["chat_history", "generate_history"]
 _PROJECT_LAUI_NOT_MANDATORY = [
-    "folder.workflow", "folder.connection", "doc_wiki", "connection", "task", "agent_task",
-    "folder.ai", "folder.agent_team"
+    "folder.workflow",
+    "folder.connection",
+    "doc_wiki",
+    "connection",
+    "task",
+    "agent_task",
+    "folder.ai",
+    "folder.agent_team",
 ]
 
 
@@ -98,7 +104,10 @@ def _validate_create_item_data(self) -> Any:
                     detail=f"'{item_type}' must have an account_laui attached.",
                 )
         else:
-            if not getattr(self, "project_laui", None) and item_type not in _PROJECT_LAUI_NOT_MANDATORY:
+            if (
+                not getattr(self, "project_laui", None)
+                and item_type not in _PROJECT_LAUI_NOT_MANDATORY
+            ):
                 raise UnprocessableEntityError(
                     message="Missing project_laui",
                     detail=f"'{item_type}' must have a project_laui attached.",
@@ -109,7 +118,10 @@ def _validate_create_item_data(self) -> Any:
                     detail=f"'{item_type}' must have an account_laui attached.",
                 )
     else:
-        if not getattr(self, "project_laui", None) and item_type.split(".")[0] not in _PROJECT_LAUI_NOT_MANDATORY:
+        if (
+            not getattr(self, "project_laui", None)
+            and item_type.split(".")[0] not in _PROJECT_LAUI_NOT_MANDATORY
+        ):
             raise UnprocessableEntityError(
                 message="Missing project_laui",
                 detail=f"'{item_type}' must have a project_laui attached.",

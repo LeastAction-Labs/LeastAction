@@ -16,6 +16,7 @@ applies an approved one as an override of the catalog skill's ``content`` (the
 chat loop reads ``latest_merged`` at turn start). Promotion to catalog
 ``skill_refinement`` items + real skill versioning (§3.6) is the next step.
 """
+
 from typing import Any
 from datetime import UTC, datetime
 from pydantic_mongo import PydanticObjectId
@@ -23,8 +24,12 @@ from pydantic_mongo import PydanticObjectId
 from src.common.exceptions import NotFoundError
 from src.common.logger.logger import log_error
 from src.core.am.skill_refinement.schema import (
-    CreateSkillRefinement, RefinementState, SkillRefinement,
-    SkillRefinementFilter, SkillRefinementProjection, UpdateSkillRefinement
+    CreateSkillRefinement,
+    RefinementState,
+    SkillRefinement,
+    SkillRefinementFilter,
+    SkillRefinementProjection,
+    UpdateSkillRefinement,
 )
 from src.core.db.transaction import session_context
 from src.core.db.types import MongoDatabase
@@ -36,29 +41,38 @@ class SkillRefinementRepository:
         self.collection_name = "am_skill_refinements"
 
     async def create_skill_refinement(
-        self,
-        skill_refinement: CreateSkillRefinement
+        self, skill_refinement: CreateSkillRefinement
     ) -> PydanticObjectId:
         try:
             session = session_context.get()
-            res = await self.db[self.collection_name].insert_one(skill_refinement.model_dump(), session=session)
+            res = await self.db[self.collection_name].insert_one(
+                skill_refinement.model_dump(), session=session
+            )
             return res.inserted_id
         except Exception as e:
             log_error("API", "skill_refinement_repository", "create_skill_refinement", str(e))
             raise
 
-    async def get_skill_refinement(self, skill_refinement_laui: PydanticObjectId) -> SkillRefinement:
+    async def get_skill_refinement(
+        self, skill_refinement_laui: PydanticObjectId
+    ) -> SkillRefinement:
         try:
             session = session_context.get()
-            skill_refinement = await self.db[self.collection_name].find_one({"_id": skill_refinement_laui}, session=session)
+            skill_refinement = await self.db[self.collection_name].find_one(
+                {"_id": skill_refinement_laui}, session=session
+            )
             if not skill_refinement:
-                raise NotFoundError(f"skill_refinement not found with skill_refinement_laui: {skill_refinement_laui}")
+                raise NotFoundError(
+                    f"skill_refinement not found with skill_refinement_laui: {skill_refinement_laui}"
+                )
             return SkillRefinement(**skill_refinement)
         except Exception as e:
             log_error("API", "skill_refinement_repository", "get_skill_refinement", str(e))
             raise
 
-    async def update_skill_refinement(self, skill_refinement: UpdateSkillRefinement) -> PydanticObjectId:
+    async def update_skill_refinement(
+        self, skill_refinement: UpdateSkillRefinement
+    ) -> PydanticObjectId:
         try:
             session = session_context.get()
 
@@ -68,13 +82,13 @@ class SkillRefinementRepository:
                 skill_refinement.lock_score = 1.0
 
             update_dict: dict[str, Any] = {"$set": {"reviewed_at": datetime.now(UTC)}}
-            for key, value in skill_refinement.model_dump(exclude={"laui"}, exclude_unset=True).items():
+            for key, value in skill_refinement.model_dump(
+                exclude={"laui"}, exclude_unset=True
+            ).items():
                 update_dict["$set"][key] = value
 
             db_result = await self.db[self.collection_name].update_one(
-                {"_id": skill_refinement.laui},
-                update_dict,
-                session=session
+                {"_id": skill_refinement.laui}, update_dict, session=session
             )
 
             if db_result.matched_count == 0:
@@ -101,10 +115,7 @@ class SkillRefinementRepository:
             filter_dict: dict[str, Any] = {}
             for key, value in filter.model_dump(exclude_unset=True).items():
                 if key == "source_wiki_laui":
-                    filter_dict["$or"] = [
-                        {"source_wiki_laui": value},
-                        {"source_wiki_lauis": value}
-                    ]
+                    filter_dict["$or"] = [{"source_wiki_laui": value}, {"source_wiki_lauis": value}]
                     continue
                 filter_dict[key] = value
             skill_refinements = (
@@ -115,7 +126,10 @@ class SkillRefinementRepository:
                 .limit(limit)
                 .to_list(length=None)
             )
-            return [SkillRefinementProjection(**skill_refinement) for skill_refinement in skill_refinements]
+            return [
+                SkillRefinementProjection(**skill_refinement)
+                for skill_refinement in skill_refinements
+            ]
         except Exception as e:
             log_error("API", "skill_refinement_repository", "find_skill_refinements", str(e))
             raise

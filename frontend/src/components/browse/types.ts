@@ -34,8 +34,8 @@ export type CatalogItem = {
   is_published?: boolean;
   marketplace_laui?: string;
   version_compatibility?: { core?: string[]; python?: string; la_interface?: string };
-  version_details?: { deprecated?: boolean; deprecated_at?: string;[key: string]: unknown };
-  folder_metadata?: { alias?: string }
+  version_details?: { deprecated?: boolean; deprecated_at?: string; [key: string]: unknown };
+  folder_metadata?: { alias?: string };
 };
 
 export type FormMode = 'create' | 'edit' | 'view' | null;

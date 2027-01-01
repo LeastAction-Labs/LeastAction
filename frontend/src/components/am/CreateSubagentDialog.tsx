@@ -22,7 +22,7 @@ import {
   Typography,
 } from '@mui/material';
 
-import { createSubagent, type AvailableTool, type ToolGrant } from '@/services/am.service';
+import { type AvailableTool, type ToolGrant, createSubagent } from '@/services/am.service';
 
 interface Props {
   /** Where the new `subagent` item is created (the parent agent's team), so it
@@ -63,14 +63,22 @@ export default function CreateSubagentDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const mcpTools = useMemo(() => availableTools.filter((t) => t.source === 'mcp'), [availableTools]);
-  const builtinTools = useMemo(() => availableTools.filter((t) => t.source === 'builtin'), [availableTools]);
+  const mcpTools = useMemo(
+    () => availableTools.filter((t) => t.source === 'mcp'),
+    [availableTools],
+  );
+  const builtinTools = useMemo(
+    () => availableTools.filter((t) => t.source === 'builtin'),
+    [availableTools],
+  );
 
   const included = (n: string) => grants.some((g) => g.name === n);
   const grantFor = (n: string) => grants.find((g) => g.name === n);
 
   const toggleTool = (n: string, on: boolean) =>
-    setGrants((prev) => (on ? [...prev, { name: n, requires_approval: false }] : prev.filter((g) => g.name !== n)));
+    setGrants((prev) =>
+      on ? [...prev, { name: n, requires_approval: false }] : prev.filter((g) => g.name !== n),
+    );
   const toggleApproval = (n: string, on: boolean) =>
     setGrants((prev) => prev.map((g) => (g.name === n ? { ...g, requires_approval: on } : g)));
 
@@ -122,11 +130,23 @@ export default function CreateSubagentDialog({
     return (
       <Box
         key={t.name}
-        sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.4, borderBottom: '1px solid rgba(var(--color-text-base), 0.06)' }}
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          py: 0.4,
+          borderBottom: '1px solid rgba(var(--color-text-base), 0.06)',
+        }}
       >
-        <Checkbox size="small" checked={included(t.name)} onChange={(e) => toggleTool(t.name, e.target.checked)} />
+        <Checkbox
+          size="small"
+          checked={included(t.name)}
+          onChange={(e) => toggleTool(t.name, e.target.checked)}
+        />
         <Tooltip title={t.description ?? ''}>
-          <Typography sx={{ fontSize: '0.8rem', fontFamily: 'var(--font-mono)', flex: 1 }}>{t.name}</Typography>
+          <Typography sx={{ fontSize: '0.8rem', fontFamily: 'var(--font-mono)', flex: 1 }}>
+            {t.name}
+          </Typography>
         </Tooltip>
         <FormControlLabel
           control={
@@ -187,12 +207,14 @@ export default function CreateSubagentDialog({
         <Box>
           <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, mb: 0.25 }}>Tools</Typography>
           <Typography sx={{ fontSize: '0.68rem', color: 'var(--text-secondary)', mb: 0.5 }}>
-            Check the tools this subagent may use. Leave all unchecked to give it every tool (default).
-            Mark a tool "requires approval" to hard-pause its calls for a human.
+            Check the tools this subagent may use. Leave all unchecked to give it every tool
+            (default). Mark a tool "requires approval" to hard-pause its calls for a human.
           </Typography>
           {mcpTools.length > 0 && (
             <Box>
-              <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+              <Typography
+                sx={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}
+              >
                 YOUR TOOLS
               </Typography>
               {mcpTools.map(renderToolRow)}
@@ -200,7 +222,9 @@ export default function CreateSubagentDialog({
           )}
           {builtinTools.length > 0 && (
             <Box>
-              <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)', mt: 1 }}>
+              <Typography
+                sx={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)', mt: 1 }}
+              >
                 BUILT-IN
               </Typography>
               {builtinTools.map(renderToolRow)}

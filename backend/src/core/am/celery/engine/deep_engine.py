@@ -33,11 +33,24 @@ from src.core.am.celery.proxy.thread import ThreadProxy
 from src.core.am.celery.schema import ActionContext, SubAgentRef, ToolGrant
 from src.core.am.config import AMConfig
 from src.core.am.celery.engine import prompting
-from src.core.am.celery.engine.middleware import PushInjectMiddleware, budget_middlewares, budget_prompt_paragraph
-from src.core.am.celery.engine.models import build_chat_model, explain_failure, model_id, service_tier
+from src.core.am.celery.engine.middleware import (
+    PushInjectMiddleware,
+    budget_middlewares,
+    budget_prompt_paragraph,
+)
+from src.core.am.celery.engine.models import (
+    build_chat_model,
+    explain_failure,
+    model_id,
+    service_tier,
+)
 from src.core.am.celery.engine.pricing import UsageAccumulator
 from src.core.am.celery.engine.subagents import compile_subagents
-from src.core.am.celery.engine.tools import ToolGuard, builtin_exclusion_middleware, make_langchain_tools
+from src.core.am.celery.engine.tools import (
+    ToolGuard,
+    builtin_exclusion_middleware,
+    make_langchain_tools,
+)
 from src.core.am.mcp.client import AMMCPClient
 from src.core.am.schema import Role
 from src.core.am.celery.schema import AgentRunContext
@@ -60,9 +73,7 @@ def _message_text(m: Any) -> str:
         return content
     if isinstance(content, list):
         return "".join(
-            b.get("text", "")
-            for b in content
-            if isinstance(b, dict) and b.get("type") == "text"
+            b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text"
         ).strip()
     return str(content or "")
 
@@ -126,13 +137,15 @@ class DeepAgentEngine:
         self.checkpointer = checkpointer
         self.memory = MemoryProxy(am_config, api_client)
 
-    async def _append(self, ctx: AgentRunContext, role: Role, content: str, meta: dict | None = None) -> None:
+    async def _append(
+        self, ctx: AgentRunContext, role: Role, content: str, meta: dict | None = None
+    ) -> None:
         await self.tm.append_turn(
             role=role,
             content=content,
             thread_laui=ObjectId(ctx.thread_laui),
             meta=meta,
-            auth_token=ctx.user_access_token
+            auth_token=ctx.user_access_token,
         )
 
     async def _resolve_connection(self, ctx: AgentRunContext, item: Any) -> dict:
@@ -154,7 +167,9 @@ class DeepAgentEngine:
         event alone is only checked between astream chunks, which never fire
         while a subagent's blocking ``.ainvoke()`` holds the turn."""
         try:
-            await self.tm.wait_cancelled(thread_laui, ctx.user_access_token, self.cfg.cancel_poll_interval)
+            await self.tm.wait_cancelled(
+                thread_laui, ctx.user_access_token, self.cfg.cancel_poll_interval
+            )
             cancel_event.set()
             task = (consume_ref or {}).get("task")
             if task is not None and not task.done():
@@ -164,7 +179,9 @@ class DeepAgentEngine:
         except Exception as e:
             log_error("am", "DeepAgentEngine", "_watch_cancel", f"thread={thread_laui}: {e}")
 
-    async def _heartbeat_loop(self, thread_laui: PydanticObjectId, ctx: AgentRunContext, interval: float = 15.0) -> None:
+    async def _heartbeat_loop(
+        self, thread_laui: PydanticObjectId, ctx: AgentRunContext, interval: float = 15.0
+    ) -> None:
         """Liveness beacon while this worker owns the run; a running thread whose
         heartbeat goes stale is reconciled to ERROR on the next API read."""
         while True:
@@ -192,19 +209,24 @@ class DeepAgentEngine:
 
             await self.tm.set_state(ctx.thread_laui, ThreadState.SCHEDULED, ctx.user_access_token)
             dispatch_agent_run(
-                convert_objectid_to_str(AgentRunContext(
-                    agent_task_laui=ctx.agent_task_laui,
-                    thread_laui=ctx.thread_laui,
-                    session_id=uuid.uuid4().hex,
-                    calling_user_laui=ctx.calling_user_laui,
-                    user_access_token=ctx.user_access_token,
-                    project_laui=ctx.project_laui,
-                    account_laui=ctx.account_laui,
-                    ancestry=list(ctx.ancestry),
-                ).model_dump())
+                convert_objectid_to_str(
+                    AgentRunContext(
+                        agent_task_laui=ctx.agent_task_laui,
+                        thread_laui=ctx.thread_laui,
+                        session_id=uuid.uuid4().hex,
+                        calling_user_laui=ctx.calling_user_laui,
+                        user_access_token=ctx.user_access_token,
+                        project_laui=ctx.project_laui,
+                        account_laui=ctx.account_laui,
+                        ancestry=list(ctx.ancestry),
+                    ).model_dump()
+                )
             )
             log_info(
-                "am", "DeepAgentEngine", "_redispatch", f"thread={ctx.thread_laui} late push -> new turn"
+                "am",
+                "DeepAgentEngine",
+                "_redispatch",
+                f"thread={ctx.thread_laui} late push -> new turn",
             )
             return True
         except Exception as e:
@@ -304,7 +326,11 @@ class DeepAgentEngine:
                                 ctx,
                                 Role.TOOL,
                                 "updated plan",
-                                meta={"kind": "todos", "todos": args.get("todos") or [], "subagent": subagent},
+                                meta={
+                                    "kind": "todos",
+                                    "todos": args.get("todos") or [],
+                                    "subagent": subagent,
+                                },
                             )
                         elif name == "task":
                             sub_name = args.get("subagent_type")
@@ -338,9 +364,18 @@ class DeepAgentEngine:
                                 ctx,
                                 Role.TOOL,
                                 _tool_activity(name, args),
-                                meta={"kind": "tool_call", "tool": name, "args": args, "subagent": subagent},
+                                meta={
+                                    "kind": "tool_call",
+                                    "tool": name,
+                                    "args": args,
+                                    "subagent": subagent,
+                                },
                             )
-                            if name == "update_wiki" and args.get("wiki_laui") and not args.get("step"):
+                            if (
+                                name == "update_wiki"
+                                and args.get("wiki_laui")
+                                and not args.get("step")
+                            ):
                                 await self._link_wiki_thread(ctx, ObjectId(args["wiki_laui"]))
                 elif isinstance(m, ToolMessage):
                     # The `task` result ToolMessage carries no `name`, so match
@@ -353,14 +388,21 @@ class DeepAgentEngine:
                     if sub_name:
                         # This delegation is over — stop stamping its id onto any
                         # further inner tool events for this name.
-                        if active_delegation is not None and active_delegation.get(sub_name) == tc_id:
+                        if (
+                            active_delegation is not None
+                            and active_delegation.get(sub_name) == tc_id
+                        ):
                             active_delegation.pop(sub_name, None)
                         await self._append(
                             ctx,
                             Role.TOOL,
                             "subagent finished",
-                            meta={"kind": "subagent_end", "subagent": sub_name,
-                                  "delegation": tc_id, "result": content},
+                            meta={
+                                "kind": "subagent_end",
+                                "subagent": sub_name,
+                                "delegation": tc_id,
+                                "result": content,
+                            },
                         )
                     else:
                         # A parent (lead) tool result — pair it with its call by
@@ -389,7 +431,9 @@ class DeepAgentEngine:
             return {"thread_laui": thread_laui, "state": ThreadState.CANCELLED.value}
 
         await self.tm.set_state(thread_laui, ThreadState.RUNNING, ctx.user_access_token)
-        log_info("am", "DeepAgentEngine", "run", f"start thread={thread_laui} task={ctx.agent_task_laui}")
+        log_info(
+            "am", "DeepAgentEngine", "run", f"start thread={thread_laui} task={ctx.agent_task_laui}"
+        )
 
         # Liveness beacon for the whole run — cancelled in the finally below. A
         # SIGKILLed worker can't update state, so the API reconciles a running
@@ -400,13 +444,17 @@ class DeepAgentEngine:
         # explain_failure declines to guess in that case.
         connection: dict = {}
         try:
-            item = await self.api.get_item(ctx.user_access_token, str(ctx.agent_task_laui), ctx.session_id)
+            item = await self.api.get_item(
+                ctx.user_access_token, str(ctx.agent_task_laui), ctx.session_id
+            )
             connection = await self._resolve_connection(ctx, item)
 
             skills = await prompting.gather_skills(self.api, ctx, item, str(ctx.agent_task_laui))
             # Pin what this run is actually running on onto the thread, so the UI can
             # show per-conversation skills instead of the agent's current config.
-            await self.tm.set_skill_lauis(thread_laui, [ObjectId(s.get("laui")) for s in skills], ctx.user_access_token)
+            await self.tm.set_skill_lauis(
+                thread_laui, [ObjectId(s.get("laui")) for s in skills], ctx.user_access_token
+            )
             memory_context = ""
             if getattr(item, "auto_memory_enabled", True):
                 memory_context = await prompting.retrieve_memory_context(self.memory, ctx, item)
@@ -429,7 +477,9 @@ class DeepAgentEngine:
 
             raw_grants = getattr(item, "tool_allowlist", None)
             grants: list[ToolGrant] | None = (
-                [ToolGrant(**g) if isinstance(g, dict) else g for g in raw_grants] if raw_grants else None
+                [ToolGrant(**g) if isinstance(g, dict) else g for g in raw_grants]
+                if raw_grants
+                else None
             )
             raw_subs = getattr(item, "subagents", None) or []
             subagent_refs = [SubAgentRef(**s) if isinstance(s, dict) else s for s in raw_subs]
@@ -447,17 +497,23 @@ class DeepAgentEngine:
             # prompt; additive on top of the agent_task's configured limits.
             extra_tool_calls = thread.limit_extra_tool_calls or 0
             extra_turns = thread.limit_extra_runs or 0
-            max_tool_calls = max(1, int(getattr(item, "max_tool_calls", None) or 100) + extra_tool_calls)
+            max_tool_calls = max(
+                1, int(getattr(item, "max_tool_calls", None) or 100) + extra_tool_calls
+            )
             # Name the attached template/sources and their lauis, so an agent with
             # no search_catalog in its allowlist can still address them.
             attached = await prompting.attachment_context(
-                ctx, self.api, [str(s) for s in thread.source_wiki_lauis],
+                ctx,
+                self.api,
+                [str(s) for s in thread.source_wiki_lauis],
                 prompting.output_parent(item),
             )
             if attached:
                 system_prompt = f"{system_prompt}\n\n{attached}"
             system_prompt = f"{system_prompt}\n\n{budget_prompt_paragraph(max_tool_calls)}"
-            tool_timeout = float(getattr(item, "tool_timeout_seconds", None) or self.cfg.tool_timeout_seconds)
+            tool_timeout = float(
+                getattr(item, "tool_timeout_seconds", None) or self.cfg.tool_timeout_seconds
+            )
             base_total = thread.total_cost_usd
             ceiling = getattr(item, "cost_ceiling_thread_usd", None)
             if thread.cost_ceiling_waived:
@@ -541,8 +597,13 @@ class DeepAgentEngine:
                         ctx,
                         Role.TOOL,
                         "result",
-                        meta={"kind": "tool_result", "tool": name, "result": result,
-                              "subagent": sub, "delegation": delegation},
+                        meta={
+                            "kind": "tool_result",
+                            "tool": name,
+                            "result": result,
+                            "subagent": sub,
+                            "delegation": delegation,
+                        },
                     )
                     return
                 if kind != "call":
@@ -556,8 +617,13 @@ class DeepAgentEngine:
                     ctx,
                     Role.TOOL,
                     content,
-                    meta={"kind": "tool_call", "tool": name, "args": args,
-                          "subagent": sub, "delegation": delegation},
+                    meta={
+                        "kind": "tool_call",
+                        "tool": name,
+                        "args": args,
+                        "subagent": sub,
+                        "delegation": delegation,
+                    },
                 )
 
             action_ctx = ActionContext(
@@ -570,16 +636,34 @@ class DeepAgentEngine:
                 automation_mode=getattr(item, "automation_mode", None) or "manual_confirmation",
             )
             async with AMMCPClient(
-                ctx.user_access_token, self.cfg, self.api, str(ctx.thread_laui), action_ctx=action_ctx
+                ctx.user_access_token,
+                self.cfg,
+                self.api,
+                str(ctx.thread_laui),
+                action_ctx=action_ctx,
             ) as mcp:
                 tools = await make_langchain_tools(
-                    mcp, grants, self.api, on_tool_event, cfg=self.cfg, guard=parent_guard,
-                    user_token=ctx.user_access_token, team_laui=getattr(item, "team_laui", None),
+                    mcp,
+                    grants,
+                    self.api,
+                    on_tool_event,
+                    cfg=self.cfg,
+                    guard=parent_guard,
+                    user_token=ctx.user_access_token,
+                    team_laui=getattr(item, "team_laui", None),
                 )
                 ancestry = list(ctx.ancestry) + [str(ctx.agent_task_laui)]
                 subagents, sub_budgets = await compile_subagents(
-                    self.api, self.cfg, ctx, mcp, subagent_refs, connection, on_tool_event, ancestry,
-                    usage_cb=usage_cb, guard=sub_guard,
+                    self.api,
+                    self.cfg,
+                    ctx,
+                    mcp,
+                    subagent_refs,
+                    connection,
+                    on_tool_event,
+                    ancestry,
+                    usage_cb=usage_cb,
+                    guard=sub_guard,
                 )
 
                 model = build_chat_model(connection, self.cfg, callbacks=[usage_cb])
@@ -614,8 +698,11 @@ class DeepAgentEngine:
                     checkpointer=self.checkpointer,
                     # The exclusion goes LAST: it strips tools the scaffolding
                     # middleware injects, so it has to run after them.
-                    middleware=[push_mw, *budget_middlewares(max_tool_calls),
-                                *([exclude_mw] if exclude_mw else [])],
+                    middleware=[
+                        push_mw,
+                        *budget_middlewares(max_tool_calls),
+                        *([exclude_mw] if exclude_mw else []),
+                    ],
                 )
                 config = {
                     "configurable": {"thread_laui": thread_laui},
@@ -658,7 +745,9 @@ class DeepAgentEngine:
                 # this ref — the between-chunk event check alone can't interrupt
                 # a subagent's blocking .ainvoke() inside the `task` tool node.
                 consume_ref: dict[str, Any] = {"task": None}
-                watcher = asyncio.create_task(self._watch_cancel(ctx, thread_laui, cancel_event, consume_ref))
+                watcher = asyncio.create_task(
+                    self._watch_cancel(ctx, thread_laui, cancel_event, consume_ref)
+                )
                 push_watch = asyncio.create_task(_watch_pushes())
 
                 async def _consume(gi: Any) -> None:
@@ -668,8 +757,16 @@ class DeepAgentEngine:
                     ):
                         if cancel_event.is_set():
                             break
-                        await self._mirror_update(ctx, namespace, chunk, task_calls, tool_ids,
-                                                  sub_budgets, active_delegation, action_ctx)
+                        await self._mirror_update(
+                            ctx,
+                            namespace,
+                            chunk,
+                            task_calls,
+                            tool_ids,
+                            sub_budgets,
+                            active_delegation,
+                            action_ctx,
+                        )
                         if ceiling and (float(base_total) + _run_cost()) >= float(ceiling):
                             cost_halted = True
                             break
@@ -732,12 +829,24 @@ class DeepAgentEngine:
                             "spent": float(total),
                         },
                     )
-                    await self.tm.set_state(thread_laui, ThreadState.COST_HALTED, ctx.user_access_token)
-                    return {"thread_laui": thread_laui, "state": ThreadState.COST_HALTED.value, "cost": total}
+                    await self.tm.set_state(
+                        thread_laui, ThreadState.COST_HALTED, ctx.user_access_token
+                    )
+                    return {
+                        "thread_laui": thread_laui,
+                        "state": ThreadState.COST_HALTED.value,
+                        "cost": total,
+                    }
 
                 if cancel_event.is_set():
-                    await self.tm.set_state(thread_laui, ThreadState.CANCELLED, ctx.user_access_token)
-                    return {"thread_laui": thread_laui, "state": ThreadState.CANCELLED.value, "partial": True}
+                    await self.tm.set_state(
+                        thread_laui, ThreadState.CANCELLED, ctx.user_access_token
+                    )
+                    return {
+                        "thread_laui": thread_laui,
+                        "state": ThreadState.CANCELLED.value,
+                        "partial": True,
+                    }
 
                 if graceful_limit:
                     # Out of steps. Do NOT end the run here: the graph is parked
@@ -767,7 +876,9 @@ class DeepAgentEngine:
                             "suggested_extra": int(max_turns),
                         },
                     )
-                    await self.tm.set_state(thread_laui, ThreadState.LIMIT_HALTED, ctx.user_access_token)
+                    await self.tm.set_state(
+                        thread_laui, ThreadState.LIMIT_HALTED, ctx.user_access_token
+                    )
                     return {
                         "thread_laui": thread_laui,
                         "state": ThreadState.LIMIT_HALTED.value,
@@ -798,15 +909,22 @@ class DeepAgentEngine:
                                     }
                                 )
                     if actions:
-                        await self.tm.set_pending_approvals(thread_laui, actions, ctx.user_access_token)
+                        await self.tm.set_pending_approvals(
+                            thread_laui, actions, ctx.user_access_token
+                        )
                         await self._append(
                             ctx,
                             Role.TOOL,
                             "approval required: " + ", ".join(a["tool"] for a in actions),
                             meta={"kind": "approval_request", "actions": actions},
                         )
-                    await self.tm.set_state(thread_laui, ThreadState.AWAITING_HANDOVER, ctx.user_access_token)
-                    return {"thread_laui": thread_laui, "state": ThreadState.AWAITING_HANDOVER.value}
+                    await self.tm.set_state(
+                        thread_laui, ThreadState.AWAITING_HANDOVER, ctx.user_access_token
+                    )
+                    return {
+                        "thread_laui": thread_laui,
+                        "state": ThreadState.AWAITING_HANDOVER.value,
+                    }
 
                 final_text = ""
                 for m in reversed(state.values.get("messages", [])):
@@ -826,12 +944,14 @@ class DeepAgentEngine:
                 )
                 if not final_text:
                     # Never save an empty bubble — say what actually happened.
-                    final_text = (
-                        "I stopped without producing a reply."
-                        + (" The tool-call budget ran out." if limit_hit else "")
+                    final_text = "I stopped without producing a reply." + (
+                        " The tool-call budget ran out." if limit_hit else ""
                     )
                 await self._append(
-                    ctx, Role.ASSISTANT, final_text, meta={"limit_reached": True} if limit_hit else None
+                    ctx,
+                    Role.ASSISTANT,
+                    final_text,
+                    meta={"limit_reached": True} if limit_hit else None,
                 )
                 if limit_hit:
                     # The model wrapped up gracefully, but only because its tools
@@ -847,7 +967,9 @@ class DeepAgentEngine:
                             "suggested_extra": int(max_tool_calls),
                         },
                     )
-                    await self.tm.set_state(thread_laui, ThreadState.LIMIT_HALTED, ctx.user_access_token)
+                    await self.tm.set_state(
+                        thread_laui, ThreadState.LIMIT_HALTED, ctx.user_access_token
+                    )
                     return {
                         "thread_laui": thread_laui,
                         "state": ThreadState.LIMIT_HALTED.value,
@@ -858,10 +980,17 @@ class DeepAgentEngine:
                 await self.tm.set_state(thread_laui, ThreadState.SUCCESS, ctx.user_access_token)
 
                 if new_prompts:
-                    from src.core.am.celery.engine.post_turn import maybe_checkpoint, remember_conversation
+                    from src.core.am.celery.engine.post_turn import (
+                        maybe_checkpoint,
+                        remember_conversation,
+                    )
 
                     await remember_conversation(
-                        ctx, item, " ".join(new_prompts), final_text, self.api,
+                        ctx,
+                        item,
+                        " ".join(new_prompts),
+                        final_text,
+                        self.api,
                         team_laui=getattr(item, "team_laui"),
                     )
 
@@ -871,26 +1000,45 @@ class DeepAgentEngine:
                         content = resp.content
                         if isinstance(content, list):
                             content = "".join(
-                                b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text"
+                                b.get("text", "")
+                                for b in content
+                                if isinstance(b, dict) and b.get("type") == "text"
                             )
                         return {"content": content or ""}
 
                     await maybe_checkpoint(
-                        self.cfg, self.memory, self.api, ctx, item, connection, _run_model, skills, " ".join(new_prompts)
+                        self.cfg,
+                        self.memory,
+                        self.api,
+                        ctx,
+                        item,
+                        connection,
+                        _run_model,
+                        skills,
+                        " ".join(new_prompts),
                     )
                     # Fold in whatever the memory/skill post-turn model just
                     # spent (it ran after the add_cost above).
                     post_cost = _run_cost() - run_cost
                     if post_cost > 0:
-                        total = await self.tm.add_cost(thread_laui, post_cost, ctx.user_access_token)
+                        total = await self.tm.add_cost(
+                            thread_laui, post_cost, ctx.user_access_token
+                        )
 
                 await self._redispatch_if_pushes_pending(ctx)
-                return {"thread_laui": thread_laui, "state": ThreadState.SUCCESS.value, "text": final_text, "cost": total}
+                return {
+                    "thread_laui": thread_laui,
+                    "state": ThreadState.SUCCESS.value,
+                    "text": final_text,
+                    "cost": total,
+                }
 
         except Exception as e:
             reason = explain_failure(e, connection, self.cfg)
             log_error("am", "DeepAgentEngine", "run", f"thread={thread_laui} failed: {reason}")
-            await self.tm.set_state(thread_laui, ThreadState.ERROR, ctx.user_access_token, error=reason)
+            await self.tm.set_state(
+                thread_laui, ThreadState.ERROR, ctx.user_access_token, error=reason
+            )
             raise
         finally:
             heartbeat_task.cancel()

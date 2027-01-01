@@ -54,7 +54,11 @@ from src.core.task.celery_orchestrator import CeleryOrchestrator
 
 class AgentManager:
     def __init__(
-        self, thread_service: ThreadService, wiki_service: WikiService, item_orchestrator: ItemOrchestrator, celery_orchestrator: CeleryOrchestrator
+        self,
+        thread_service: ThreadService,
+        wiki_service: WikiService,
+        item_orchestrator: ItemOrchestrator,
+        celery_orchestrator: CeleryOrchestrator,
     ) -> None:
         self.redis: Any = aioredis.from_url(get_secret("REDIS_URL"), decode_responses=True)
         self.am_config = AMConfig()
@@ -68,7 +72,9 @@ class AgentManager:
 
     # ---- push transport (Redis) ----
     async def publish_push(self, thread_laui: PydanticObjectId, prompt: str) -> None:
-        await self.redis.xadd(f"{PUSH_STREAM_PREFIX}{str(thread_laui)}", {"prompt": prompt, "ts": str(time.time())})
+        await self.redis.xadd(
+            f"{PUSH_STREAM_PREFIX}{str(thread_laui)}", {"prompt": prompt, "ts": str(time.time())}
+        )
         log_info("am", "ThreadManager", "publish_push", f"push -> {str(thread_laui)}")
 
     async def drain_pushes(self, thread_laui: PydanticObjectId) -> list[str]:
@@ -89,14 +95,20 @@ class AgentManager:
         r = self.redis
         return int(await r.xlen(f"{PUSH_STREAM_PREFIX}{str(thread_laui)}") or 0)
 
-    async def wait_cancelled(self, thread_laui: PydanticObjectId, poll_interval: float = 0.5) -> None:
+    async def wait_cancelled(
+        self, thread_laui: PydanticObjectId, poll_interval: float = 0.5
+    ) -> None:
         """Return as soon as this thread is cancelled — via the Redis cancel
         channel (instant) or a Mongo ``cancel_requested`` poll (fallback). The
         caller runs this as a task and cancels it when the turn finishes; the
         streaming shell checks the resulting ``cancel_event`` between chunks."""
 
         async def is_cancelled() -> bool:
-            return getattr((await self.thread_service.thread_repo.get_thread(thread_laui, ["is_cancelled"])), "is_cancelled", False)
+            return getattr(
+                (await self.thread_service.thread_repo.get_thread(thread_laui, ["is_cancelled"])),
+                "is_cancelled",
+                False,
+            )
 
         channel = f"{CANCEL_CHANNEL_PREFIX}{str(thread_laui)}"
         pubsub = self.redis().pubsub()
@@ -126,7 +138,12 @@ class AgentManager:
     # The bundled Claude agent_task template: its run_model codeblock is the only
     # per-provider part of an agent (setup's Data Desk agents use the same one).
     _CLAUDE_AGENT_TEMPLATE = (
-        Path(__file__).resolve().parents[3] / "onboarding_setup" / "ai" / "agent_task" / "Anthropic" / "ClaudeAgent.py"
+        Path(__file__).resolve().parents[3]
+        / "onboarding_setup"
+        / "ai"
+        / "agent_task"
+        / "Anthropic"
+        / "ClaudeAgent.py"
     )
 
     async def create_agent_task(self, request: CreateAgentTaskRequest) -> dict:
@@ -134,7 +151,8 @@ class AgentManager:
         workspace's Claude connection, with the standard budgets."""
         if request.provider != AgentProvider.ANTHROPIC:
             raise InvalidArgumentError(
-                message="Unsupported provider", detail=f"provider {request.provider} is not implemented"
+                message="Unsupported provider",
+                detail=f"provider {request.provider} is not implemented",
             )
         team = await self.item_orchestrator.catalog_service.find_item(request.team_laui)
         connections = (
@@ -147,7 +165,9 @@ class AgentManager:
                 message="No Claude connection",
                 detail="Add a connection.anthropic item (e.g. ClaudeApi) before creating an agent.",
             )
-        preferred = next((c for c in connections if getattr(c, "name", None) == "ClaudeApi"), connections[0])
+        preferred = next(
+            (c for c in connections if getattr(c, "name", None) == "ClaudeApi"), connections[0]
+        )
         template = runpy.run_path(str(self._CLAUDE_AGENT_TEMPLATE))
         created = await self.item_orchestrator.create_item(
             BaseCreateItemRequest(
@@ -180,8 +200,7 @@ class AgentManager:
         if not thread_laui:
             thread_laui = await self.thread_service.create_thread(
                 thread=CreateThread(
-                    **request.model_dump(),
-                    calling_user_laui=ObjectId(get_user_laui())
+                    **request.model_dump(), calling_user_laui=ObjectId(get_user_laui())
                 )
             )
             thread_upsert = True
@@ -189,10 +208,10 @@ class AgentManager:
         agent_run_dict = request.model_dump()
         agent_run_dict.update(
             {
-                'thread_laui': thread_laui,
-                'session_id': uuid.uuid4().hex,
-                'calling_user_laui': ObjectId(get_user_laui()),
-                'user_access_token': await self.get_access_token(get_user_laui())
+                "thread_laui": thread_laui,
+                "session_id": uuid.uuid4().hex,
+                "calling_user_laui": ObjectId(get_user_laui()),
+                "user_access_token": await self.get_access_token(get_user_laui()),
             }
         )
 
@@ -202,13 +221,12 @@ class AgentManager:
 
         # thread not created has to be updated because thread_laui was passed in the request
         if not thread_upsert:
-            thread_state = await self._handle_thread_update_for_agent_run(thread_laui, request, agent_run_context)
+            thread_state = await self._handle_thread_update_for_agent_run(
+                thread_laui, request, agent_run_context
+            )
 
         if thread_state != ThreadState.SCHEDULED:
-            return RunAgentTaskResponse(
-                thread_laui=thread_laui,
-                state=thread_state
-            )
+            return RunAgentTaskResponse(thread_laui=thread_laui, state=thread_state)
 
         task_id = dispatch_agent_run(convert_objectid_to_str(agent_run_context.model_dump()))
 
@@ -223,13 +241,11 @@ class AgentManager:
         self,
         thread_laui: PydanticObjectId,
         request: RunAgentTaskRequest,
-        agent_run_context: AgentRunContext
+        agent_run_context: AgentRunContext,
     ) -> ThreadState:
         # updates thread / appends turn and returns the new state of the thread
         thread_update = UpdateThread(
-            laui=thread_laui,
-            state=ThreadState.SCHEDULED,
-            **request.model_dump(exclude_unset=True)
+            laui=thread_laui, state=ThreadState.SCHEDULED, **request.model_dump(exclude_unset=True)
         )
         turn = Turn(content="", role=Role.TOOL, meta={})
 
@@ -237,7 +253,11 @@ class AgentManager:
             thread = await self.thread_service.get_thread(thread_laui)
             request.verify_decision_fields(thread)
             turn_meta_data = {}
-            cost_decision, approval_decision, limit_decision = request.cost_decision, request.approval_decision, request.limit_decision
+            cost_decision, approval_decision, limit_decision = (
+                request.cost_decision,
+                request.approval_decision,
+                request.limit_decision,
+            )
             if approval_decision:
                 agent_run_context.resume_payload = {
                     "decisions": [
@@ -296,11 +316,7 @@ class AgentManager:
         thread = await self.thread_service.get_thread(request.thread_laui)
         state = thread.state
         if state in LIVE_STATES or state == ThreadState.AWAITING_HANDOVER:
-            return PushResponse(
-                thread_laui=request.thread_laui,
-                pushed=True,
-                dispatched=False
-            )
+            return PushResponse(thread_laui=request.thread_laui, pushed=True, dispatched=False)
 
         session_id = uuid.uuid4().hex
         worker_token = await self.get_access_token(get_user_laui())
@@ -311,30 +327,32 @@ class AgentManager:
             calling_user_laui=ObjectId(get_user_laui()),
             user_access_token=worker_token,
         )
-        await self.thread_service.update_thread(thread=UpdateThread(laui=ObjectId(thread.laui), state=ThreadState.SCHEDULED))
+        await self.thread_service.update_thread(
+            thread=UpdateThread(laui=ObjectId(thread.laui), state=ThreadState.SCHEDULED)
+        )
         task_id = dispatch_agent_run(convert_objectid_to_str(ctx.model_dump()))
-        log_info("am", "agent_task_router", "push", f"thread={thread.laui} dispatched task={task_id}")
-
-        return PushResponse(
-            thread_laui=request.thread_laui,
-            pushed=True,
-            dispatched=True
+        log_info(
+            "am", "agent_task_router", "push", f"thread={thread.laui} dispatched task={task_id}"
         )
 
+        return PushResponse(thread_laui=request.thread_laui, pushed=True, dispatched=True)
+
     async def wiki_step_approve_endpoint(
-        self, body: WikiStepApproveRequest,
-        wiki_laui: PydanticObjectId, step_id: str
+        self, body: WikiStepApproveRequest, wiki_laui: PydanticObjectId, step_id: str
     ):
         _TERMINAL_STATES = {
             ThreadState.SUCCESS,
             ThreadState.ERROR,
             ThreadState.CANCELLED,
-            ThreadState.IDLE
+            ThreadState.IDLE,
         }
         if body.thread_laui:
             t = await self.thread_service.get_thread(ObjectId(body.thread_laui))
             if t.state not in _TERMINAL_STATES:
-                raise HTTPException(status_code=409, detail="the agent is still working — approve when it has finished")
+                raise HTTPException(
+                    status_code=409,
+                    detail="the agent is still working — approve when it has finished",
+                )
         # a step left `running` by a run that ended without reporting may be re-approved
         thread_terminal = False
         card = (await self.item_orchestrator.catalog_service.find_item(wiki_laui)).model_dump()
@@ -344,12 +362,20 @@ class AgentManager:
             thread_terminal = not t or t.state in _TERMINAL_STATES
         try:
             run = await self.wiki_service.approve_step(
-                wiki_laui, step_id, get_user_laui(),
-                thread_terminal=thread_terminal, all_remaining=body.all,
+                wiki_laui,
+                step_id,
+                get_user_laui(),
+                thread_terminal=thread_terminal,
+                all_remaining=body.all,
             )
         except ValueError as e:
             # Logged so the error's debug link (AM tab) shows why approval was refused.
-            log_error("am", "AgentManager", "wiki_step_approve", f"wiki={wiki_laui} step={step_id} refused: {e}")
+            log_error(
+                "am",
+                "AgentManager",
+                "wiki_step_approve",
+                f"wiki={wiki_laui} step={step_id} refused: {e}",
+            )
             raise HTTPException(status_code=409, detail=str(e))
         try:
             res = await self.run_agent_task(
@@ -361,9 +387,13 @@ class AgentManager:
                 )
             )
         except HTTPException as e:
-            await self.wiki_service.fail_step(str(wiki_laui), run["step_ids"], f"run could not start: {e.detail}")
+            await self.wiki_service.fail_step(
+                str(wiki_laui), run["step_ids"], f"run could not start: {e.detail}"
+            )
             raise
-        steps = await self.wiki_service.set_step_thread(str(wiki_laui), run["step_ids"], str(res.thread_laui))
+        steps = await self.wiki_service.set_step_thread(
+            str(wiki_laui), run["step_ids"], str(res.thread_laui)
+        )
         return {"steps": steps, "thread_laui": str(res.thread_laui)}
 
 

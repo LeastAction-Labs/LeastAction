@@ -10,15 +10,11 @@ import { useEffect, useMemo, useState } from 'react';
 import AttachFileIcon from '@mui/icons-material/AttachFile';
 import { Avatar, Box, Chip, CircularProgress, Divider, Typography } from '@mui/material';
 
-import {
-  listReplyAttachments,
-  replyAttachmentDownloadUrl,
-} from '@/services/am.service';
+import IframeContent from '@/components/ui/IframeContent';
+import { listReplyAttachments, replyAttachmentDownloadUrl } from '@/services/am.service';
 import { getCatalogItemById } from '@/services/catalog.service';
 
-import IframeContent from '@/components/ui/IframeContent';
-
-import { stripReplyContext, tagStyle, timeAgo, type DocWikiCard } from './scrollFeedShared';
+import { type DocWikiCard, stripReplyContext, tagStyle, timeAgo } from './scrollFeedShared';
 
 /** Split "Jane Doe <jane@acme.com>" → { name: "Jane Doe", email: "jane@acme.com" }. */
 function parseAddress(raw?: string): { name: string; email: string } {
@@ -34,7 +30,7 @@ function initials(name: string, email: string): string {
   const base = (name || email || '?').trim();
   const parts = base.split(/[\s@.]+/).filter(Boolean);
   const first = parts[0]?.[0] ?? '?';
-  const second = parts.length > 1 ? parts[1]?.[0] ?? '' : '';
+  const second = parts.length > 1 ? (parts[1]?.[0] ?? '') : '';
   return (first + second).toUpperCase();
 }
 
@@ -113,7 +109,7 @@ export default function EmailDetailView({
       return;
     }
     setLoading(true);
-    (async () => {
+    void (async () => {
       try {
         const full = (await getCatalogItemById(String(card.laui))) as { body?: string };
         if (alive) setHtml(full?.body ?? '');
@@ -136,10 +132,16 @@ export default function EmailDetailView({
   const meta = (label: string, value?: string) =>
     value ? (
       <Box sx={{ display: 'flex', gap: 0.75, fontSize: '0.74rem', lineHeight: 1.5 }}>
-        <Typography component="span" sx={{ fontSize: 'inherit', color: 'var(--text-secondary)', minWidth: 32 }}>
+        <Typography
+          component="span"
+          sx={{ fontSize: 'inherit', color: 'var(--text-secondary)', minWidth: 32 }}
+        >
           {label}
         </Typography>
-        <Typography component="span" sx={{ fontSize: 'inherit', color: 'var(--text-primary)', wordBreak: 'break-word' }}>
+        <Typography
+          component="span"
+          sx={{ fontSize: 'inherit', color: 'var(--text-primary)', wordBreak: 'break-word' }}
+        >
           {value}
         </Typography>
       </Box>
@@ -157,16 +159,34 @@ export default function EmailDetailView({
     >
       {/* Header */}
       <Box sx={{ px: 2, pt: 1.75, pb: 1.25 }}>
-        <Typography sx={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)', mb: 1.25, lineHeight: 1.3 }}>
+        <Typography
+          sx={{
+            fontSize: '1.05rem',
+            fontWeight: 700,
+            color: 'var(--text-primary)',
+            mb: 1.25,
+            lineHeight: 1.3,
+          }}
+        >
           {subject}
         </Typography>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
-          <Avatar sx={{ width: 38, height: 38, fontSize: '0.85rem', fontWeight: 700, bgcolor: avatarColor(from.email || from.name || subject) }}>
+          <Avatar
+            sx={{
+              width: 38,
+              height: 38,
+              fontSize: '0.85rem',
+              fontWeight: 700,
+              bgcolor: avatarColor(from.email || from.name || subject),
+            }}
+          >
             {initials(from.name, from.email)}
           </Avatar>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
-              <Typography sx={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+              <Typography
+                sx={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-primary)' }}
+              >
                 {from.name || from.email || 'Unknown sender'}
               </Typography>
               {from.name && from.email && (
@@ -176,7 +196,9 @@ export default function EmailDetailView({
               )}
               <Box sx={{ flex: 1 }} />
               {card.email_date && (
-                <Typography sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                <Typography
+                  sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}
+                >
                   {card.email_date}
                   {card.created_at ? ` · ${timeAgo(card.created_at)}` : ''}
                 </Typography>
@@ -189,7 +211,18 @@ export default function EmailDetailView({
             {card.tags && card.tags.length > 0 && (
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.75 }}>
                 {card.tags.map((t) => (
-                  <Chip key={t} label={t} size="small" sx={{ height: 18, fontSize: '0.6rem', fontWeight: 600, bgcolor: tagStyle(t).bg, color: tagStyle(t).fg }} />
+                  <Chip
+                    key={t}
+                    label={t}
+                    size="small"
+                    sx={{
+                      height: 18,
+                      fontSize: '0.6rem',
+                      fontWeight: 600,
+                      bgcolor: tagStyle(t).bg,
+                      color: tagStyle(t).fg,
+                    }}
+                  />
                 ))}
               </Box>
             )}
@@ -226,7 +259,16 @@ export default function EmailDetailView({
       {attachments.length > 0 && (
         <>
           <Divider />
-          <Box sx={{ px: 2, py: 1.25, display: 'flex', flexWrap: 'wrap', gap: 0.75, alignItems: 'center' }}>
+          <Box
+            sx={{
+              px: 2,
+              py: 1.25,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 0.75,
+              alignItems: 'center',
+            }}
+          >
             <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)', mr: 0.5 }}>
               Attachments
             </Typography>

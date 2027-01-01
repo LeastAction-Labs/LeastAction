@@ -24,15 +24,7 @@ import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import ReportProblemOutlined from '@mui/icons-material/ReportProblemOutlined';
 import SearchOffIcon from '@mui/icons-material/SearchOff';
 import SendIcon from '@mui/icons-material/Send';
-import {
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
+import { Box, Button, Chip, CircularProgress, Stack, TextField, Typography } from '@mui/material';
 
 import { pushToThread } from '@/services/am.service';
 
@@ -106,7 +98,9 @@ function QuestionRow({
     >
       <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.5 }}>
         <Icon sx={{ fontSize: 15, color: accentColor }} />
-        <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: accentColor, letterSpacing: '0.02em' }}>
+        <Typography
+          sx={{ fontSize: '0.7rem', fontWeight: 700, color: accentColor, letterSpacing: '0.02em' }}
+        >
           {q.label}
         </Typography>
         <Chip
@@ -226,10 +220,16 @@ export default function ClarifyQuestionsCard({
         bgcolor: 'var(--bg-secondary)',
       }}
     >
-      <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 1.5, py: 1, borderBottom: '1px solid var(--border-color)' }}>
+      <Stack
+        direction="row"
+        alignItems="center"
+        spacing={1}
+        sx={{ px: 1.5, py: 1, borderBottom: '1px solid var(--border-color)' }}
+      >
         <HelpOutlineIcon sx={{ fontSize: 16, color: accentColor }} />
         <Typography sx={{ fontSize: '0.8rem', fontWeight: 700 }}>
-          {title || `I need your help with ${questions.length} field${questions.length === 1 ? '' : 's'}`}
+          {title ||
+            `I need your help with ${questions.length} field${questions.length === 1 ? '' : 's'}`}
         </Typography>
       </Stack>
       <Stack spacing={1} sx={{ p: 1.25 }}>
@@ -249,12 +249,20 @@ export default function ClarifyQuestionsCard({
         <Button
           size="small"
           variant="contained"
-          startIcon={sending ? <CircularProgress size={13} sx={{ color: '#fff' }} /> : <SendIcon sx={{ fontSize: 15 }} />}
+          startIcon={
+            sending ? (
+              <CircularProgress size={13} sx={{ color: '#fff' }} />
+            ) : (
+              <SendIcon sx={{ fontSize: 15 }} />
+            )
+          }
           disabled={!threadLaui || filledCount === 0 || sending}
           onClick={() => void send()}
           sx={{ textTransform: 'none', fontSize: '0.75rem', bgcolor: accentColor }}
         >
-          {sending ? 'Sending…' : `Send ${filledCount || ''} answer${filledCount === 1 ? '' : 's'}`.trim()}
+          {sending
+            ? 'Sending…'
+            : `Send ${filledCount || ''} answer${filledCount === 1 ? '' : 's'}`.trim()}
         </Button>
         {!threadLaui && (
           <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>

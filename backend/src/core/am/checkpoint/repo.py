@@ -26,7 +26,9 @@ class CheckpointRepository:
         await self._prune(thread_laui, turn_index)
 
     async def load_latest(self, thread_laui: str) -> dict | None:
-        doc = await self.db[self.collection_name].find_one({"thread_laui": thread_laui}, sort=[("turn_index", -1)])
+        doc = await self.db[self.collection_name].find_one(
+            {"thread_laui": thread_laui}, sort=[("turn_index", -1)]
+        )
         return doc.get("state") if doc else None
 
     async def _prune(self, thread_laui: str, latest_turn: int) -> None:
@@ -34,4 +36,6 @@ class CheckpointRepository:
         older turns remain in the transcript collection for replay/audit."""
         cutoff = latest_turn - self._window
         if cutoff > 0:
-            await self.db[self.collection_name].delete_many({"thread_laui": thread_laui, "turn_index": {"$lte": cutoff}})
+            await self.db[self.collection_name].delete_many(
+                {"thread_laui": thread_laui, "turn_index": {"$lte": cutoff}}
+            )

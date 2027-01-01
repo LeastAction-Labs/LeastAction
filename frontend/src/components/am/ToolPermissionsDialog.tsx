@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import AddIcon from '@mui/icons-material/Add';
 import {
   Autocomplete,
   Box,
@@ -26,15 +27,13 @@ import {
   Typography,
 } from '@mui/material';
 
-import AddIcon from '@mui/icons-material/Add';
-
 import {
+  type AvailableTool,
+  type ToolGrant,
   getAgentTaskConfig,
   listAvailableTools,
   listSubagents,
   updateAgentTaskConfig,
-  type AvailableTool,
-  type ToolGrant,
 } from '@/services/am.service';
 
 import CreateSubagentDialog from './CreateSubagentDialog';
@@ -57,7 +56,9 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [engine, setEngine] = useState<'legacy' | 'deep'>('legacy');
-  const [automationMode, setAutomationMode] = useState<'automatic' | 'manual_confirmation'>('manual_confirmation');
+  const [automationMode, setAutomationMode] = useState<'automatic' | 'manual_confirmation'>(
+    'manual_confirmation',
+  );
   const [useAllowlist, setUseAllowlist] = useState(false);
   const [grants, setGrants] = useState<ToolGrant[]>([]);
   const [availableTools, setAvailableTools] = useState<AvailableTool[]>([]);
@@ -84,18 +85,24 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
   useEffect(() => {
     if (!open) return;
     setLoading(true);
-    Promise.all([getAgentTaskConfig(agentTaskLaui), listAvailableTools(), listSubagents()])
+    void Promise.all([getAgentTaskConfig(agentTaskLaui), listAvailableTools(), listSubagents()])
       .then(([cfg, tools, subagents]) => {
         setEngine(cfg.engine === 'deep' ? 'deep' : 'legacy');
-        setAutomationMode(cfg.automation_mode === 'automatic' ? 'automatic' : 'manual_confirmation');
+        setAutomationMode(
+          cfg.automation_mode === 'automatic' ? 'automatic' : 'manual_confirmation',
+        );
         setUseAllowlist(!!cfg.tool_allowlist);
         setGrants(cfg.tool_allowlist ?? []);
-        knownGrants.current = Object.fromEntries((cfg.tool_allowlist ?? []).map((g) => [g.name, g]));
+        knownGrants.current = Object.fromEntries(
+          (cfg.tool_allowlist ?? []).map((g) => [g.name, g]),
+        );
         setSubagentLauis((cfg.subagents ?? []).map((s) => s.laui));
         setMaxTurns(cfg.max_turns != null ? String(cfg.max_turns) : '');
         setMaxToolCalls(cfg.max_tool_calls != null ? String(cfg.max_tool_calls) : '');
         setToolTimeout(cfg.tool_timeout_seconds != null ? String(cfg.tool_timeout_seconds) : '');
-        setCostCeiling(cfg.cost_ceiling_thread_usd != null ? String(cfg.cost_ceiling_thread_usd) : '');
+        setCostCeiling(
+          cfg.cost_ceiling_thread_usd != null ? String(cfg.cost_ceiling_thread_usd) : '',
+        );
         setAvailableTools(tools);
         setAgentOptions(subagents);
         setLoc({
@@ -131,11 +138,19 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
   };
 
   const toggleApproval = (name: string, requiresApproval: boolean) => {
-    setGrants((prev) => prev.map((g) => (g.name === name ? { ...g, requires_approval: requiresApproval } : g)));
+    setGrants((prev) =>
+      prev.map((g) => (g.name === name ? { ...g, requires_approval: requiresApproval } : g)),
+    );
   };
 
-  const mcpTools = useMemo(() => availableTools.filter((t) => t.source === 'mcp'), [availableTools]);
-  const builtinTools = useMemo(() => availableTools.filter((t) => t.source === 'builtin'), [availableTools]);
+  const mcpTools = useMemo(
+    () => availableTools.filter((t) => t.source === 'mcp'),
+    [availableTools],
+  );
+  const builtinTools = useMemo(
+    () => availableTools.filter((t) => t.source === 'builtin'),
+    [availableTools],
+  );
 
   const num = (s: string): number | undefined => {
     const n = Number(s);
@@ -190,7 +205,9 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
           onChange={(e) => toggleTool(t.name, e.target.checked)}
         />
         <Tooltip title={t.description ?? ''}>
-          <Typography sx={{ fontSize: '0.8rem', fontFamily: 'var(--font-mono)' }}>{t.name}</Typography>
+          <Typography sx={{ fontSize: '0.8rem', fontFamily: 'var(--font-mono)' }}>
+            {t.name}
+          </Typography>
         </Tooltip>
         {gate && (
           <Tooltip title={gate.detail}>
@@ -236,7 +253,12 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
         ) : (
           <>
             <FormControlLabel
-              control={<Switch checked={engine === 'deep'} onChange={(e) => setEngine(e.target.checked ? 'deep' : 'legacy')} />}
+              control={
+                <Switch
+                  checked={engine === 'deep'}
+                  onChange={(e) => setEngine(e.target.checked ? 'deep' : 'legacy')}
+                />
+              }
               label={
                 <Box>
                   <Typography sx={{ fontSize: '0.82rem', fontWeight: 600 }}>Deep engine</Typography>
@@ -251,16 +273,20 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
             <Divider />
 
             <Box>
-              <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, mb: 0.25 }}>External actions</Typography>
+              <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, mb: 0.25 }}>
+                External actions
+              </Typography>
               <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)', mb: 0.75 }}>
-                How this agent runs actions that touch an external service (GitHub, Jira, Gmail, Drive,
-                Slack, …).
+                How this agent runs actions that touch an external service (GitHub, Jira, Gmail,
+                Drive, Slack, …).
               </Typography>
               <FormControlLabel
                 control={
                   <Switch
                     checked={automationMode === 'manual_confirmation'}
-                    onChange={(e) => setAutomationMode(e.target.checked ? 'manual_confirmation' : 'automatic')}
+                    onChange={(e) =>
+                      setAutomationMode(e.target.checked ? 'manual_confirmation' : 'automatic')
+                    }
                   />
                 }
                 label={
@@ -277,8 +303,14 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
 
             <Box>
               <Box sx={{ display: 'flex', alignItems: 'center', mb: 0.5 }}>
-                <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, flex: 1 }}>Delegates to</Typography>
-                <Button size="small" startIcon={<AddIcon sx={{ fontSize: 16 }} />} onClick={() => setCreateOpen(true)}>
+                <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, flex: 1 }}>
+                  Delegates to
+                </Typography>
+                <Button
+                  size="small"
+                  startIcon={<AddIcon sx={{ fontSize: 16 }} />}
+                  onClick={() => setCreateOpen(true)}
+                >
                   New subagent
                 </Button>
               </Box>
@@ -300,7 +332,12 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
                 )}
                 renderTags={(value, getTagProps) =>
                   value.map((option, index) => (
-                    <Chip label={option.name} size="small" {...getTagProps({ index })} key={option.laui} />
+                    <Chip
+                      label={option.name}
+                      size="small"
+                      {...getTagProps({ index })}
+                      key={option.laui}
+                    />
                   ))
                 }
               />
@@ -319,7 +356,9 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
               onCreated={(c) => {
                 // add to the picker options and select it immediately; the
                 // attach persists when the user saves this dialog.
-                setAgentOptions((prev) => (prev.some((o) => o.laui === c.laui) ? prev : [...prev, c]));
+                setAgentOptions((prev) =>
+                  prev.some((o) => o.laui === c.laui) ? prev : [...prev, c],
+                );
                 setSubagentLauis((prev) => (prev.includes(c.laui) ? prev : [...prev, c.laui]));
                 if (engine !== 'deep') setEngine('deep'); // delegation needs the deep engine
               }}
@@ -328,7 +367,9 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
             <Divider />
 
             <Box>
-              <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, mb: 0.25 }}>Run limits</Typography>
+              <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, mb: 0.25 }}>
+                Run limits
+              </Typography>
               <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)', mb: 1 }}>
                 When a limit is hit the agent finishes gracefully with what it has — nothing errors
                 out. Subagents get their own tool-call budget (set on the subagent itself). Blank =
@@ -381,13 +422,20 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
             <Divider />
 
             <FormControlLabel
-              control={<Switch checked={useAllowlist} onChange={(e) => setUseAllowlist(e.target.checked)} />}
+              control={
+                <Switch
+                  checked={useAllowlist}
+                  onChange={(e) => setUseAllowlist(e.target.checked)}
+                />
+              }
               label={
                 <Box>
-                  <Typography sx={{ fontSize: '0.82rem', fontWeight: 600 }}>Restrict tools</Typography>
+                  <Typography sx={{ fontSize: '0.82rem', fontWeight: 600 }}>
+                    Restrict tools
+                  </Typography>
                   <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
-                    Off = every tool you have access to is available (today's default). On = only the
-                    checked tools are ever offered to the model.
+                    Off = every tool you have access to is available (today's default). On = only
+                    the checked tools are ever offered to the model.
                   </Typography>
                 </Box>
               }
@@ -395,7 +443,14 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
 
             {mcpTools.length > 0 && (
               <Box>
-                <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', mb: 0.25 }}>
+                <Typography
+                  sx={{
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    color: 'var(--text-secondary)',
+                    mb: 0.25,
+                  }}
+                >
                   YOUR TOOLS
                 </Typography>
                 {mcpTools.map(renderToolRow)}
@@ -403,7 +458,15 @@ export default function ToolPermissionsDialog({ agentTaskLaui, agentName, open, 
             )}
             {builtinTools.length > 0 && (
               <Box>
-                <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', mt: 1, mb: 0.25 }}>
+                <Typography
+                  sx={{
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    color: 'var(--text-secondary)',
+                    mt: 1,
+                    mb: 0.25,
+                  }}
+                >
                   BUILT-IN
                 </Typography>
                 {builtinTools.map(renderToolRow)}

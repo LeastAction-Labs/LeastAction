@@ -31,16 +31,11 @@ class RunAgentTaskRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_decisions(self):
-        if sum(
-            [
-                bool(self.cost_decision),
-                bool(self.approval_decision),
-                bool(self.limit_decision)
-            ]
-        ) > 1:
-            raise ValidationError(
-                "only one of the decisions can be passed in a single request"
-            )
+        if (
+            sum([bool(self.cost_decision), bool(self.approval_decision), bool(self.limit_decision)])
+            > 1
+        ):
+            raise ValidationError("only one of the decisions can be passed in a single request")
         return self
 
     @property

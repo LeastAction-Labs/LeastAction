@@ -11,6 +11,7 @@ import DescriptionIcon from '@mui/icons-material/Description';
 import { Box, CircularProgress, Typography } from '@mui/material';
 
 import { ItemStatusChips } from '@/components/ui';
+import EmptyState from '@/components/ui/EmptyState';
 import { useCatalog } from '@/contexts/CatalogContext';
 import { CatalogType, useGlobal } from '@/contexts/GlobalContext';
 import { isDocItem } from '@/utils/docsTree';
@@ -18,7 +19,6 @@ import { isDocItem } from '@/utils/docsTree';
 import { FONT_SIZES, FONT_WEIGHTS } from '../../../constants';
 import { getCatalogItemById } from '../../../services/catalog.service';
 import type { FullItemData } from '../types';
-import EmptyState from '@/components/ui/EmptyState';
 
 const styles = {
   container: {

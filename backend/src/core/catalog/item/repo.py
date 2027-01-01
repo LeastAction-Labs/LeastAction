@@ -178,9 +178,8 @@ class ItemRepository:
             items_list = await items_cursor.to_list(length=None)
 
             return [
-                ItemProjection(**self.encryption_service.decrypt_item(item))
-                for item in items_list
-             ]
+                ItemProjection(**self.encryption_service.decrypt_item(item)) for item in items_list
+            ]
         except Exception as e:
             error_string = traceback.format_exc()
             log_error(
@@ -338,7 +337,10 @@ class ItemRepository:
                     ObjectId(item.laui) if not isinstance(item.laui, ObjectId) else item.laui
                 )
 
-                update_dict = {"$set": update_item_dict | set_access_dict, "$unset": unset_access_dict}
+                update_dict = {
+                    "$set": update_item_dict | set_access_dict,
+                    "$unset": unset_access_dict,
+                }
 
                 update_dict["$set"] = self.encryption_service.encrypt_item(update_dict["$set"])
 
@@ -639,10 +641,7 @@ class ItemRepository:
             tasks_cursor = await self.db[self.collection_name].aggregate(pipeline, session=session)
             tasks_list = await tasks_cursor.to_list(length=None)
 
-            return [
-                Task(**self.encryption_service.decrypt_item(task))
-                for task in tasks_list
-            ]
+            return [Task(**self.encryption_service.decrypt_item(task)) for task in tasks_list]
         except Exception as e:
             error_string = traceback.format_exc()
             log_error(

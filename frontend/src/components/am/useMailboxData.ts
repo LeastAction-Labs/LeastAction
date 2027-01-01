@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { getChildCatalogNodesByType, searchCatalogItems } from '@/services/catalog.service';
 
-import { cardKind, type DocWikiCard } from './scrollFeedShared';
+import { type DocWikiCard, cardKind } from './scrollFeedShared';
 
 /** One `<team>/tags/<tag>` label folder + the cards soft-linked under it. */
 export interface TagGroup {
@@ -32,11 +32,32 @@ export interface MailboxData {
 
 // Union of the ScrollFeed + KnowledgeLibrary projections — one read serves both.
 const PROJECTION = [
-  'name', 'description', 'summary', 'kind', 'status', 'tag', 'tags', 'source', 'source_ref',
-  'source_url', 'source_kind', 'content_mode', 'collection_name', 'doc_count', 'chunk_count',
-  'email_subject', 'email_from', 'email_to', 'email_cc', 'email_date',
-  'thread_laui', 'assigned_agent_laui', 'latest_version_laui', 'source_wiki_laui',
-  'parent_laui', 'created_at',
+  'name',
+  'description',
+  'summary',
+  'kind',
+  'status',
+  'tag',
+  'tags',
+  'source',
+  'source_ref',
+  'source_url',
+  'source_kind',
+  'content_mode',
+  'collection_name',
+  'doc_count',
+  'chunk_count',
+  'email_subject',
+  'email_from',
+  'email_to',
+  'email_cc',
+  'email_date',
+  'thread_laui',
+  'assigned_agent_laui',
+  'latest_version_laui',
+  'source_wiki_laui',
+  'parent_laui',
+  'created_at',
 ];
 
 const nodesToCards = (r: { items?: { item: unknown }[] }): DocWikiCard[] =>
@@ -64,18 +85,18 @@ export function useMailboxData(teamLaui: string | undefined, reloadSignal = 0): 
     setLoading(true);
     try {
       if (teamLaui) {
-        const doc_wikis: any = await searchCatalogItems(
-          'doc_wiki', false,
-          { filters: { 'team_laui': teamLaui }, perPage: 100, projection: ['*'] }
-        )
+        const doc_wikis: any = await searchCatalogItems('doc_wiki', false, {
+          filters: { team_laui: teamLaui },
+          perPage: 100,
+          projection: ['*'],
+        });
         const req: DocWikiCard[] = [];
         const know: DocWikiCard[] = [];
         for (const doc_wiki of doc_wikis.items) {
-          if (doc_wiki.kind === "request") {
-             req.push(doc_wiki)
-          }
-          else if (doc_wiki.kind === "knowledge") {
-            know.push(doc_wiki)
+          if (doc_wiki.kind === 'request') {
+            req.push(doc_wiki);
+          } else if (doc_wiki.kind === 'knowledge') {
+            know.push(doc_wiki);
           }
         }
         const sortedReq = req.sort(byNewest);
@@ -84,7 +105,10 @@ export function useMailboxData(teamLaui: string | undefined, reloadSignal = 0): 
       } else {
         // "All teams": no per-team folder tree exists — best-effort split by kind.
         // (The Mailbox shell shows a "pick a team" placeholder in this mode.)
-        const res = await searchCatalogItems('doc_wiki', false, { perPage: 200, projection: PROJECTION });
+        const res = await searchCatalogItems('doc_wiki', false, {
+          perPage: 200,
+          projection: PROJECTION,
+        });
         const all = ((res?.items ?? []) as DocWikiCard[])
           .filter((c) => !c.source_wiki_laui)
           .sort(byNewest);
@@ -100,17 +124,44 @@ export function useMailboxData(teamLaui: string | undefined, reloadSignal = 0): 
   }, [teamLaui]);
 
   const loadTags = useCallback(async () => {
-    if (!teamLaui) { setTagGroups([]); return; }
+    if (!teamLaui) {
+      setTagGroups([]);
+      return;
+    }
     setTagsLoading(true);
     try {
-      const folders = await getChildCatalogNodesByType(teamLaui, 'folder.ai', 'view', false, 1, 100);
+      const folders = await getChildCatalogNodesByType(
+        teamLaui,
+        'folder.ai',
+        'view',
+        false,
+        1,
+        100,
+      );
       const tagsRoot = nodesToCards(folders).find((f) => f.name === 'tags');
-      if (!tagsRoot) { setTagGroups([]); return; }
-      const tagFolders = await getChildCatalogNodesByType(String(tagsRoot.laui), 'folder.ai', 'view', false, 1, 300);
+      if (!tagsRoot) {
+        setTagGroups([]);
+        return;
+      }
+      const tagFolders = await getChildCatalogNodesByType(
+        String(tagsRoot.laui),
+        'folder.ai',
+        'view',
+        false,
+        1,
+        300,
+      );
       const subs = nodesToCards(tagFolders);
       const groups = await Promise.all(
         subs.map(async (f) => {
-          const docs = await getChildCatalogNodesByType(String(f.laui), 'doc_wiki', 'view', false, 1, 200);
+          const docs = await getChildCatalogNodesByType(
+            String(f.laui),
+            'doc_wiki',
+            'view',
+            false,
+            1,
+            200,
+          );
           const cards = nodesToCards(docs).filter((c) => !c.source_wiki_laui);
           return { laui: String(f.laui), name: String(f.name), cards };
         }),

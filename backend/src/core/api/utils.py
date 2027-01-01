@@ -44,9 +44,7 @@ class RedirectHandler:
         }
         # Where the browser reaches Keycloak. Defaults to the app's own origin, where
         # the edge nginx proxies /realms/leastaction/ and /resources/ to Keycloak.
-        keycloak_public_url = (
-            get_secret("KEYCLOAK_PUBLIC_URL") or self.app_public_url
-        ).rstrip("/")
+        keycloak_public_url = (get_secret("KEYCLOAK_PUBLIC_URL") or self.app_public_url).rstrip("/")
         self.sso_redirect_url = (
             f"{keycloak_public_url}/realms/leastaction/protocol/openid-connect/auth"
         )

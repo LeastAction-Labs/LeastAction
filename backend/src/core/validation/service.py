@@ -74,7 +74,12 @@ def declared_runtime_packages(bashblock: dict[str, str] | None) -> set[str]:
                 arg = arg.strip("'\"")
                 if not arg or arg.startswith("-"):
                     continue
-                name = re.split(r"[\[<>=!~;@ ]", arg, maxsplit=1)[0].lower().replace("-", "_").replace(".", "_")
+                name = (
+                    re.split(r"[\[<>=!~;@ ]", arg, maxsplit=1)[0]
+                    .lower()
+                    .replace("-", "_")
+                    .replace(".", "_")
+                )
                 if name:
                     modules.add(_DIST_MODULE_ALIASES.get(name, name))
     return modules
@@ -723,7 +728,9 @@ class CodeblockValidator:
                 n = stack.pop()
                 if isinstance(n, ast.Return):
                     out.append(n)
-                elif not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                elif not isinstance(
+                    n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+                ):
                     stack.extend(ast.iter_child_nodes(n))
             return out
 

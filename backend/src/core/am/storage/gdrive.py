@@ -47,7 +47,8 @@ class GoogleDriveStore:
     def __init__(
         self,
         cfg: AMConfig,
-        refresh_token: str, owner_team_laui: str,
+        refresh_token: str,
+        owner_team_laui: str,
         connector_oauth_service: ConnectorOAuthService,
         folder_id: str | None = None,
     ):
@@ -62,10 +63,16 @@ class GoogleDriveStore:
     async def _token(self) -> str:
         if not self._access_token:
             p = self.connector_oauth_service.get_provider(self._oauth_provider)
-            self.connector_oauth_service.require_app(p)  # a missing install-level app is a config error, not a 502
-            token = (await self.connector_oauth_service.refresh_tokens(p, self.refresh_token)).get("access_token")
+            self.connector_oauth_service.require_app(
+                p
+            )  # a missing install-level app is a config error, not a 502
+            token = (await self.connector_oauth_service.refresh_tokens(p, self.refresh_token)).get(
+                "access_token"
+            )
             if not token:
-                raise RuntimeError(f"{p.display_name} returned no access token for the google drive connection")
+                raise RuntimeError(
+                    f"{p.display_name} returned no access token for the google drive connection"
+                )
             return token
         return self._access_token
 
@@ -76,7 +83,9 @@ class GoogleDriveStore:
             body["parents"] = [self.folder_id]
         async with httpx.AsyncClient(timeout=20) as c:
             r = await c.post(
-                _FILES, json=body, params={"fields": "id"},
+                _FILES,
+                json=body,
+                params={"fields": "id"},
                 headers={"Authorization": f"Bearer {await self._token()}"},
             )
         if r.status_code >= 400:
@@ -84,7 +93,10 @@ class GoogleDriveStore:
         return r.json()["id"]
 
     async def apresign_put(
-        self, filename: str, content_type: str | None = None, size_hint: int | None = None,
+        self,
+        filename: str,
+        content_type: str | None = None,
+        size_hint: int | None = None,
     ) -> dict[str, Any]:
         ct = content_type or DOCX_MIME
         file_id = await self._create_placeholder(filename)
@@ -124,12 +136,16 @@ class GoogleDriveStore:
         if r.status_code >= 400:
             raise RuntimeError(f"Drive upload failed: {r.status_code} {r.text[:200]}")
 
-    async def aput_bytes(self, filename: str, data: bytes, content_type: str | None = None) -> StorageRef:
+    async def aput_bytes(
+        self, filename: str, data: bytes, content_type: str | None = None
+    ) -> StorageRef:
         file_id = await self._create_placeholder(filename)
         await self._upload_content(file_id, data, content_type)
         return StorageRef("gdrive", file_id, self.owner_team_laui)
 
-    async def aupdate_bytes(self, ref: StorageRef, data: bytes, content_type: str | None = None) -> None:
+    async def aupdate_bytes(
+        self, ref: StorageRef, data: bytes, content_type: str | None = None
+    ) -> None:
         await self._upload_content(ref.file_id, data, content_type)
 
     async def aget_bytes(self, ref: StorageRef) -> bytes:
@@ -141,7 +157,9 @@ class GoogleDriveStore:
             # case for a term sheet someone drafted in Google Docs, and it used to
             # fail here with an opaque 403.
             meta = await c.get(
-                f"{_FILES}/{ref.file_id}", params={"fields": "mimeType"}, headers=auth,
+                f"{_FILES}/{ref.file_id}",
+                params={"fields": "mimeType"},
+                headers=auth,
             )
             mime = (meta.json() or {}).get("mimeType", "") if meta.status_code < 400 else ""
             if mime.startswith("application/vnd.google-apps."):
@@ -153,11 +171,14 @@ class GoogleDriveStore:
                     )
                 r = await c.get(
                     f"{_FILES}/{ref.file_id}/export",
-                    params={"mimeType": export_to}, headers=auth,
+                    params={"mimeType": export_to},
+                    headers=auth,
                 )
             else:
                 r = await c.get(
-                    f"{_FILES}/{ref.file_id}", params={"alt": "media"}, headers=auth,
+                    f"{_FILES}/{ref.file_id}",
+                    params={"alt": "media"},
+                    headers=auth,
                 )
         if r.status_code >= 400:
             raise RuntimeError(f"Drive download failed: {r.status_code} {r.text[:200]}")
@@ -167,7 +188,8 @@ class GoogleDriveStore:
         try:
             async with httpx.AsyncClient(timeout=20) as c:
                 r = await c.get(
-                    f"{_FILES}/{ref.file_id}", params={"fields": "id,size,mimeType"},
+                    f"{_FILES}/{ref.file_id}",
+                    params={"fields": "id,size,mimeType"},
                     headers={"Authorization": f"Bearer {await self._token()}"},
                 )
             if r.status_code >= 400:

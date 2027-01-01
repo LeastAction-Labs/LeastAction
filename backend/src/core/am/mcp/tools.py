@@ -78,7 +78,9 @@ def register_am_tools(
         """
         if err := check_access("push_to_agent_thread"):
             return err
-        return await mcp_api("POST", "am/thread/push", json={"thread_laui": thread_laui, "prompt": prompt})
+        return await mcp_api(
+            "POST", "am/thread/push", json={"thread_laui": thread_laui, "prompt": prompt}
+        )
 
     @mcp.tool()
     async def cancel_agent_thread(thread_laui: str) -> dict:
@@ -152,7 +154,10 @@ def register_am_tools(
 
     @mcp.tool()
     async def search_wiki(
-        wiki_laui: str, query: str, top_k: int = 5, wiki_lauis: list[str] | None = None,
+        wiki_laui: str,
+        query: str,
+        top_k: int = 5,
+        wiki_lauis: list[str] | None = None,
     ) -> dict:
         """Semantic search over a doc_wiki — retrieve the most relevant chunks from
         a synced knowledge source (a Qdrant collection a VectorSync filled from S3).

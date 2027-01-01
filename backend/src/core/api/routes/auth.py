@@ -80,7 +80,7 @@ def _assert_signup_available(config: dict) -> None:
 async def signup_user(
     request: SignupRequest,
     admin_service: AdminService = Depends(get_admin_service),
-    user_repo: UserRepository = Depends(get_user_repository)
+    user_repo: UserRepository = Depends(get_user_repository),
 ):
     # Checked before the try so a refused signup is a plain 400, not logged as an error.
     _assert_signup_available(load_system_config())
@@ -95,7 +95,13 @@ async def signup_user(
         )
         return "user created"
     except Exception as e:
-        log_error("api", "auth_router", "signup", f"user={get_user_laui()} payload={{username={request.username}, password=***}}", e)
+        log_error(
+            "api",
+            "auth_router",
+            "signup",
+            f"user={get_user_laui()} payload={{username={request.username}, password=***}}",
+            e,
+        )
         raise e
 
 
@@ -142,7 +148,7 @@ async def login_user(
         response=response,
         key="session",
         value=encode_data(data=user.model_dump(by_alias=True, exclude=["license_laui"])),
-        age=30 * 24 * 60
+        age=30 * 24 * 60,
     )
     return response
 
@@ -170,7 +176,10 @@ async def auth(
         redirect_url = redirect_handler.get_backend_redirect_with_code_url(user.laui)
         response = RedirectResponse(url=redirect_url, status_code=303)
         set_cookie(
-            response=response, key="oauth_flow", value=encode_data(data=auth_request.model_dump()), age=5
+            response=response,
+            key="oauth_flow",
+            value=encode_data(data=auth_request.model_dump()),
+            age=5,
         )
         return response
 
@@ -183,7 +192,10 @@ async def auth(
     response = RedirectResponse(url=redirect_url, status_code=303)
 
     set_cookie(
-        response=response, key="oauth_flow", value=encode_data(data=auth_request.model_dump()), age=5
+        response=response,
+        key="oauth_flow",
+        value=encode_data(data=auth_request.model_dump()),
+        age=5,
     )
 
     return response
@@ -237,7 +249,7 @@ async def redirect_with_code(
                 redirect_uri=auth_request_instance.redirect_uri,
                 code=auth_request_instance.code,
                 state=auth_request_instance.state,
-                email=auth_request_instance.email
+                email=auth_request_instance.email,
             )
         )
         return RedirectResponse(url=redirect_url, status_code=303)
@@ -267,22 +279,27 @@ async def redirect_with_code(
                         redirect_uri=auth_request_instance.redirect_uri,
                         code=auth_request_instance.code,
                         state=auth_request_instance.state,
-                        email=auth_request_instance.email
+                        email=auth_request_instance.email,
                     )
                 )
                 response = RedirectResponse(url=redirect_url, status_code=303)
                 set_cookie(
-                    response=response, key="oauth_flow", value=encode_data(auth_request_instance.model_dump()), age=5
+                    response=response,
+                    key="oauth_flow",
+                    value=encode_data(auth_request_instance.model_dump()),
+                    age=5,
                 )
                 return response
             await asyncio.sleep(1)
 
         random_code = secrets.token_hex(6)
         await auth_code_dict.insert(key=random_code, value={"user_laui": user_laui})
-        await auth_code_dict.insert(key=user_laui, value={"code": random_code, "status": "pending" if totp_enabled else "done"})
+        await auth_code_dict.insert(
+            key=user_laui,
+            value={"code": random_code, "status": "pending" if totp_enabled else "done"},
+        )
 
         if totp_enabled:
-
             email_service.send_email(
                 email=Email(
                     to=user_email,
@@ -291,7 +308,9 @@ async def redirect_with_code(
                 )
             )
 
-            await auth_code_dict.insert_with_keep_ttl(key=user_laui, value={"code": random_code, "status": "done"})
+            await auth_code_dict.insert_with_keep_ttl(
+                key=user_laui, value={"code": random_code, "status": "done"}
+            )
 
         auth_request_instance.code = random_code if not totp_enabled else None
         auth_request_instance.email = user_email if totp_enabled else None
@@ -302,13 +321,16 @@ async def redirect_with_code(
                 redirect_uri=auth_request_instance.redirect_uri,
                 code=auth_request_instance.code,
                 state=auth_request_instance.state,
-                email=auth_request_instance.email
+                email=auth_request_instance.email,
             )
         )
 
         response = RedirectResponse(url=redirect_url, status_code=303)
         set_cookie(
-            response=response, key="oauth_flow", value=encode_data(auth_request_instance.model_dump()), age=5
+            response=response,
+            key="oauth_flow",
+            value=encode_data(auth_request_instance.model_dump()),
+            age=5,
         )
 
         return response
@@ -342,7 +364,9 @@ async def get_token(
     )
     try:
         session = await auth_service.create_session(token_request=request)
-        set_cookie(response=response, key="frontend_token", value=session.access_token, age=7 * 24 * 60)
+        set_cookie(
+            response=response, key="frontend_token", value=session.access_token, age=7 * 24 * 60
+        )
         delete_cookie(response=response, key="oauth_flow")
         return {"must_change_password": session.user.must_change_password}
     except Exception as e:
@@ -351,7 +375,9 @@ async def get_token(
 
 
 @auth_router.post("/logout")
-async def logout(response: Response, request: Request, auth_code_dict: AuthCodeDict = Depends(get_auth_code_dict)):
+async def logout(
+    response: Response, request: Request, auth_code_dict: AuthCodeDict = Depends(get_auth_code_dict)
+):
     log_info("api", "auth_router", "logout", f"user={get_user_laui()} payload={{}}")
     delete_cookie(response=response, key="frontend_token")
     delete_cookie(response=response, key="oauth_flow")

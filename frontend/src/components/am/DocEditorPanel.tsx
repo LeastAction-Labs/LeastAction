@@ -28,10 +28,10 @@ import {
   Typography,
 } from '@mui/material';
 
-import { listDocTemplates, recordReplyAttachments, type DocTemplate } from '@/services/am.service';
+import { type DocTemplate, listDocTemplates, recordReplyAttachments } from '@/services/am.service';
 import { runAction, searchCatalogItems } from '@/services/catalog.service';
 
-import { parseReplyContext, SCROLL_BRAND, type DocWikiCard } from './scrollFeedShared';
+import { type DocWikiCard, SCROLL_BRAND, parseReplyContext } from './scrollFeedShared';
 
 interface Props {
   open: boolean;
@@ -110,13 +110,17 @@ export default function DocEditorPanel({ open, onClose, card, onSent }: Props) {
         const action = (actRes?.items ?? [])
           .map(unwrap)
           .find((a: any) => String(a.name || '').includes(actionName));
-        const conn = (connRes?.items ?? [])
-          .map(unwrap)
-          .find((c: any) => String(c.item_type || '').includes('gmail')) ??
+        const conn =
           (connRes?.items ?? [])
             .map(unwrap)
-            .find((c: any) => String(c.name || '').toLowerCase().includes('gmail'));
-        if (!action?.laui) throw new Error(`Could not find the ${actionName} action in the catalog.`);
+            .find((c: any) => String(c.item_type || '').includes('gmail')) ??
+          (connRes?.items ?? []).map(unwrap).find((c: any) =>
+            String(c.name || '')
+              .toLowerCase()
+              .includes('gmail'),
+          );
+        if (!action?.laui)
+          throw new Error(`Could not find the ${actionName} action in the catalog.`);
         if (!conn?.laui) throw new Error('Could not find a Gmail connection in the catalog.');
 
         const documents = [
@@ -140,10 +144,17 @@ export default function DocEditorPanel({ open, onClose, card, onSent }: Props) {
         });
         // persist the attachment on the card so the email view can show a chip
         await recordReplyAttachments(String(card.laui), [
-          { filename, title: title || undefined, content, template_laui: templateLaui || undefined },
+          {
+            filename,
+            title: title || undefined,
+            content,
+            template_laui: templateLaui || undefined,
+          },
         ]).catch(() => undefined);
 
-        setDone(mode === 'send' ? 'Reply sent with the attached document.' : 'Draft saved in Gmail.');
+        setDone(
+          mode === 'send' ? 'Reply sent with the attached document.' : 'Draft saved in Gmail.',
+        );
         onSent?.();
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed.');

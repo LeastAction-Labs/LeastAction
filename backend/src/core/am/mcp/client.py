@@ -195,7 +195,10 @@ class AMMCPClient:
         extra["learning_mode"] = "suggest"
         proposal = {**args, "item_type": "skill", "extra_fields": extra}
         queued = await self._actions.open_pending(
-            self._token, self._action_ctx, "create_catalog_item", proposal,
+            self._token,
+            self._action_ctx,
+            "create_catalog_item",
+            proposal,
             note=f"New skill '{name}' for agent '{agent}'",
         )
         if not queued:
@@ -241,7 +244,8 @@ class AMMCPClient:
         if (
             self._actions is not None
             and is_external_tool(name)
-            and getattr(self._action_ctx, "automation_mode", "manual_confirmation") == "manual_confirmation"
+            and getattr(self._action_ctx, "automation_mode", "manual_confirmation")
+            == "manual_confirmation"
         ):
             return await self._queue_for_approval(name, args or {})
         action = None

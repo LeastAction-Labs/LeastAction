@@ -25,7 +25,7 @@ import {
   Typography,
 } from '@mui/material';
 
-import { ingestWikiFiles, type IngestMode } from '@/services/am.service';
+import { type IngestMode, ingestWikiFiles } from '@/services/am.service';
 import { searchCatalogItems } from '@/services/catalog.service';
 
 import TagsInput from './TagsInput';
@@ -72,7 +72,7 @@ export default function UploadDocsDialog({ open, onClose, onCreated }: Props) {
     setPasted('');
     setError('');
     setDone('');
-    (async () => {
+    void (async () => {
       try {
         // `connection.qdrant` specifically, not every `connection*`. Matching the
         // base type and then guessing by a /qdrant/i test over connection NAMES
@@ -101,8 +101,10 @@ export default function UploadDocsDialog({ open, onClose, onCreated }: Props) {
     setError('');
     setDone('');
     if (!name.trim()) return setError('Give the knowledge base a name.');
-    if (mode === 'full' && !connLaui) return setError('Full-text ingest needs a vector store (Qdrant connection).');
-    if (files.length === 0 && !pasted.trim()) return setError('Add at least one file or paste some text.');
+    if (mode === 'full' && !connLaui)
+      return setError('Full-text ingest needs a vector store (Qdrant connection).');
+    if (files.length === 0 && !pasted.trim())
+      return setError('Add at least one file or paste some text.');
     setBusy(true);
     try {
       const res = await ingestWikiFiles({
@@ -117,7 +119,9 @@ export default function UploadDocsDialog({ open, onClose, onCreated }: Props) {
       if (res.error) {
         setError(res.error);
       } else if (mode === 'metadata') {
-        setDone(`Filed "${name}" in Metadata — ${res.doc_count} doc(s), description only (no vectors).`);
+        setDone(
+          `Filed "${name}" in Metadata — ${res.doc_count} doc(s), description only (no vectors).`,
+        );
         onCreated?.(res.wiki_laui);
       } else {
         setDone(
@@ -140,8 +144,8 @@ export default function UploadDocsDialog({ open, onClose, onCreated }: Props) {
       </DialogTitle>
       <DialogContent>
         <Typography sx={{ fontSize: '0.8rem', color: 'var(--text-secondary)', mb: 2 }}>
-          Upload <b>.docx, .pdf, .md</b> or <b>.txt</b> — the text is extracted for you.
-          Choose how it's stored below; a knowledge doc_wiki is created, no task needed.
+          Upload <b>.docx, .pdf, .md</b> or <b>.txt</b> — the text is extracted for you. Choose how
+          it's stored below; a knowledge doc_wiki is created, no task needed.
         </Typography>
 
         {/* Storage mode: full vectors vs metadata-only */}
@@ -151,7 +155,14 @@ export default function UploadDocsDialog({ open, onClose, onCreated }: Props) {
           size="small"
           value={mode}
           onChange={(_, v) => v && setMode(v as IngestMode)}
-          sx={{ mb: 0.75, '& .MuiToggleButton-root.Mui-selected': { color: '#fff', bgcolor: 'var(--accent, #7c3aed)', '&:hover': { bgcolor: '#6d28d9' } } }}
+          sx={{
+            mb: 0.75,
+            '& .MuiToggleButton-root.Mui-selected': {
+              color: '#fff',
+              bgcolor: 'var(--accent, #7c3aed)',
+              '&:hover': { bgcolor: '#6d28d9' },
+            },
+          }}
         >
           <ToggleButton value="full" sx={{ textTransform: 'none', gap: 0.75 }}>
             <UploadFileOutlinedIcon sx={{ fontSize: 18 }} /> Knowledge (full)
@@ -186,7 +197,9 @@ export default function UploadDocsDialog({ open, onClose, onCreated }: Props) {
           helperText={`Lands in this team's ${mode === 'full' ? 'Knowledge' : 'Metadata'} folder`}
         >
           {teams.map((t) => (
-            <MenuItem key={t.laui} value={t.laui}>{t.name}</MenuItem>
+            <MenuItem key={t.laui} value={t.laui}>
+              {t.name}
+            </MenuItem>
           ))}
         </TextField>
 
@@ -217,7 +230,12 @@ export default function UploadDocsDialog({ open, onClose, onCreated }: Props) {
           </TextField>
         )}
 
-        <Button component="label" variant="outlined" startIcon={<UploadFileOutlinedIcon />} sx={{ textTransform: 'none', mb: 1 }}>
+        <Button
+          component="label"
+          variant="outlined"
+          startIcon={<UploadFileOutlinedIcon />}
+          sx={{ textTransform: 'none', mb: 1 }}
+        >
           Choose files
           <input
             type="file"
@@ -230,7 +248,12 @@ export default function UploadDocsDialog({ open, onClose, onCreated }: Props) {
         {files.length > 0 && (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 1.5 }}>
             {files.map((f) => (
-              <Chip key={f.name} label={f.name} size="small" onDelete={() => setFiles((fs) => fs.filter((x) => x !== f))} />
+              <Chip
+                key={f.name}
+                label={f.name}
+                size="small"
+                onDelete={() => setFiles((fs) => fs.filter((x) => x !== f))}
+              />
             ))}
           </Box>
         )}
@@ -264,7 +287,13 @@ export default function UploadDocsDialog({ open, onClose, onCreated }: Props) {
           startIcon={busy ? <CircularProgress size={14} /> : undefined}
           sx={{ textTransform: 'none' }}
         >
-          {busy ? (mode === 'full' ? 'Vectorizing…' : 'Filing…') : mode === 'full' ? 'Upload & vectorize' : 'Upload as metadata'}
+          {busy
+            ? mode === 'full'
+              ? 'Vectorizing…'
+              : 'Filing…'
+            : mode === 'full'
+              ? 'Upload & vectorize'
+              : 'Upload as metadata'}
         </Button>
       </DialogActions>
     </Dialog>

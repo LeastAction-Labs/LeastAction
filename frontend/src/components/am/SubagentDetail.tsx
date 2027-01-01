@@ -22,7 +22,13 @@ export function ToolCallRow({ call, result }: { call: TranscriptTurn; result?: T
   const args = call.meta?.args;
   const resultText = result?.meta?.result ?? result?.content;
   return (
-    <Box sx={{ borderRadius: 1, bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.04))', overflow: 'hidden' }}>
+    <Box
+      sx={{
+        borderRadius: 1,
+        bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.04))',
+        overflow: 'hidden',
+      }}
+    >
       <Box
         onClick={() => result && setOpen((o) => !o)}
         sx={{
@@ -34,7 +40,13 @@ export function ToolCallRow({ call, result }: { call: TranscriptTurn; result?: T
         }}
       >
         <Typography
-          sx={{ flex: 1, fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-primary)' }}
+          sx={{
+            flex: 1,
+            fontFamily: 'var(--font-mono)',
+            fontSize: '0.72rem',
+            fontWeight: 600,
+            color: 'var(--text-primary)',
+          }}
         >
           {call.meta?.tool ?? call.content}
         </Typography>
@@ -200,7 +212,10 @@ function DelegationView({
             letterSpacing: '0.05em',
             mt: index === 0 ? 0 : 1,
             pt: index === 0 ? 0 : 1,
-            borderTop: index === 0 ? 'none' : '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
+            borderTop:
+              index === 0
+                ? 'none'
+                : '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
           }}
         >
           Delegation {index + 1} of {total}
@@ -216,27 +231,41 @@ function DelegationView({
             border: '1px solid var(--border-color, rgba(124,58,237,0.18))',
           }}
         >
-          <Typography sx={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary)', mb: 0.25 }}>
+          <Typography
+            sx={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary)', mb: 0.25 }}
+          >
             ASKED TO
           </Typography>
-          <Typography sx={{ fontSize: '0.78rem', color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}>
+          <Typography
+            sx={{ fontSize: '0.78rem', color: 'var(--text-primary)', whiteSpace: 'pre-wrap' }}
+          >
             {block.start.meta.description}
           </Typography>
         </Box>
       )}
 
-      <Typography sx={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary)' }}>ACTIVITY</Typography>
+      <Typography sx={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+        ACTIVITY
+      </Typography>
       {rows.length === 0 && (
-        <Typography sx={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>No tool activity yet.</Typography>
+        <Typography sx={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+          No tool activity yet.
+        </Typography>
       )}
       {rows.map((r) => (
-        <ToolCallRow key={`${r.call.thread_laui}-${r.call.turn_index}`} call={r.call} result={r.result} />
+        <ToolCallRow
+          key={`${r.call.thread_laui}-${r.call.turn_index}`}
+          call={r.call}
+          result={r.result}
+        />
       ))}
 
       {!end && live && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.25, px: 0.25 }}>
           <CircularProgress size={12} thickness={6} sx={{ color: '#2563eb' }} />
-          <Typography sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+          <Typography
+            sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}
+          >
             working…
           </Typography>
         </Box>
@@ -252,7 +281,9 @@ function DelegationView({
             bgcolor: 'rgba(22,163,74,0.05)',
           }}
         >
-          <Typography sx={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary)', mb: 0.25 }}>
+          <Typography
+            sx={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary)', mb: 0.25 }}
+          >
             REPORTED BACK
           </Typography>
           <Box
@@ -290,9 +321,15 @@ export default function SubagentDetail({ name, turns, running }: Props) {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
         <SmartToyOutlinedIcon sx={{ fontSize: 18, color: 'var(--accent, #7c3aed)' }} />
-        <Typography sx={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>{name}</Typography>
+        <Typography sx={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+          {name}
+        </Typography>
         {latestDone ? (
-          <Chip label="done" size="small" sx={{ height: 18, fontSize: '0.62rem', color: '#fff', bgcolor: '#16a34a' }} />
+          <Chip
+            label="done"
+            size="small"
+            sx={{ height: 18, fontSize: '0.62rem', color: '#fff', bgcolor: '#16a34a' }}
+          />
         ) : running ? (
           <Chip
             label="working…"
@@ -303,7 +340,9 @@ export default function SubagentDetail({ name, turns, running }: Props) {
       </Box>
 
       {blocks.length === 0 && (
-        <Typography sx={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>No activity yet.</Typography>
+        <Typography sx={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+          No activity yet.
+        </Typography>
       )}
       {blocks.map((b, i) => (
         <DelegationView

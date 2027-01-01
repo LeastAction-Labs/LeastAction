@@ -12,7 +12,7 @@ import HighlightOffIcon from '@mui/icons-material/HighlightOff';
 import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline';
 import { Box, Button, TextField, Typography } from '@mui/material';
 
-import { runAgentTask, type PendingApproval } from '@/services/am.service';
+import { type PendingApproval, runAgentTask } from '@/services/am.service';
 
 interface Props {
   agentTaskLaui: string;
@@ -69,7 +69,9 @@ export default function ApprovalPrompt({ agentTaskLaui, threadId, actions, onRes
             {a.tool}
           </Typography>
           {a.description && (
-            <Typography sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>
+            <Typography
+              sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}
+            >
               {a.description}
             </Typography>
           )}

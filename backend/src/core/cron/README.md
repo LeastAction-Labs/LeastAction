@@ -205,26 +205,23 @@ async def _handle_scheduler_error(error_message: str) -> None
 #### CronStatus Enum
 ```python
 class CronStatus(str, Enum):
-    STARTED = "STARTED"      # Initial state, executor starting up
-    RUNNING = "RUNNING"      # Active and polling tasks
-    STOP = "STOP"            # Stop signal sent (transition state)
-    STOPPED = "STOPPED"      # Executor has stopped
-    ERROR = "ERROR"          # Fatal error occurred
+    STARTED = "STARTED"  # Initial state, executor starting up
+    RUNNING = "RUNNING"  # Active and polling tasks
+    STOP = "STOP"  # Stop signal sent (transition state)
+    STOPPED = "STOPPED"  # Executor has stopped
+    ERROR = "ERROR"  # Fatal error occurred
 ```
 
 #### CronAction Enum
 ```python
 class CronAction(str, Enum):
-    START = "START"          # Request to start cron
-    STOP = "STOP"            # Request to stop cron
+    START = "START"  # Request to start cron
+    STOP = "STOP"  # Request to stop cron
 ```
 
 #### CronManageRequest
 ```python
-{
-    "project_laui": "ObjectId as string",
-    "action": "START" | "STOP"
-}
+{"project_laui": "ObjectId as string", "action": "START" | "STOP"}
 ```
 
 #### CronManageResponse
@@ -233,7 +230,7 @@ class CronAction(str, Enum):
     "success": true,
     "message": "Descriptive message",
     "project_laui": "project_laui_string",
-    "action": "START" | "STOP"
+    "action": "START" | "STOP",
 }
 ```
 
@@ -655,6 +652,7 @@ async def check_cron_health(project_laui):
 ```python
 from datetime import datetime, timezone, timedelta
 
+
 def get_heartbeat_status(project):
     """Analyze heartbeat health"""
     metadata = project.get("folder_metadata", {})
@@ -672,7 +670,7 @@ def get_heartbeat_status(project):
     return {
         "last_heartbeat": heartbeat_str,
         "age_seconds": age_seconds,
-        "status": "alive" if age_seconds < 15 else "stale"
+        "status": "alive" if age_seconds < 15 else "stale",
     }
 ```
 
@@ -1003,6 +1001,7 @@ Implement exponential backoff for metadata update failures.
 import pytest
 from src.core.cron.cron_manager import CronManager
 
+
 @pytest.mark.asyncio
 async def test_start_cron_success(cron_manager, project_laui):
     """Test successful cron startup"""
@@ -1012,6 +1011,7 @@ async def test_start_cron_success(cron_manager, project_laui):
     # Verify metadata updated
     project = await cron_manager.catalog_service.find_item(project_laui)
     assert project.folder_metadata["cron_status"] == "STARTED"
+
 
 @pytest.mark.asyncio
 async def test_start_cron_already_running(cron_manager, project_laui):

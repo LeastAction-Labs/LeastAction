@@ -36,7 +36,9 @@ async def run_agent_turn(
     lg_checkpointer: BaseCheckpointSaver,
 ) -> dict:
     """Loads the agent_task item once and routes to the matching engine."""
-    item = await api_client.get_item(ctx.user_access_token, str(ctx.agent_task_laui), ctx.session_id)
+    item = await api_client.get_item(
+        ctx.user_access_token, str(ctx.agent_task_laui), ctx.session_id
+    )
     if uses_deep_engine(item):
         engine = DeepAgentEngine(
             api_client=api_client,

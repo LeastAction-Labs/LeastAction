@@ -40,20 +40,19 @@ import {
   Typography,
 } from '@mui/material';
 
-import { AppBrand, HEADER_SX, HeaderActions } from '@/components/ui/AppHeader';
-import { createAgentTask, listThreads, type ThreadSummary } from '@/services/am.service';
-import { searchCatalogItems } from '@/services/catalog.service';
-
-import AgentChatTabs from '@/components/am/AgentChatTabs';
 import AgentActions, { AgentActionsSidebar } from '@/components/am/AgentActions';
-import { STATE_COLOR, type ChatStarter } from '@/components/am/AgentChatSurface';
+import { type ChatStarter, STATE_COLOR } from '@/components/am/AgentChatSurface';
+import AgentChatTabs from '@/components/am/AgentChatTabs';
+import ConnectToolDialog from '@/components/am/ConnectToolDialog';
 import Mailbox from '@/components/am/Mailbox';
 import MemoryPanel from '@/components/am/MemoryPanel';
-import { SCROLL_BRAND } from '@/components/am/scrollFeedShared';
 import SkillsPanel from '@/components/am/SkillsPanel';
-import ConnectToolDialog from '@/components/am/ConnectToolDialog';
 import UploadDocsDialog from '@/components/am/UploadDocsDialog';
+import { SCROLL_BRAND } from '@/components/am/scrollFeedShared';
 import { QuickSearch } from '@/components/ui';
+import { AppBrand, HEADER_SX, HeaderActions } from '@/components/ui/AppHeader';
+import { type ThreadSummary, createAgentTask, listThreads } from '@/services/am.service';
+import { searchCatalogItems } from '@/services/catalog.service';
 
 export interface AgentItem {
   laui: string;
@@ -129,12 +128,7 @@ interface Props {
   // Mailbox view to that agent's team — one selection across views.
   onPickAgent?: (laui: string | undefined, teamLaui: string | undefined) => void;
   onViewChange?: (view: AgentView) => void;
-  onScrollNav?: (partial: {
-    team?: string;
-    folder?: string;
-    card?: string;
-    tab?: string;
-  }) => void;
+  onScrollNav?: (partial: { team?: string; folder?: string; card?: string; tab?: string }) => void;
 }
 
 /**
@@ -142,239 +136,235 @@ interface Props {
  * name, description, skill_laui, skill_lauis, provider.
  */
 function CreateAgentDialog({
-   open,
-   onClose,
-   team,
- }: {
-   open: boolean;
-   onClose: () => void;
-   team?: string;
- }) {
-   const [name, setName] = useState('');
-   const [description, setDescription] = useState('');
-   const [skillLaui, setSkillLaui] = useState('');
-   const [selectedSkills, setSelectedSkills] = useState<Array<{ laui: string; name?: string }>>([]);
-   const [provider, setProvider] = useState('anthropic');
-   const [access, setAccess] = useState<'team' | 'personal'>('team');
-   const [individual, setIndividual] = useState(false);
-   const [submitting, setSubmitting] = useState(false);
-   const [teamLaui, setTeamLaui] = useState<string | undefined>(team);
-   const [limitSkillToTeam, setLimitSkillToTeam] = useState(true);
+  open,
+  onClose,
+  team,
+}: {
+  open: boolean;
+  onClose: () => void;
+  team?: string;
+}) {
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [skillLaui, setSkillLaui] = useState('');
+  const [selectedSkills, setSelectedSkills] = useState<Array<{ laui: string; name?: string }>>([]);
+  const [provider, setProvider] = useState('anthropic');
+  const [access, setAccess] = useState<'team' | 'personal'>('team');
+  const [individual, setIndividual] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [teamLaui, setTeamLaui] = useState<string | undefined>(team);
+  const [limitSkillToTeam, setLimitSkillToTeam] = useState(true);
 
-   // Sync prop changes to state
-   useEffect(() => {
-     setTeamLaui(team);
-   }, [team]);
+  // Sync prop changes to state
+  useEffect(() => {
+    setTeamLaui(team);
+  }, [team]);
 
-   const handlePrimarySkillSelect = (item: any) => {
-     if (item?.laui) {
-       setSkillLaui(item.laui);
-     }
-   };
+  const handlePrimarySkillSelect = (item: any) => {
+    if (item?.laui) {
+      setSkillLaui(item.laui);
+    }
+  };
 
-   const handleAddAdditionalSkill = (item: any) => {
-     if (item?.laui && !selectedSkills.some((s) => s.laui === item.laui)) {
-       setSelectedSkills((prev) => [...prev, { laui: item.laui, name: item.name || item.laui }]);
-     }
-   };
+  const handleAddAdditionalSkill = (item: any) => {
+    if (item?.laui && !selectedSkills.some((s) => s.laui === item.laui)) {
+      setSelectedSkills((prev) => [...prev, { laui: item.laui, name: item.name || item.laui }]);
+    }
+  };
 
-   const handleRemoveSkill = (lauiToRemove: string) => {
-     setSelectedSkills((prev) => prev.filter((s) => s.laui !== lauiToRemove));
-   };
+  const handleRemoveSkill = (lauiToRemove: string) => {
+    setSelectedSkills((prev) => prev.filter((s) => s.laui !== lauiToRemove));
+  };
 
-   const handleAccessChange = (newAccess: 'team' | 'personal') => {
-     setAccess(newAccess);
-     setIndividual(newAccess === 'personal');
-   };
+  const handleAccessChange = (newAccess: 'team' | 'personal') => {
+    setAccess(newAccess);
+    setIndividual(newAccess === 'personal');
+  };
 
-   const handleTeamSelect = (item: any) => {
-     if (item?.laui) {
-       setTeamLaui(item.laui);
-     }
-   };
+  const handleTeamSelect = (item: any) => {
+    if (item?.laui) {
+      setTeamLaui(item.laui);
+    }
+  };
 
-   const resetForm = () => {
-     setName('');
-     setDescription('');
-     setSkillLaui('');
-     setSelectedSkills([]);
-     setProvider('');
-     setAccess('team');
-     setIndividual(false);
-     setTeamLaui(team);
-     setLimitSkillToTeam(true);
-   };
+  const resetForm = () => {
+    setName('');
+    setDescription('');
+    setSkillLaui('');
+    setSelectedSkills([]);
+    setProvider('');
+    setAccess('team');
+    setIndividual(false);
+    setTeamLaui(team);
+    setLimitSkillToTeam(true);
+  };
 
-   const handleClose = () => {
-     resetForm();
-     onClose();
-   };
+  const handleClose = () => {
+    resetForm();
+    onClose();
+  };
 
-   const handleSubmit = async (e: React.FormEvent) => {
-     e.preventDefault();
-     if (!name.trim() || !skillLaui.trim() || !teamLaui?.trim()) return;
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !skillLaui.trim() || !teamLaui?.trim()) return;
 
-     setSubmitting(true);
-     try {
-       const skill_lauis = selectedSkills.map((s) => s.laui);
+    setSubmitting(true);
+    try {
+      const skill_lauis = selectedSkills.map((s) => s.laui);
 
-       await createAgentTask({
-         name: name.trim(),
-         description: description.trim(),
-         skill_laui: skillLaui.trim(),
-         skill_lauis,
-         provider: provider.trim(),
-         individual,
-         team_laui: teamLaui.trim(),
-       });
-       handleClose();
-     } catch (err) {
-       console.error('Failed to create agent:', err);
-     } finally {
-       setSubmitting(false);
-     }
-   };
+      await createAgentTask({
+        name: name.trim(),
+        description: description.trim(),
+        skill_laui: skillLaui.trim(),
+        skill_lauis,
+        provider: provider.trim(),
+        individual,
+        team_laui: teamLaui.trim(),
+      });
+      handleClose();
+    } catch (err) {
+      console.error('Failed to create agent:', err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-   // Dynamically compute search filters based on toggle state
-   const skillFilters = {
-     item_type: 'skill',
-     ...(limitSkillToTeam && teamLaui ? { parent_laui: teamLaui } : {}),
-   };
+  // Dynamically compute search filters based on toggle state
+  const skillFilters = {
+    item_type: 'skill',
+    ...(limitSkillToTeam && teamLaui ? { parent_laui: teamLaui } : {}),
+  };
 
-   const isSubmitDisabled = submitting || !name.trim() || !skillLaui.trim() || !teamLaui?.trim();
+  const isSubmitDisabled = submitting || !name.trim() || !skillLaui.trim() || !teamLaui?.trim();
 
-   return (
-     <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-       <form onSubmit={handleSubmit}>
-         <DialogTitle sx={{ fontWeight: 700, fontSize: '1.1rem' }}>
-           Create New Agent Task
-         </DialogTitle>
-         <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-           <TextField
-             label="Agent Name"
-             placeholder="e.g. Legal Analysis Agent"
-             value={name}
-             onChange={(e) => setName(e.target.value)}
-             required
-             fullWidth
-             size="small"
-           />
+  return (
+    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
+      <form onSubmit={(e) => void handleSubmit(e)}>
+        <DialogTitle sx={{ fontWeight: 700, fontSize: '1.1rem' }}>
+          Create New Agent Task
+        </DialogTitle>
+        <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <TextField
+            label="Agent Name"
+            placeholder="e.g. Legal Analysis Agent"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            fullWidth
+            size="small"
+          />
 
-           <TextField
-             label="Description"
-             placeholder="Describe the responsibilities of this agent..."
-             value={description}
-             onChange={(e) => setDescription(e.target.value)}
-             multiline
-             rows={3}
-             fullWidth
-             size="small"
-           />
+          <TextField
+            label="Description"
+            placeholder="Describe the responsibilities of this agent..."
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            multiline
+            rows={3}
+            fullWidth
+            size="small"
+          />
 
-           <FormControl fullWidth size="small">
-             <InputLabel id="access-label">Access Scope</InputLabel>
-             <Select
-               labelId="access-label"
-               label="Access Scope"
-               value={access}
-               onChange={(e) => handleAccessChange(e.target.value as 'team' | 'personal')}
-             >
-               <MenuItem value="team">Team (Shared)</MenuItem>
-               <MenuItem value="personal">Personal (Private)</MenuItem>
-             </Select>
-           </FormControl>
+          <FormControl fullWidth size="small">
+            <InputLabel id="access-label">Access Scope</InputLabel>
+            <Select
+              labelId="access-label"
+              label="Access Scope"
+              value={access}
+              onChange={(e) => handleAccessChange(e.target.value)}
+            >
+              <MenuItem value="team">Team (Shared)</MenuItem>
+              <MenuItem value="personal">Personal (Private)</MenuItem>
+            </Select>
+          </FormControl>
 
-           <QuickSearch
-             label="Team"
-             placeholder="Search for team..."
-             filters={{ item_type: 'folder.agent_team' }}
-             onSelect={handleTeamSelect}
-             value={teamLaui}
-           />
+          <QuickSearch
+            label="Team"
+            placeholder="Search for team..."
+            filters={{ item_type: 'folder.agent_team' }}
+            onSelect={handleTeamSelect}
+            value={teamLaui}
+          />
 
-           <FormControlLabel
-             control={
-               <Switch
-                 checked={limitSkillToTeam}
-                 onChange={(e) => setLimitSkillToTeam(e.target.checked)}
-                 size="small"
-                 disabled={!teamLaui}
-               />
-             }
-             label={
-               <Typography sx={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                 Limit skill search to selected team
-               </Typography>
-             }
-           />
+          <FormControlLabel
+            control={
+              <Switch
+                checked={limitSkillToTeam}
+                onChange={(e) => setLimitSkillToTeam(e.target.checked)}
+                size="small"
+                disabled={!teamLaui}
+              />
+            }
+            label={
+              <Typography sx={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                Limit skill search to selected team
+              </Typography>
+            }
+          />
 
-           <QuickSearch
-             label="Primary Skill"
-             placeholder={
-               limitSkillToTeam && teamLaui
-                 ? 'Search skills in selected team...'
-                 : 'Search all skills...'
-             }
-             filters={skillFilters}
-             onSelect={handlePrimarySkillSelect}
-             value={skillLaui}
-           />
+          <QuickSearch
+            label="Primary Skill"
+            placeholder={
+              limitSkillToTeam && teamLaui
+                ? 'Search skills in selected team...'
+                : 'Search all skills...'
+            }
+            filters={skillFilters}
+            onSelect={handlePrimarySkillSelect}
+            value={skillLaui}
+          />
 
-           <Box>
-             <QuickSearch
-               label="Add Additional Skills"
-               placeholder={
-                 limitSkillToTeam && teamLaui
-                   ? 'Search skills in selected team...'
-                   : 'Search all skills...'
-               }
-               filters={skillFilters}
-               onSelect={handleAddAdditionalSkill}
-             />
-             {selectedSkills.length > 0 && (
-               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.5 }}>
-                 {selectedSkills.map((skill) => (
-                   <Chip
-                     key={skill.laui}
-                     label={skill.name || skill.laui}
-                     onDelete={() => handleRemoveSkill(skill.laui)}
-                     size="small"
-                     variant="outlined"
-                   />
-                 ))}
-               </Box>
-             )}
-           </Box>
+          <Box>
+            <QuickSearch
+              label="Add Additional Skills"
+              placeholder={
+                limitSkillToTeam && teamLaui
+                  ? 'Search skills in selected team...'
+                  : 'Search all skills...'
+              }
+              filters={skillFilters}
+              onSelect={handleAddAdditionalSkill}
+            />
+            {selectedSkills.length > 0 && (
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.5 }}>
+                {selectedSkills.map((skill) => (
+                  <Chip
+                    key={skill.laui}
+                    label={skill.name || skill.laui}
+                    onDelete={() => handleRemoveSkill(skill.laui)}
+                    size="small"
+                    variant="outlined"
+                  />
+                ))}
+              </Box>
+            )}
+          </Box>
 
-           <FormControl fullWidth size="small">
-             <InputLabel id="provider-label">Provider</InputLabel>
-             <Select
-               labelId="provider-label"
-               label="Provider"
-               value={provider}
-               onChange={(e) => setProvider(e.target.value)}
-               defaultValue='anthropic'
-             >
-               <MenuItem value="anthropic">Anthropic</MenuItem>
-             </Select>
-           </FormControl>
-         </DialogContent>
-         <DialogActions sx={{ px: 3, py: 2 }}>
-           <Button onClick={handleClose} disabled={submitting} color="inherit">
-             Cancel
-           </Button>
-           <Button
-             type="submit"
-             variant="contained"
-             disabled={isSubmitDisabled}
-           >
-             {submitting ? <CircularProgress size={20} color="inherit" /> : 'Create Agent'}
-           </Button>
-         </DialogActions>
-       </form>
-     </Dialog>
-   );
- }
+          <FormControl fullWidth size="small">
+            <InputLabel id="provider-label">Provider</InputLabel>
+            <Select
+              labelId="provider-label"
+              label="Provider"
+              value={provider}
+              onChange={(e) => setProvider(e.target.value)}
+              defaultValue="anthropic"
+            >
+              <MenuItem value="anthropic">Anthropic</MenuItem>
+            </Select>
+          </FormControl>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button onClick={handleClose} disabled={submitting} color="inherit">
+            Cancel
+          </Button>
+          <Button type="submit" variant="contained" disabled={isSubmitDisabled}>
+            {submitting ? <CircularProgress size={20} color="inherit" /> : 'Create Agent'}
+          </Button>
+        </DialogActions>
+      </form>
+    </Dialog>
+  );
+}
 
 /**
  * AgentExplorer — the AM business-user surface (sibling of ReportExplorer).
@@ -526,7 +516,9 @@ export default function AgentExplorer({
         {/* Shared team picker — same dropdown across Config / Inbox / Document.
             Teams only (agents can be hundreds); pick the agent in the Config
             sidebar. Switching team clears the selected agent. */}
-        <Typography sx={{ ml: 0.5, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>/</Typography>
+        <Typography sx={{ ml: 0.5, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+          /
+        </Typography>
         <Select
           value={team ?? ''}
           onChange={(e) => {
@@ -550,7 +542,9 @@ export default function AgentExplorer({
             '& .MuiSelect-select': { py: 0.25 },
           }}
         >
-          <MenuItem value="" sx={{ fontSize: '0.82rem' }}>All teams</MenuItem>
+          <MenuItem value="" sx={{ fontSize: '0.82rem' }}>
+            All teams
+          </MenuItem>
           {teams.map((t) => (
             <MenuItem key={t.laui} value={t.laui} sx={{ fontSize: '0.82rem' }}>
               {t.name}
@@ -613,7 +607,10 @@ export default function AgentExplorer({
             },
           }}
         >
-          <ToggleButton value="mailbox" sx={{ textTransform: 'none', px: 1.25, py: 0.25, gap: 0.5 }}>
+          <ToggleButton
+            value="mailbox"
+            sx={{ textTransform: 'none', px: 1.25, py: 0.25, gap: 0.5 }}
+          >
             <ViewDayOutlinedIcon sx={{ fontSize: 16 }} /> Mailbox
           </ToggleButton>
           <ToggleButton value="config" sx={{ textTransform: 'none', px: 1.25, py: 0.25, gap: 0.5 }}>
@@ -670,210 +667,228 @@ export default function AgentExplorer({
           }
         />
       ) : (
-      <Box sx={{ flex: 1, display: 'flex', minHeight: 0 }}>
-        {/* Sidebar — matches the Inbox left column. Collapsed, it keeps only the
+        <Box sx={{ flex: 1, display: 'flex', minHeight: 0 }}>
+          {/* Sidebar — matches the Inbox left column. Collapsed, it keeps only the
             strip carrying its own re-open chevron. */}
-        <Box
-          sx={{
-            width: sidebarOpen ? 320 : 34,
-            flexShrink: 0,
-            borderRight: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
-            bgcolor: 'var(--bg-secondary, #fafafa)',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            transition: 'width 160ms ease',
-          }}
-        >
           <Box
             sx={{
-              display: 'flex',
-              justifyContent: sidebarOpen ? 'flex-end' : 'center',
-              px: sidebarOpen ? 0.5 : 0,
-              pt: 0.5,
+              width: sidebarOpen ? 320 : 34,
               flexShrink: 0,
+              borderRight: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
+              bgcolor: 'var(--bg-secondary, #fafafa)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              transition: 'width 160ms ease',
             }}
           >
-            <IconButton
-              size="small"
-              onClick={() => setSidebarOpen((o) => !o)}
-              title={sidebarOpen ? 'Collapse agents' : 'Expand agents'}
-              aria-label={sidebarOpen ? 'Collapse agents' : 'Expand agents'}
-              sx={{ color: 'var(--text-secondary)' }}
-            >
-              {sidebarOpen ? (
-                <ChevronLeftIcon sx={{ fontSize: 18 }} />
-              ) : (
-                <ChevronRightIcon sx={{ fontSize: 18 }} />
-              )}
-            </IconButton>
-          </Box>
-          {sidebarOpen && (
-          <>
-          {/* Create new agent task button */}
-          <Box sx={{ p: 1.5, borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))' }}>
-            <Button
-              fullWidth
-              variant="outlined"
-              size="small"
-              startIcon={<AddIcon sx={{ fontSize: 16 }} />}
-              onClick={() => setCreateAgentOpen(true)}
-              sx={{
-                color: SCROLL_BRAND,
-                borderColor: SCROLL_BRAND,
-                textTransform: 'none',
-                fontWeight: 600,
-                fontSize: '0.82rem',
-                '&:hover': {
-                  borderColor: SCROLL_BRAND,
-                  bgcolor: 'rgba(235, 94, 62, 0.04)',
-                },
-              }}
-            >
-              Create new agent
-            </Button>
-          </Box>
-
-          <Box sx={{ flex: 1, overflow: 'auto', py: 1 }}>
-          {loading ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
-              <CircularProgress size={20} />
-            </Box>
-          ) : error ? (
-            <Typography sx={{ px: 2, py: 1, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              {error}
-            </Typography>
-          ) : sidebarGroups.length === 0 ? (
-            <Typography sx={{ px: 2, py: 1, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              No agents yet. Create an agent_task in the dev view.
-            </Typography>
-          ) : (
-            sidebarGroups.map((g) => (
-              <Box key={g.team?.laui ?? 'orphans'} sx={{ mb: 1.5 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 2, py: 0.75 }}>
-                  <GroupsOutlinedIcon sx={{ fontSize: 14, color: 'var(--text-secondary)' }} />
-                  <Typography
-                    sx={{
-                      fontSize: '0.7rem',
-                      fontWeight: 700,
-                      color: 'var(--text-secondary)',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
-                    }}
-                  >
-                    {g.team?.name ?? 'Agents'}
-                  </Typography>
-                </Box>
-                {g.agents.map((a) => {
-                  const active = a.laui === agentTaskLaui;
-                  return (
-                    <Box key={a.laui}>
-                      <Box
-                        onClick={() => pickAgent(a.laui)}
-                        sx={{
-                          px: 1.75,
-                          py: 0.9,
-                          cursor: 'pointer',
-                          borderLeft: active ? `3px solid ${SCROLL_BRAND}` : '3px solid transparent',
-                          bgcolor: active ? 'var(--bg-selected)' : 'transparent',
-                          '&:hover': { bgcolor: active ? 'var(--bg-selected)' : 'var(--bg-tertiary)' },
-                        }}
-                      >
-                        <Typography
-                          sx={{
-                            fontSize: '0.85rem',
-                            fontWeight: active ? 700 : 500,
-                            color: 'var(--text-primary)',
-                          }}
-                        >
-                          {a.name}
-                        </Typography>
-                      </Box>
-                      {/* This agent's own chats, nested directly beneath it —
-                          where you look to resume a matter. */}
-                      {active && (
-                        <AgentSessions
-                          agentTaskLaui={a.laui}
-                          activeThreadId={threadId}
-                          onPick={(tid) => onSelect(a.laui, tid)}
-                          onNew={() => {
-                            onSelect(a.laui, undefined);
-                            setNewChatSignal((n) => n + 1);
-                          }}
-                        />
-                      )}
-                    </Box>
-                  );
-                })}
-              </Box>
-            ))
-          )}
-          </Box>
-          <AgentActionsSidebar
-            agents={agents}
-            selectedAgentLaui={agentTaskLaui}
-            onOpen={() => onViewChange?.('actions')}
-          />
-          </>
-          )}
-        </Box>
-
-        {/* Main pane */}
-        <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          {selected && renderMain?.(selected) ? (
-            renderMain(selected)
-          ) : selected ? (
-            <AgentChatTabs
-              key={selected.laui}
-              agentTaskLaui={selected.laui}
-              agentName={selected.name}
-              initialThreadId={agentTaskLaui === selected.laui ? threadId : undefined}
-              onActiveThread={(t) => onSelect(selected.laui, t)}
-              newChatSignal={newChatSignal}
-              starter={starterFor?.(selected)}
-              attachments={attachments}
-              teamLaui={selected.parent_laui}
-            />
-          ) : (
-            <HomeView groups={groups} loading={loading} onSelect={pickAgent} />
-          )}
-        </Box>
-
-        {/* Right rail — read-only view of what the agent is working with. Only
-            once an agent is picked; the landing page stays a calm two-pane. Its
-            chevron lives on a strip that stays put whether the rail is open or
-            folded away. */}
-        {selected && rail && (
-          <>
             <Box
               sx={{
-                width: 30,
-                flexShrink: 0,
-                borderLeft: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
-                bgcolor: 'var(--bg-secondary, #fafafa)',
                 display: 'flex',
-                justifyContent: 'center',
+                justifyContent: sidebarOpen ? 'flex-end' : 'center',
+                px: sidebarOpen ? 0.5 : 0,
                 pt: 0.5,
+                flexShrink: 0,
               }}
             >
               <IconButton
                 size="small"
-                onClick={() => setRailOpen((o) => !o)}
-                title={railOpen ? 'Collapse panel' : 'Expand panel'}
-                aria-label={railOpen ? 'Collapse panel' : 'Expand panel'}
+                onClick={() => setSidebarOpen((o) => !o)}
+                title={sidebarOpen ? 'Collapse agents' : 'Expand agents'}
+                aria-label={sidebarOpen ? 'Collapse agents' : 'Expand agents'}
                 sx={{ color: 'var(--text-secondary)' }}
               >
-                {railOpen ? (
-                  <ChevronRightIcon sx={{ fontSize: 18 }} />
-                ) : (
+                {sidebarOpen ? (
                   <ChevronLeftIcon sx={{ fontSize: 18 }} />
+                ) : (
+                  <ChevronRightIcon sx={{ fontSize: 18 }} />
                 )}
               </IconButton>
             </Box>
-            {railOpen && rail}
-          </>
-        )}
-      </Box>
+            {sidebarOpen && (
+              <>
+                {/* Create new agent task button */}
+                <Box
+                  sx={{
+                    p: 1.5,
+                    borderBottom:
+                      '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
+                  }}
+                >
+                  <Button
+                    fullWidth
+                    variant="outlined"
+                    size="small"
+                    startIcon={<AddIcon sx={{ fontSize: 16 }} />}
+                    onClick={() => setCreateAgentOpen(true)}
+                    sx={{
+                      color: SCROLL_BRAND,
+                      borderColor: SCROLL_BRAND,
+                      textTransform: 'none',
+                      fontWeight: 600,
+                      fontSize: '0.82rem',
+                      '&:hover': {
+                        borderColor: SCROLL_BRAND,
+                        bgcolor: 'rgba(235, 94, 62, 0.04)',
+                      },
+                    }}
+                  >
+                    Create new agent
+                  </Button>
+                </Box>
+
+                <Box sx={{ flex: 1, overflow: 'auto', py: 1 }}>
+                  {loading ? (
+                    <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+                      <CircularProgress size={20} />
+                    </Box>
+                  ) : error ? (
+                    <Typography
+                      sx={{ px: 2, py: 1, fontSize: '0.8rem', color: 'var(--text-secondary)' }}
+                    >
+                      {error}
+                    </Typography>
+                  ) : sidebarGroups.length === 0 ? (
+                    <Typography
+                      sx={{ px: 2, py: 1, fontSize: '0.8rem', color: 'var(--text-secondary)' }}
+                    >
+                      No agents yet. Create an agent_task in the dev view.
+                    </Typography>
+                  ) : (
+                    sidebarGroups.map((g) => (
+                      <Box key={g.team?.laui ?? 'orphans'} sx={{ mb: 1.5 }}>
+                        <Box
+                          sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 2, py: 0.75 }}
+                        >
+                          <GroupsOutlinedIcon
+                            sx={{ fontSize: 14, color: 'var(--text-secondary)' }}
+                          />
+                          <Typography
+                            sx={{
+                              fontSize: '0.7rem',
+                              fontWeight: 700,
+                              color: 'var(--text-secondary)',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.06em',
+                            }}
+                          >
+                            {g.team?.name ?? 'Agents'}
+                          </Typography>
+                        </Box>
+                        {g.agents.map((a) => {
+                          const active = a.laui === agentTaskLaui;
+                          return (
+                            <Box key={a.laui}>
+                              <Box
+                                onClick={() => pickAgent(a.laui)}
+                                sx={{
+                                  px: 1.75,
+                                  py: 0.9,
+                                  cursor: 'pointer',
+                                  borderLeft: active
+                                    ? `3px solid ${SCROLL_BRAND}`
+                                    : '3px solid transparent',
+                                  bgcolor: active ? 'var(--bg-selected)' : 'transparent',
+                                  '&:hover': {
+                                    bgcolor: active ? 'var(--bg-selected)' : 'var(--bg-tertiary)',
+                                  },
+                                }}
+                              >
+                                <Typography
+                                  sx={{
+                                    fontSize: '0.85rem',
+                                    fontWeight: active ? 700 : 500,
+                                    color: 'var(--text-primary)',
+                                  }}
+                                >
+                                  {a.name}
+                                </Typography>
+                              </Box>
+                              {/* This agent's own chats, nested directly beneath it —
+                          where you look to resume a matter. */}
+                              {active && (
+                                <AgentSessions
+                                  agentTaskLaui={a.laui}
+                                  activeThreadId={threadId}
+                                  onPick={(tid) => onSelect(a.laui, tid)}
+                                  onNew={() => {
+                                    onSelect(a.laui, undefined);
+                                    setNewChatSignal((n) => n + 1);
+                                  }}
+                                />
+                              )}
+                            </Box>
+                          );
+                        })}
+                      </Box>
+                    ))
+                  )}
+                </Box>
+                <AgentActionsSidebar
+                  agents={agents}
+                  selectedAgentLaui={agentTaskLaui}
+                  onOpen={() => onViewChange?.('actions')}
+                />
+              </>
+            )}
+          </Box>
+
+          {/* Main pane */}
+          <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            {selected && renderMain?.(selected) ? (
+              renderMain(selected)
+            ) : selected ? (
+              <AgentChatTabs
+                key={selected.laui}
+                agentTaskLaui={selected.laui}
+                agentName={selected.name}
+                initialThreadId={agentTaskLaui === selected.laui ? threadId : undefined}
+                onActiveThread={(t) => onSelect(selected.laui, t)}
+                newChatSignal={newChatSignal}
+                starter={starterFor?.(selected)}
+                attachments={attachments}
+                teamLaui={selected.parent_laui}
+              />
+            ) : (
+              <HomeView groups={groups} loading={loading} onSelect={pickAgent} />
+            )}
+          </Box>
+
+          {/* Right rail — read-only view of what the agent is working with. Only
+            once an agent is picked; the landing page stays a calm two-pane. Its
+            chevron lives on a strip that stays put whether the rail is open or
+            folded away. */}
+          {selected && rail && (
+            <>
+              <Box
+                sx={{
+                  width: 30,
+                  flexShrink: 0,
+                  borderLeft: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
+                  bgcolor: 'var(--bg-secondary, #fafafa)',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  pt: 0.5,
+                }}
+              >
+                <IconButton
+                  size="small"
+                  onClick={() => setRailOpen((o) => !o)}
+                  title={railOpen ? 'Collapse panel' : 'Expand panel'}
+                  aria-label={railOpen ? 'Collapse panel' : 'Expand panel'}
+                  sx={{ color: 'var(--text-secondary)' }}
+                >
+                  {railOpen ? (
+                    <ChevronRightIcon sx={{ fontSize: 18 }} />
+                  ) : (
+                    <ChevronLeftIcon sx={{ fontSize: 18 }} />
+                  )}
+                </IconButton>
+              </Box>
+              {railOpen && rail}
+            </>
+          )}
+        </Box>
       )}
 
       {selected && view === 'config' && (
@@ -910,10 +925,7 @@ export default function AgentExplorer({
         onConnected={() => setFeedReloadKey((k) => k + 1)}
       />
 
-      <CreateAgentDialog
-        open={createAgentOpen}
-        onClose={() => setCreateAgentOpen(false)}
-      />
+      <CreateAgentDialog open={createAgentOpen} onClose={() => setCreateAgentOpen(false)} />
     </Box>
   );
 }
@@ -987,8 +999,8 @@ function AgentSessions({
           No chats yet — start a new one above.
         </Typography>
       ) : (
-          threads.map((t) => {
-          console.log(t)
+        threads.map((t) => {
+          console.log(t);
           const on = t.laui === activeThreadId;
           return (
             <Box
@@ -1094,7 +1106,9 @@ function HomeView({
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
                   <ForumOutlinedIcon sx={{ fontSize: 18, color: 'var(--accent, #7c3aed)' }} />
-                  <Typography sx={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  <Typography
+                    sx={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}
+                  >
                     {a.name}
                   </Typography>
                 </Box>

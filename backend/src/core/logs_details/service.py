@@ -56,7 +56,9 @@ class LogsService:
 
     async def list_folder_items(self, folder_path: str) -> dict[str, Any]:
         logs_dir = self._logs_dir
-        target = logs_dir if not folder_path or folder_path == "." else self._resolve_inside(folder_path)
+        target = (
+            logs_dir if not folder_path or folder_path == "." else self._resolve_inside(folder_path)
+        )
 
         if not await aiofiles.os.path.exists(target):
             raise NotFoundError(message="Folder not found")

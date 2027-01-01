@@ -11,7 +11,12 @@ from src.common.exceptions import InvalidArgumentError
 from src.common.utils import ensure_object_id
 from src.core.am.connectors.api_request import ConnectorConnectRequest
 from src.core.api.common import PaginationRequest
-from src.core.catalog.api_request import BaseCreateItemRequest, SearchItemsFilter, SearchItemsProjection, SearchRequest
+from src.core.catalog.api_request import (
+    BaseCreateItemRequest,
+    SearchItemsFilter,
+    SearchItemsProjection,
+    SearchRequest,
+)
 from src.core.catalog.item.schema import Item
 from src.core.catalog.orchestrator import ItemOrchestrator
 
@@ -33,20 +38,17 @@ class ConnectorService:
         self.item_orchestrator = item_orchestrator
 
     async def get_connectors(self):
-        ops = (await self.item_orchestrator.search(
-            request=SearchRequest(
-                item_filter=SearchItemsFilter(
-                    item_type="operator",
-                    contains=["connection._connector"]
-                ),
-                projection=SearchItemsProjection(
-                    include=_OP_PROJECTION
-                ),
-                pagination=PaginationRequest(
-                    per_page=200
+        ops = (
+            await self.item_orchestrator.search(
+                request=SearchRequest(
+                    item_filter=SearchItemsFilter(
+                        item_type="operator", contains=["connection._connector"]
+                    ),
+                    projection=SearchItemsProjection(include=_OP_PROJECTION),
+                    pagination=PaginationRequest(per_page=200),
                 )
             )
-        )).items
+        ).items
         out = []
         for op in ops:
             conn = op.connection
@@ -62,7 +64,7 @@ class ConnectorService:
                     "individual": any(
                         field.get("key") == "type" and field.get("default") == "individual"
                         for field in fields
-                    )
+                    ),
                 }
             )
         return out
@@ -143,7 +145,9 @@ class ConnectorService:
         conn_laui, task_laui = await self._create_connection_and_task(request, connector_items)
 
         # run the task
-        await self.item_orchestrator.create_run_task(BaseCreateItemRequest(item_type="task", **{"item_laui": task_laui}))
+        await self.item_orchestrator.create_run_task(
+            BaseCreateItemRequest(item_type="task", **{"item_laui": task_laui})
+        )
 
         return {
             "connection_laui": str(conn_laui),
@@ -160,33 +164,36 @@ class ConnectorService:
 
         team = await self.item_orchestrator.catalog_service.find_item(request.team_laui)
         if not (team.item_type == "folder.agent_team"):
-            raise InvalidArgumentError("the item_type of the team_laui item should be folder.agent_team")
+            raise InvalidArgumentError(
+                "the item_type of the team_laui item should be folder.agent_team"
+            )
         project_laui, account_laui = team.project_laui, team.account_laui
 
         username = get_user().username
         user_folder_laui = None
 
         if request.individual:
-            user_folder_laui = (await self.item_orchestrator.search_item(
-                SearchRequest(
-                    item_filter=SearchItemsFilter(
-                        name=username,
-                        item_type="folder.user"
-                    ),
-                    projection=SearchItemsProjection(
-                       include=["name", "account_laui", "project_laui"]
+            user_folder_laui = (
+                await self.item_orchestrator.search_item(
+                    SearchRequest(
+                        item_filter=SearchItemsFilter(name=username, item_type="folder.user"),
+                        projection=SearchItemsProjection(
+                            include=["name", "account_laui", "project_laui"]
+                        ),
                     )
                 )
-            )).laui
+            ).laui
 
         conn_folder = await self.item_orchestrator.ensure_item_exists(
             BaseCreateItemRequest(
                 **{
                     "name": "Connections",
                     "item_type": "folder.connection",
-                    "parent_laui": ObjectId(user_folder_laui) if request.individual else request.team_laui,
+                    "parent_laui": ObjectId(user_folder_laui)
+                    if request.individual
+                    else request.team_laui,
                     "project_laui": None if request.individual else project_laui,
-                    "account_laui": account_laui
+                    "account_laui": account_laui,
                 }
             )
         )
@@ -198,7 +205,7 @@ class ConnectorService:
                     "item_type": "folder.workflow",
                     "parent_laui": request.team_laui,
                     "project_laui": project_laui,
-                    "account_laui": account_laui
+                    "account_laui": account_laui,
                 }
             )
         )
@@ -207,7 +214,7 @@ class ConnectorService:
             team=team,
             operator=operator,
             connection_folder_laui=conn_folder,
-            workflow_folder_laui=wf_folder
+            workflow_folder_laui=wf_folder,
         )
 
     async def _get_connection_content_and_task_payload_and_agent_rules(
@@ -258,7 +265,13 @@ class ConnectorService:
         conn_subtype = str(operator.item_type).split(".", 1)[-1].lower()  # operator.Jira -> jira
         display = meta.get("display_name") or conn_subtype
 
-        content, payload, agent_rules = await self._get_connection_content_and_task_payload_and_agent_rules(request, connector_items)
+        (
+            content,
+            payload,
+            agent_rules,
+        ) = await self._get_connection_content_and_task_payload_and_agent_rules(
+            request, connector_items
+        )
 
         connection_payload = {
             "item_type": f"connection.{conn_subtype}",
@@ -267,7 +280,7 @@ class ConnectorService:
             "project_laui": None if request.individual else project_laui,
             "account_laui": account_laui,
             "content": content,
-            "team_laui": ObjectId(team.laui) if not request.individual else None
+            "team_laui": ObjectId(team.laui) if not request.individual else None,
         }
         res = await self.item_orchestrator.create_item(BaseCreateItemRequest(**connection_payload))
         conn_laui = res.item_laui
@@ -283,9 +296,11 @@ class ConnectorService:
             "connection_laui": conn_laui,
             "frequency": frequency,
             "inherit": not request.individual,
-            "access_patch": {"add": {"owners": {f"U{get_user_laui()}": ""}}} if request.individual else {},
+            "access_patch": {"add": {"owners": {f"U{get_user_laui()}": ""}}}
+            if request.individual
+            else {},
             "payload": payload,
-            "team_laui": request.team_laui
+            "team_laui": request.team_laui,
         }
         if frequency != "ADHOC":  # the task schema rejects start_date on ADHOC tasks
             task_payload["start_date"] = datetime.now(UTC).isoformat()
@@ -293,28 +308,33 @@ class ConnectorService:
         # subtext→agent rules. It reads the cards this run created and invokes the matched
         # agents (per_email or batched), exactly like the inbox Execute button.
         if agent_rules:
-            invoke_action_laui = (await self.item_orchestrator.search_item(
-                request=SearchRequest(
-                    item_filter=SearchItemsFilter(
-                        name=_INVOKE_AGENT_ACTION_NAME,
-                        item_type="action"
+            invoke_action_laui = (
+                await self.item_orchestrator.search_item(
+                    request=SearchRequest(
+                        item_filter=SearchItemsFilter(
+                            name=_INVOKE_AGENT_ACTION_NAME, item_type="action"
+                        )
                     )
                 )
-            )).laui
+            ).laui
             if invoke_action_laui:
                 task_payload["actions"] = {
-                    "post_actions": [{
-                        "laui": invoke_action_laui,
-                        "name": _INVOKE_AGENT_ACTION_NAME,
-                        "action_variables": {
-                            "team_laui": str(request.team_laui),
-                            "source": conn_subtype,
-                            "conditions": agent_rules,
-                            "mode": request.agent_rule_mode,
-                        },
-                    }]
+                    "post_actions": [
+                        {
+                            "laui": invoke_action_laui,
+                            "name": _INVOKE_AGENT_ACTION_NAME,
+                            "action_variables": {
+                                "team_laui": str(request.team_laui),
+                                "source": conn_subtype,
+                                "conditions": agent_rules,
+                                "mode": request.agent_rule_mode,
+                            },
+                        }
+                    ]
                 }
-        task_res = await self.item_orchestrator.create_run_task(BaseCreateItemRequest(**task_payload))
+        task_res = await self.item_orchestrator.create_run_task(
+            BaseCreateItemRequest(**task_payload)
+        )
 
         if not request.individual:
             content["_am_task"] = ObjectId(task_res.item_laui)
@@ -330,10 +350,9 @@ class ConnectorService:
         task_laui = (conn.content or {}).get("_am_task")
         if not task_laui:
             raise HTTPException(status_code=400, detail="this connection has no sync task")
-        res = await self.item_orchestrator.create_run_task(BaseCreateItemRequest(
-            item_type="task",
-            item_laui=ensure_object_id(task_laui)
-        ))
+        res = await self.item_orchestrator.create_run_task(
+            BaseCreateItemRequest(item_type="task", item_laui=ensure_object_id(task_laui))
+        )
         return {"task_laui": str(task_laui), "run": res, "session_id": get_session_id()}
 
     async def get_connector_status(self, connection_laui: PydanticObjectId) -> dict:
@@ -347,7 +366,7 @@ class ConnectorService:
             "state": task.state,
             "last_run_output": task.last_run_output,
             "last_run_date": task.last_run_date,
-            "session_id": get_session_id()
+            "session_id": get_session_id(),
         }
 
 

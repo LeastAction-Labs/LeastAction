@@ -30,6 +30,7 @@ import {
 } from '@mui/material';
 
 import { searchCatalogItems } from '@/services/catalog.service';
+
 import { SCROLL_BRAND } from './scrollFeedShared';
 
 /** What a picked row hands back to the composer. */
@@ -90,7 +91,10 @@ export default function ReferencePicker({
           projection: PROJECTION,
           perPage: 200,
         });
-      const [uploads, knowledge] = await Promise.all([search('template_source'), search('knowledge')]);
+      const [uploads, knowledge] = await Promise.all([
+        search('template_source'),
+        search('knowledge'),
+      ]);
       setRows([...unwrap(uploads.items ?? []), ...unwrap(knowledge.items ?? [])]);
     } catch {
       setRows([]);
@@ -111,7 +115,13 @@ export default function ReferencePicker({
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? rows.filter((r) => String(r.name ?? '').toLowerCase().includes(q)) : rows;
+    return q
+      ? rows.filter((r) =>
+          String(r.name ?? '')
+            .toLowerCase()
+            .includes(q),
+        )
+      : rows;
   }, [rows, query]);
 
   const toggle = (row: Row) => {
@@ -127,7 +137,9 @@ export default function ReferencePicker({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ pb: 1, fontSize: '1rem' }}>{title ?? 'What do you want to add?'}</DialogTitle>
+      <DialogTitle sx={{ pb: 1, fontSize: '1rem' }}>
+        {title ?? 'What do you want to add?'}
+      </DialogTitle>
       <DialogContent sx={{ p: 0 }}>
         <Box sx={{ px: 3, pb: 1, pt: 1 }}>
           <TextField

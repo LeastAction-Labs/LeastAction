@@ -64,13 +64,13 @@ export default function SubagentActivityBlock({ subagentName, turns, running }: 
           {subagentName}
         </Typography>
         {!endTurn && running && (
-          <Typography sx={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+          <Typography
+            sx={{ fontSize: '0.68rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}
+          >
             working…
           </Typography>
         )}
-        {endTurn && (
-          <Typography sx={{ fontSize: '0.68rem', color: '#16a34a' }}>done</Typography>
-        )}
+        {endTurn && <Typography sx={{ fontSize: '0.68rem', color: '#16a34a' }}>done</Typography>}
         <Box sx={{ flex: 1 }} />
         <ExpandMoreIcon
           sx={{
@@ -83,7 +83,13 @@ export default function SubagentActivityBlock({ subagentName, turns, running }: 
       </Box>
       {description && (
         <Typography
-          sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)', px: 1.25, pt: 0.6, fontStyle: 'italic' }}
+          sx={{
+            fontSize: '0.72rem',
+            color: 'var(--text-secondary)',
+            px: 1.25,
+            pt: 0.6,
+            fontStyle: 'italic',
+          }}
         >
           {description}
         </Typography>
@@ -120,7 +126,9 @@ export default function SubagentActivityBlock({ subagentName, turns, running }: 
                 whiteSpace: 'pre-wrap',
               }}
             >
-              <strong style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>Result: </strong>
+              <strong style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
+                Result:{' '}
+              </strong>
               {endTurn.meta.result}
             </Box>
           )}

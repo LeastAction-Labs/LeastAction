@@ -29,7 +29,7 @@ async def approve_agent_action(
     request: AgentActionRequest,
     item_orchestrator: ItemOrchestrator = Depends(get_item_orchestrator),
     celery_orchestrator: CeleryOrchestrator = Depends(get_celery_orchestrator),
-    access_reader: AccessReader = Depends(get_access_reader)
+    access_reader: AccessReader = Depends(get_access_reader),
 ):
     """Approve a queued external action (manual_confirmation agent): flip it to
     ``executing`` and dispatch a worker that replays the exact captured tool
@@ -49,12 +49,19 @@ async def approve_agent_action(
     if request.decision == Decision.APPROVE:
         token = await celery_orchestrator.generate_access_token(user_laui=get_user_laui())
         task_id = dispatch_agent_action(
-            convert_objectid_to_str({
-                "item_laui": request.agent_action_laui,
-                "user_laui": get_user_laui(),
-                "user_access_token": token,
-                "session_id": uuid.uuid4().hex,
-            })
+            convert_objectid_to_str(
+                {
+                    "item_laui": request.agent_action_laui,
+                    "user_laui": get_user_laui(),
+                    "user_access_token": token,
+                    "session_id": uuid.uuid4().hex,
+                }
+            )
         )
-        log_info("am", "agent_task_router", "agent_action", f"action={request.agent_action_laui} task={task_id}")
+        log_info(
+            "am",
+            "agent_task_router",
+            "agent_action",
+            f"action={request.agent_action_laui} task={task_id}",
+        )
     return {"action_laui": str(request.agent_action_laui), "status": getattr(item, "status", "")}

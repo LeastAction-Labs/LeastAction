@@ -21,7 +21,12 @@ from src.core.admin.api_request import (
     UpdateUserPayload,
 )
 from src.core.admin.service import AdminService, get_admin_service
-from src.core.catalog.api_request import DeleteItemRequest, SearchItemsFilter, SearchItemsProjection, SearchRequest
+from src.core.catalog.api_request import (
+    DeleteItemRequest,
+    SearchItemsFilter,
+    SearchItemsProjection,
+    SearchRequest,
+)
 from src.core.catalog.config.catalog_loader import load_catalog_config
 from src.core.catalog.item.repo import ItemRepository, get_item_repository
 from src.core.catalog.orchestrator import ItemOrchestrator, get_item_orchestrator
@@ -85,7 +90,7 @@ async def admin_create_user(
     request: AdminCreateUserRequest,
     admin_service: AdminService = Depends(get_admin_service),
     item_orchestrator: ItemOrchestrator = Depends(get_item_orchestrator),
-    item_repo: ItemRepository = Depends(get_item_repository)
+    item_repo: ItemRepository = Depends(get_item_repository),
 ):
     """Admin creates a user. Returns a temporary password to hand to the user."""
     try:
@@ -250,8 +255,9 @@ async def admin_update_user(
 @admin_router.delete("/user/delete/{user_id}")
 @transactional
 async def admin_delete_user(
-    user_id: PydanticObjectId, user_service: UserService = Depends(get_user_service),
-    item_orchestrator: ItemOrchestrator = Depends(get_item_orchestrator)
+    user_id: PydanticObjectId,
+    user_service: UserService = Depends(get_user_service),
+    item_orchestrator: ItemOrchestrator = Depends(get_item_orchestrator),
 ):
     """Deletes the user. Owner access required."""
     try:
@@ -269,7 +275,7 @@ async def admin_delete_user(
                 await item_orchestrator.search(
                     SearchRequest(
                         item_filter=SearchItemsFilter(name=user.username, item_type="folder.user"),
-                        projection=SearchItemsProjection(include=["parent_laui"])
+                        projection=SearchItemsProjection(include=["parent_laui"]),
                     )
                 )
             ).items[0]
@@ -277,7 +283,7 @@ async def admin_delete_user(
                 DeleteItemRequest(
                     item_laui=user_folder.laui,
                     parent_laui=user_folder.parent_laui,
-                    hard_delete=True
+                    hard_delete=True,
                 )
             )
 

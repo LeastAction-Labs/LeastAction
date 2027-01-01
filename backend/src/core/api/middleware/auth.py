@@ -77,12 +77,15 @@ async def auth_middleware(
         # Which agent conversation this is on behalf of, if any. Set for both hops
         # (/mcp from the engine, /api/v1/am from an MCP tool) so downstream code can
         # tag what it creates without the model having to pass a thread argument.
-        with user_context(
-            user=user,
-            root_user_laui=root_user.laui if root_user else None,
-            system_user_laui=system_user.laui,
-            token=token,
-        ), thread_context(request.headers.get(THREAD_HEADER)):
+        with (
+            user_context(
+                user=user,
+                root_user_laui=root_user.laui if root_user else None,
+                system_user_laui=system_user.laui,
+                token=token,
+            ),
+            thread_context(request.headers.get(THREAD_HEADER)),
+        ):
             return await call_next(request)
     except ValueError as e:
         return JSONResponse(

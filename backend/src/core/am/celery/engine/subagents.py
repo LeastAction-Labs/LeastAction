@@ -92,7 +92,10 @@ async def compile_subagents(
         laui = str(ref.laui)
         if laui in ancestry_set:
             log_error(
-                "am", "engine.subagents", "cycle", f"thread={ctx.thread_laui} skipping cyclic subagent {laui}"
+                "am",
+                "engine.subagents",
+                "cycle",
+                f"thread={ctx.thread_laui} skipping cyclic subagent {laui}",
             )
             continue
         try:
@@ -131,7 +134,11 @@ async def compile_subagents(
         )
         if grants is None:
             raw_grants = getattr(sub_item, "tool_allowlist", None)
-            grants = [ToolGrant(**g) if isinstance(g, dict) else g for g in raw_grants] if raw_grants else None
+            grants = (
+                [ToolGrant(**g) if isinstance(g, dict) else g for g in raw_grants]
+                if raw_grants
+                else None
+            )
 
         # deepagents runs a subagent via a blocking .ainvoke() inside the `task`
         # tool, so its internal steps never surface in the parent's astream.
@@ -143,15 +150,23 @@ async def compile_subagents(
             return on_tool_event(kind, tname, {**payload, "subagent": _n})
 
         tools = await make_langchain_tools(
-            mcp, grants, api, _sub_event, cfg=cfg, guard=guard,
-            user_token=ctx.user_access_token, team_laui=getattr(sub_item, "team_laui", None),
+            mcp,
+            grants,
+            api,
+            _sub_event,
+            cfg=cfg,
+            guard=guard,
+            user_token=ctx.user_access_token,
+            team_laui=getattr(sub_item, "team_laui", None),
         )
 
         sub_conn = parent_connection
         conn_laui = getattr(sub_item, "connection_laui", None)
         if conn_laui:
             try:
-                conn_item = await api.get_item(ctx.user_access_token, str(conn_laui), ctx.session_id)
+                conn_item = await api.get_item(
+                    ctx.user_access_token, str(conn_laui), ctx.session_id
+                )
                 sub_conn = getattr(conn_item, "content", None) or parent_connection
             except Exception:
                 pass

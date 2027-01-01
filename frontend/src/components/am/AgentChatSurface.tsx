@@ -5,20 +5,20 @@
  * marked EE, the LeastAction Enterprise Edition License (see LICENSE_EE.md).
  * Use of this file outside those terms is not permitted.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import SendIcon from '@mui/icons-material/Send';
-import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
-import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
-import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
-import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
-import AttachFileOutlinedIcon from '@mui/icons-material/AttachFileOutlined';
-import MicNoneOutlinedIcon from '@mui/icons-material/MicNoneOutlined';
-import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
+import AttachFileOutlinedIcon from '@mui/icons-material/AttachFileOutlined';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import MicNoneOutlinedIcon from '@mui/icons-material/MicNoneOutlined';
+import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
+import SendIcon from '@mui/icons-material/Send';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
+import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined';
+import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import {
   Box,
   Button,
@@ -38,7 +38,12 @@ import {
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+import { MarkdownPre } from '@/components/browse/MarkdownRenderer';
+import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
 import {
+  type ThreadState,
+  type ThreadView,
+  type TranscriptTurn,
   approveWikiStep,
   cancelThread,
   createCR,
@@ -48,22 +53,17 @@ import {
   resolveCostLimit,
   resolveLimit,
   runAgentTask,
-  type ThreadState,
-  type ThreadView,
-  type TranscriptTurn,
 } from '@/services/am.service';
 import { getCatalogItemById } from '@/services/catalog.service';
 
-import { MarkdownPre } from '@/components/browse/MarkdownRenderer';
-import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
-
+import { PendingActionCard, useThreadPendingActions } from './AgentActions';
 import AgentFlowStrip, { buildFlow } from './AgentFlowStrip';
 import ApprovalPrompt from './ApprovalPrompt';
-import { PendingActionCard, useThreadPendingActions } from './AgentActions';
 import ClarifyQuestionsCard from './ClarifyQuestionsCard';
 import {
   ChatPlanCard,
   PlanStepsRail,
+  type StepActions,
   StepRunView,
   approvedTitles,
   isApprovalPrompt,
@@ -73,7 +73,6 @@ import {
   taggedRun,
   untagRun,
   usePlanSteps,
-  type StepActions,
 } from './PlanDoc';
 import ReferencePicker, { type Reference } from './ReferencePicker';
 import SubagentActivityBlock from './SubagentActivityBlock';
@@ -172,7 +171,11 @@ function ToolResultLine({ turn }: { turn: TranscriptTurn }) {
           <span>{label}</span>
           <Box sx={{ flex: 1 }} />
           <ExpandMoreIcon
-            sx={{ fontSize: 15, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }}
+            sx={{
+              fontSize: 15,
+              transform: open ? 'rotate(180deg)' : 'none',
+              transition: 'transform 0.15s',
+            }}
           />
         </Box>
         <Collapse in={open}>
@@ -251,13 +254,19 @@ const planPrompt = (ask: string, wikiLaui: string) =>
   `A step runs only after the reviewer approves it.\n\nRequest: ${ask}`;
 
 /** The agent's latest successful plan save in this transcript (update_wiki with steps). */
-function latestPlan(turns: TranscriptTurn[]): { turn: TranscriptTurn; wiki: string; body: string } | null {
+function latestPlan(
+  turns: TranscriptTurn[],
+): { turn: TranscriptTurn; wiki: string; body: string } | null {
   for (let i = turns.length - 1; i >= 0; i--) {
     const m = turns[i].meta;
-    const a = m?.args as { steps?: unknown; child_content?: unknown; wiki_laui?: unknown } | undefined;
+    const a = m?.args as
+      | { steps?: unknown; child_content?: unknown; wiki_laui?: unknown }
+      | undefined;
     if (m?.kind !== 'tool_call' || m.tool !== 'update_wiki' || !Array.isArray(a?.steps)) continue;
     if (typeof a?.child_content !== 'string' || typeof a?.wiki_laui !== 'string') continue;
-    const res = turns.slice(i + 1, i + 4).find((t) => t.meta?.kind === 'tool_result' && t.meta.tool === 'update_wiki');
+    const res = turns
+      .slice(i + 1, i + 4)
+      .find((t) => t.meta?.kind === 'tool_result' && t.meta.tool === 'update_wiki');
     if (res?.meta?.result?.includes('"status": "error"')) continue;
     return { turn: turns[i], wiki: a.wiki_laui, body: a.child_content };
   }
@@ -266,11 +275,14 @@ function latestPlan(turns: TranscriptTurn[]): { turn: TranscriptTurn; wiki: stri
 
 /** Plan-mode plumbing prompts read as what the person did, not the instructions sent. */
 function userLabel(content: string): { tag: string; text: string } | null {
-  if (content.startsWith(PLAN_MARK)) return { tag: 'Plan mode', text: content.split('\n\nRequest: ').pop() ?? content };
+  if (content.startsWith(PLAN_MARK))
+    return { tag: 'Plan mode', text: content.split('\n\nRequest: ').pop() ?? content };
   if (content.startsWith('You are executing ')) {
     return { tag: 'Approved', text: `Run ${approvedTitles(content).join(' → ')}` };
   }
-  const fb = content.match(/^The reviewer left \d+ change request\(s\)[\s\S]*?\n1\. On "([^"]*)": ([\s\S]*?) \[cr_laui=/);
+  const fb = content.match(
+    /^The reviewer left \d+ change request\(s\)[\s\S]*?\n1\. On "([^"]*)": ([\s\S]*?) \[cr_laui=/,
+  );
   if (fb) return { tag: 'Changes requested', text: `${fb[1]}: ${fb[2]}` };
   return null;
 }
@@ -328,7 +340,11 @@ const proseSx = {
   },
   '& th': { bgcolor: 'var(--bg-tertiary)', fontWeight: 650 },
   '& a': { color: 'var(--accent, #7c3aed)' },
-  '& hr': { border: 'none', borderTop: '1px solid var(--border-color, rgba(var(--color-text-base), 0.1))', my: 2 },
+  '& hr': {
+    border: 'none',
+    borderTop: '1px solid var(--border-color, rgba(var(--color-text-base), 0.1))',
+    my: 2,
+  },
 };
 
 /** Breathing dot shown while the agent is mid-turn. */
@@ -374,14 +390,27 @@ function UserBubble({ content, onOpen }: { content: string; onOpen?: () => void 
       <Chip
         label={l.tag}
         size="small"
-        sx={{ height: 18, fontSize: '0.6rem', mr: 1, bgcolor: 'var(--accent, #7c3aed)', color: '#fff', verticalAlign: 'middle' }}
+        sx={{
+          height: 18,
+          fontSize: '0.6rem',
+          mr: 1,
+          bgcolor: 'var(--accent, #7c3aed)',
+          color: '#fff',
+          verticalAlign: 'middle',
+        }}
       />
       {l.text}
       {onOpen && (
         <Box
           component="span"
           onClick={onOpen}
-          sx={{ ml: 1, fontSize: '0.75rem', color: 'var(--accent, #7c3aed)', cursor: 'pointer', '&:hover': { textDecoration: 'underline' } }}
+          sx={{
+            ml: 1,
+            fontSize: '0.75rem',
+            color: 'var(--accent, #7c3aed)',
+            cursor: 'pointer',
+            '&:hover': { textDecoration: 'underline' },
+          }}
         >
           open run tab →
         </Box>
@@ -430,7 +459,8 @@ export default function AgentChatSurface({
   const [optimistic, setOptimistic] = useState<string[]>([]);
   const streamRef = useRef<HTMLDivElement | null>(null);
   const [pollKey, setPollKey] = useState(0); // bump to (re)start polling a thread
-  const { pending: pendingActions, refresh: refreshPendingActions } = useThreadPendingActions(threadId);
+  const { pending: pendingActions, refresh: refreshPendingActions } =
+    useThreadPendingActions(threadId);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('__main'); // '__main' or a subagent name
   // Files/documents attached to the NEXT message — cleared once it's sent.
@@ -543,56 +573,67 @@ export default function AgentChatSurface({
   const pending = busy || isRunning;
 
   // Send one prompt into this conversation — new thread, resume, or mid-run push.
-  const dispatch = useCallback(async (prompt: string, sourceLauis: string[] = []) => {
-    setBusy(true);
-    setOptimistic((prev) => [...prev, prompt]);
-    try {
-      if (threadId && isRunning) {
-        // Mid-run push. The state we read here can be up to a poll stale, so the
-        // run may have just finished — the push endpoint detects that and starts
-        // a turn itself rather than letting the message sit in the queue.
-        await pushToThread(threadId, prompt);
-      } else if (threadId) {
-        // resume a finished thread
-        await runAgentTask(agentTaskLaui, {
-          prompt,
-          thread_laui: threadId,
-          source_wiki_lauis: sourceLauis.length ? sourceLauis : undefined,
-        });
-      } else {
-        const res = await runAgentTask(agentTaskLaui, {
-          prompt,
-          source_wiki_lauis: sourceLauis.length ? sourceLauis : undefined,
-        }); // brand-new thread
-        setThreadId(res.thread_laui);
-        onThread?.(res.thread_laui, userLabel(prompt)?.text ?? prompt);
+  const dispatch = useCallback(
+    async (prompt: string, sourceLauis: string[] = []) => {
+      setBusy(true);
+      setOptimistic((prev) => [...prev, prompt]);
+      try {
+        if (threadId && isRunning) {
+          // Mid-run push. The state we read here can be up to a poll stale, so the
+          // run may have just finished — the push endpoint detects that and starts
+          // a turn itself rather than letting the message sit in the queue.
+          await pushToThread(threadId, prompt);
+        } else if (threadId) {
+          // resume a finished thread
+          await runAgentTask(agentTaskLaui, {
+            prompt,
+            thread_laui: threadId,
+            source_wiki_lauis: sourceLauis.length ? sourceLauis : undefined,
+          });
+        } else {
+          const res = await runAgentTask(agentTaskLaui, {
+            prompt,
+            source_wiki_lauis: sourceLauis.length ? sourceLauis : undefined,
+          }); // brand-new thread
+          setThreadId(res.thread_laui);
+          onThread?.(res.thread_laui, userLabel(prompt)?.text ?? prompt);
+        }
+        setPollKey((k) => k + 1); // (re)start the poll loop for this thread
+      } catch {
+        setBusy(false);
       }
-      setPollKey((k) => k + 1); // (re)start the poll loop for this thread
-    } catch {
-      setBusy(false);
-    }
-  }, [agentTaskLaui, isRunning, onThread, threadId]);
+    },
+    [agentTaskLaui, isRunning, onThread, threadId],
+  );
 
   const plan = useMemo(() => latestPlan(thread?.turns ?? []), [thread?.turns]);
   const planWiki = plan?.wiki || planCard;
 
   // The doc a plan is saved on: this chat's existing plan card, else a new request
   // card in the agent's team (so it also shows in the Inbox with versions/comments).
-  const ensurePlanCard = useCallback(async (ask: string) => {
-    if (planWiki) return planWiki;
-    const team = teamLaui || String(((await getCatalogItemById(agentTaskLaui)) as { parent_laui?: string })?.parent_laui ?? '');
-    const ref = Date.now().toString(36);
-    const res = await createWikiRequest({
-      team_laui: team,
-      source: 'chat',
-      source_ref: `plan-${ref}`,
-      name: `Plan: ${ask.slice(0, 60)} · ${ref}`,
-      summary: ask,
-    });
-    if (!res.wiki_laui) throw new Error('could not create the plan document');
-    setPlanCard(res.wiki_laui);
-    return res.wiki_laui;
-  }, [planWiki, teamLaui, agentTaskLaui]);
+  const ensurePlanCard = useCallback(
+    async (ask: string) => {
+      if (planWiki) return planWiki;
+      const team =
+        teamLaui ||
+        String(
+          ((await getCatalogItemById(agentTaskLaui)) as { parent_laui?: string })?.parent_laui ??
+            '',
+        );
+      const ref = Date.now().toString(36);
+      const res = await createWikiRequest({
+        team_laui: team,
+        source: 'chat',
+        source_ref: `plan-${ref}`,
+        name: `Plan: ${ask.slice(0, 60)} · ${ref}`,
+        summary: ask,
+      });
+      if (!res.wiki_laui) throw new Error('could not create the plan document');
+      setPlanCard(res.wiki_laui);
+      return res.wiki_laui;
+    },
+    [planWiki, teamLaui, agentTaskLaui],
+  );
 
   // Plan mode: each plan step's run gets its own tab — grouped by step, so a retry
   // (a later approval of the same step) and messages typed in that tab (tagged with
@@ -607,12 +648,14 @@ export default function AgentChatSurface({
       if (t.role === 'user') {
         if (isApprovalPrompt(t.content)) {
           const titles = approvedTitles(t.content);
-          cur = out.find((r) => r.titles.some((x) => normTitle(x) === normTitle(titles[0]))) ?? null;
+          cur =
+            out.find((r) => r.titles.some((x) => normTitle(x) === normTitle(titles[0]))) ?? null;
           if (!cur) {
             cur = { key: `run:${t.turn_index}`, titles: [...titles], turns: [] };
             out.push(cur);
           } else {
-            for (const x of titles) if (!cur.titles.some((y) => normTitle(y) === normTitle(x))) cur.titles.push(x);
+            for (const x of titles)
+              if (!cur.titles.some((y) => normTitle(y) === normTitle(x))) cur.titles.push(x);
           }
           prompts.set(t.turn_index, cur.key);
         } else {
@@ -744,13 +787,19 @@ export default function AgentChatSurface({
   // and the messages typed in its tab live only in that tab
   const renderItems = useMemo(() => {
     const inRun = new Set(
-      runs.flatMap((r) => r.turns.filter((t) => !promptRun.has(t.turn_index)).map((t) => t.turn_index)),
+      runs.flatMap((r) =>
+        r.turns.filter((t) => !promptRun.has(t.turn_index)).map((t) => t.turn_index),
+      ),
     );
     return groupTurns((thread?.turns ?? []).filter((t) => !inRun.has(t.turn_index)));
   }, [thread?.turns, runs, promptRun]);
 
-  const { steps: planSteps, setSteps: setPlanSteps, revising: planRevising, setRevising: setPlanRevising } =
-    usePlanSteps(plan?.wiki, thread?.turns.length ?? 0);
+  const {
+    steps: planSteps,
+    setSteps: setPlanSteps,
+    revising: planRevising,
+    setRevising: setPlanRevising,
+  } = usePlanSteps(plan?.wiki, thread?.turns.length ?? 0);
 
   // After an approval, follow the step into its tab — at once for a retry (the tab
   // exists), or as soon as the first approval's prompt lands.
@@ -788,16 +837,30 @@ export default function AgentChatSurface({
       if (!res.cr_laui) return;
       setPlanRevising((prev) => new Set(prev).add(normTitle(s.title)));
       setActiveTab('__main');
-      await dispatch(revisePrompt(plan.wiki, [{ laui: res.cr_laui, anchor: s.title, instruction: feedback }], true));
+      await dispatch(
+        revisePrompt(
+          plan.wiki,
+          [{ laui: res.cr_laui, anchor: s.title, instruction: feedback }],
+          true,
+        ),
+      );
     },
     onViewRun: (s) => {
-      const r = [...runs].reverse().find((x) => x.titles.some((t) => normTitle(t) === normTitle(s.title)));
+      const r = [...runs]
+        .reverse()
+        .find((x) => x.titles.some((t) => normTitle(t) === normTitle(s.title)));
       if (r) setActiveTab(r.key);
     },
   };
   const runDone = (r: (typeof runs)[number]) => {
-    const st = r.titles.map((t) => planSteps.find((s) => normTitle(s.title) === normTitle(t))?.status);
-    return st.some((x) => x === 'failed') ? 'failed' : st.every((x) => x === 'done') ? 'done' : 'live';
+    const st = r.titles.map(
+      (t) => planSteps.find((s) => normTitle(s.title) === normTitle(t))?.status,
+    );
+    return st.some((x) => x === 'failed')
+      ? 'failed'
+      : st.every((x) => x === 'done')
+        ? 'done'
+        : 'live';
   };
   const flowNodes = useMemo(
     () => buildFlow(thread?.turns ?? [], state, pending, agentName ?? 'Lead'),
@@ -824,7 +887,11 @@ export default function AgentChatSurface({
   }, [thread?.turns]);
   // If the active tab's subagent disappears (new thread), fall back to main.
   useEffect(() => {
-    if (activeTab !== '__main' && !subagentNames.includes(activeTab) && !runs.some((r) => r.key === activeTab)) {
+    if (
+      activeTab !== '__main' &&
+      !subagentNames.includes(activeTab) &&
+      !runs.some((r) => r.key === activeTab)
+    ) {
       setActiveTab('__main');
     }
   }, [activeTab, subagentNames, runs]);
@@ -910,7 +977,11 @@ export default function AgentChatSurface({
             </Tooltip>
           ))}
         <Tooltip title="Tool permissions & subagents">
-          <IconButton size="small" onClick={() => setPermissionsOpen(true)} sx={{ color: 'var(--text-secondary)' }}>
+          <IconButton
+            size="small"
+            onClick={() => setPermissionsOpen(true)}
+            sx={{ color: 'var(--text-secondary)' }}
+          >
             <SettingsOutlinedIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Tooltip>
@@ -949,10 +1020,21 @@ export default function AgentChatSurface({
                 icon={<PlayCircleOutlineIcon sx={{ fontSize: 15 }} />}
                 label={
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, maxWidth: 220 }}>
-                    <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {r.titles.length > 1 ? `${r.titles[0]} +${r.titles.length - 1}` : r.titles[0] ?? 'Approved run'}
+                    <Box
+                      component="span"
+                      sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                    >
+                      {r.titles.length > 1
+                        ? `${r.titles[0]} +${r.titles.length - 1}`
+                        : (r.titles[0] ?? 'Approved run')}
                     </Box>
-                    <Box component="span" sx={{ fontSize: '0.6rem', color: st === 'done' ? '#16a34a' : st === 'failed' ? '#dc2626' : '#2563eb' }}>
+                    <Box
+                      component="span"
+                      sx={{
+                        fontSize: '0.6rem',
+                        color: st === 'done' ? '#16a34a' : st === 'failed' ? '#dc2626' : '#2563eb',
+                      }}
+                    >
                       {st === 'done' ? '✓' : st === 'failed' ? '✕' : '•'}
                     </Box>
                   </Box>
@@ -987,407 +1069,475 @@ export default function AgentChatSurface({
 
       {/* Stream — centred on a readable measure, like a document. */}
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
-      <Box
-        ref={streamRef}
-        sx={{
-          flex: 1,
-          minWidth: 0,
-          overflow: 'auto',
-          px: 3,
-          py: 3,
-          '& > *': { maxWidth: COLUMN, mx: 'auto' },
-        }}
-      >
-        {activeTab.startsWith('run:') ? (
-          (() => {
-            const r = runs.find((x) => x.key === activeTab);
-            return r ? (
-              <StepRunView
-                titles={r.titles}
-                turns={r.turns}
-                steps={planSteps}
-                running={pending && r.key === activeRunKey}
-                queued={optimistic.filter((c) => taggedRun(c) === r.key)}
-              />
-            ) : null;
-          })()
-        ) : activeTab !== '__main' ? (
-          <SubagentDetail name={activeTab} turns={subagentTurns[activeTab] ?? []} running={pending} />
-        ) : !thread?.turns?.length && !optimistic.length ? (
-          starter ? (
-            <Box sx={{ mt: 2 }}>
-              <Typography sx={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', mb: 0.75 }}>
-                {starter.title}
-              </Typography>
-              <Typography sx={{ fontSize: '0.85rem', color: 'var(--text-secondary)', mb: 2, lineHeight: 1.6 }}>
-                {starter.body}
-              </Typography>
-              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                {starter.actions.map((a, i) => (
-                  <Button
-                    key={i}
-                    variant={a.primary ? 'contained' : 'outlined'}
-                    size="small"
-                    startIcon={STARTER_ICON[a.kind]}
-                    onClick={() => openFor[a.kind](true)}
-                    sx={{
-                      textTransform: 'none',
-                      ...(a.primary
-                        ? { bgcolor: 'var(--accent, #7c3aed)' }
-                        : { borderColor: 'var(--border-color)', color: 'var(--text-primary)' }),
-                    }}
-                  >
-                    {a.label}
-                  </Button>
-                ))}
-              </Box>
-            </Box>
-          ) : (
-            <Typography sx={{ color: 'var(--text-secondary)', fontSize: '0.85rem', mt: 2 }}>
-              Send a message to start the conversation.
-            </Typography>
-          )
-        ) : (
-          <>
-            {renderItems.map((item, idx) => {
-              if (item.kind === 'subagent') {
-                // Inline, expand-in-place activity block — click its header to see
-                // every tool call and the result without leaving the main thread.
-                // "Open tab" still switches to the subagent's own dedicated tab
-                // (SubagentDetail) for the full-width view.
-                const done = item.turns.some((t) => t.meta?.kind === 'subagent_end');
-                const live = !done && pending;
-                return (
-                  <Box key={`sub-${item.turns[0]?.thread_laui}-${item.turns[0]?.turn_index}-${idx}`}>
-                    <SubagentActivityBlock subagentName={item.name} turns={item.turns} running={live} />
-                    <Box
-                      onClick={() => setActiveTab(item.name)}
+        <Box
+          ref={streamRef}
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            overflow: 'auto',
+            px: 3,
+            py: 3,
+            '& > *': { maxWidth: COLUMN, mx: 'auto' },
+          }}
+        >
+          {activeTab.startsWith('run:') ? (
+            (() => {
+              const r = runs.find((x) => x.key === activeTab);
+              return r ? (
+                <StepRunView
+                  titles={r.titles}
+                  turns={r.turns}
+                  steps={planSteps}
+                  running={pending && r.key === activeRunKey}
+                  queued={optimistic.filter((c) => taggedRun(c) === r.key)}
+                />
+              ) : null;
+            })()
+          ) : activeTab !== '__main' ? (
+            <SubagentDetail
+              name={activeTab}
+              turns={subagentTurns[activeTab] ?? []}
+              running={pending}
+            />
+          ) : !thread?.turns?.length && !optimistic.length ? (
+            starter ? (
+              <Box sx={{ mt: 2 }}>
+                <Typography
+                  sx={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', mb: 0.75 }}
+                >
+                  {starter.title}
+                </Typography>
+                <Typography
+                  sx={{
+                    fontSize: '0.85rem',
+                    color: 'var(--text-secondary)',
+                    mb: 2,
+                    lineHeight: 1.6,
+                  }}
+                >
+                  {starter.body}
+                </Typography>
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                  {starter.actions.map((a, i) => (
+                    <Button
+                      key={i}
+                      variant={a.primary ? 'contained' : 'outlined'}
+                      size="small"
+                      startIcon={STARTER_ICON[a.kind]}
+                      onClick={() => openFor[a.kind](true)}
                       sx={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 0.25,
-                        mt: 0.25,
-                        cursor: 'pointer',
-                        '&:hover': { textDecoration: 'underline' },
+                        textTransform: 'none',
+                        ...(a.primary
+                          ? { bgcolor: 'var(--accent, #7c3aed)' }
+                          : { borderColor: 'var(--border-color)', color: 'var(--text-primary)' }),
                       }}
                     >
-                      <Typography sx={{ fontSize: '0.68rem', color: 'var(--accent, #7c3aed)' }}>
-                        open tab
-                      </Typography>
-                      <ChevronRightIcon sx={{ fontSize: 14, color: 'var(--accent, #7c3aed)' }} />
-                    </Box>
-                  </Box>
-                );
-              }
-              const t = item.turn;
-              if (plan && t === plan.turn) {
-                // plan mode: the plan the agent just saved, rendered with step approvals
-                return (
-                  <ChatPlanCard
-                    key={`plan-${t.thread_laui}-${t.turn_index}`}
-                    body={plan.body}
-                    note={pending ? 'the agent is working' : undefined}
-                    {...planActions}
-                  />
-                );
-              }
-              if (t.role === 'tool') {
-                if (t.meta?.kind === 'tool_result' || t.meta?.kind === 'reasoning') {
-                  // a lead tool's result (collapsed under its call), or a
-                  // reasoning model's thinking trace (collapsed above what it
-                  // did next) — same collapsible row, different label/body
-                  return <ToolResultLine key={`${t.thread_laui}-${t.turn_index}`} turn={t} />;
-                }
-                if (t.meta?.kind === 'clarify' && t.meta.questions?.length) {
-                  // The agent wasn't confident enough to decide on its own —
-                  // hand the reviewer a one-click-or-type-your-own card. Answers
-                  // go back as a normal chat message (pushToThread), never
-                  // applied directly from here.
+                      {a.label}
+                    </Button>
+                  ))}
+                </Box>
+              </Box>
+            ) : (
+              <Typography sx={{ color: 'var(--text-secondary)', fontSize: '0.85rem', mt: 2 }}>
+                Send a message to start the conversation.
+              </Typography>
+            )
+          ) : (
+            <>
+              {renderItems.map((item, idx) => {
+                if (item.kind === 'subagent') {
+                  // Inline, expand-in-place activity block — click its header to see
+                  // every tool call and the result without leaving the main thread.
+                  // "Open tab" still switches to the subagent's own dedicated tab
+                  // (SubagentDetail) for the full-width view.
+                  const done = item.turns.some((t) => t.meta?.kind === 'subagent_end');
+                  const live = !done && pending;
                   return (
-                    <Box key={`${t.thread_laui}-${t.turn_index}`} sx={{ maxWidth: '92%', mb: 0.75 }}>
-                      <ClarifyQuestionsCard
-                        questions={t.meta.questions}
-                        threadLaui={t.thread_laui}
-                        title={t.meta.title}
+                    <Box
+                      key={`sub-${item.turns[0]?.thread_laui}-${item.turns[0]?.turn_index}-${idx}`}
+                    >
+                      <SubagentActivityBlock
+                        subagentName={item.name}
+                        turns={item.turns}
+                        running={live}
                       />
+                      <Box
+                        onClick={() => setActiveTab(item.name)}
+                        sx={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 0.25,
+                          mt: 0.25,
+                          cursor: 'pointer',
+                          '&:hover': { textDecoration: 'underline' },
+                        }}
+                      >
+                        <Typography sx={{ fontSize: '0.68rem', color: 'var(--accent, #7c3aed)' }}>
+                          open tab
+                        </Typography>
+                        <ChevronRightIcon sx={{ fontSize: 14, color: 'var(--accent, #7c3aed)' }} />
+                      </Box>
                     </Box>
                   );
                 }
-                if (t.meta?.kind === 'todos' && t.meta.todos?.length) {
-                  // the deep engine's plan — a compact checklist, always showing
-                  // the latest state of the todo list at that point in the run
+                const t = item.turn;
+                if (plan && t === plan.turn) {
+                  // plan mode: the plan the agent just saved, rendered with step approvals
+                  return (
+                    <ChatPlanCard
+                      key={`plan-${t.thread_laui}-${t.turn_index}`}
+                      body={plan.body}
+                      note={pending ? 'the agent is working' : undefined}
+                      {...planActions}
+                    />
+                  );
+                }
+                if (t.role === 'tool') {
+                  if (t.meta?.kind === 'tool_result' || t.meta?.kind === 'reasoning') {
+                    // a lead tool's result (collapsed under its call), or a
+                    // reasoning model's thinking trace (collapsed above what it
+                    // did next) — same collapsible row, different label/body
+                    return <ToolResultLine key={`${t.thread_laui}-${t.turn_index}`} turn={t} />;
+                  }
+                  if (t.meta?.kind === 'clarify' && t.meta.questions?.length) {
+                    // The agent wasn't confident enough to decide on its own —
+                    // hand the reviewer a one-click-or-type-your-own card. Answers
+                    // go back as a normal chat message (pushToThread), never
+                    // applied directly from here.
+                    return (
+                      <Box
+                        key={`${t.thread_laui}-${t.turn_index}`}
+                        sx={{ maxWidth: '92%', mb: 0.75 }}
+                      >
+                        <ClarifyQuestionsCard
+                          questions={t.meta.questions}
+                          threadLaui={t.thread_laui}
+                          title={t.meta.title}
+                        />
+                      </Box>
+                    );
+                  }
+                  if (t.meta?.kind === 'todos' && t.meta.todos?.length) {
+                    // the deep engine's plan — a compact checklist, always showing
+                    // the latest state of the todo list at that point in the run
+                    return (
+                      <Box
+                        key={`${t.thread_laui}-${t.turn_index}`}
+                        sx={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 0.25,
+                          mb: 0.75,
+                          maxWidth: '92%',
+                          bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.04))',
+                          borderRadius: 1,
+                          px: 1.25,
+                          py: 0.75,
+                        }}
+                      >
+                        <Typography
+                          sx={{
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                            color: 'var(--text-secondary)',
+                          }}
+                        >
+                          PLAN
+                        </Typography>
+                        {t.meta.todos.map((td, i) => (
+                          <Typography
+                            key={i}
+                            sx={{
+                              fontSize: '0.75rem',
+                              color:
+                                td.status === 'completed'
+                                  ? 'var(--text-secondary)'
+                                  : 'var(--text-primary)',
+                              textDecoration: td.status === 'completed' ? 'line-through' : 'none',
+                            }}
+                          >
+                            {td.status === 'completed'
+                              ? '[x]'
+                              : td.status === 'in_progress'
+                                ? '[~]'
+                                : '[ ]'}{' '}
+                            {td.content}
+                          </Typography>
+                        ))}
+                      </Box>
+                    );
+                  }
+                  // live activity: what the agent is doing (an MCP tool call)
                   return (
                     <Box
                       key={`${t.thread_laui}-${t.turn_index}`}
-                      sx={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 0.25,
-                        mb: 0.75,
-                        maxWidth: '92%',
-                        bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.04))',
-                        borderRadius: 1,
-                        px: 1.25,
-                        py: 0.75,
-                      }}
+                      sx={{ display: 'flex', justifyContent: 'flex-start', mb: 0.5 }}
                     >
-                      <Typography sx={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                        PLAN
-                      </Typography>
-                      {t.meta.todos.map((td, i) => (
-                        <Typography
-                          key={i}
-                          sx={{
-                            fontSize: '0.75rem',
-                            color: td.status === 'completed' ? 'var(--text-secondary)' : 'var(--text-primary)',
-                            textDecoration: td.status === 'completed' ? 'line-through' : 'none',
-                          }}
-                        >
-                          {td.status === 'completed' ? '[x]' : td.status === 'in_progress' ? '[~]' : '[ ]'} {td.content}
-                        </Typography>
-                      ))}
+                      <Box
+                        sx={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: '0.7rem',
+                          color: 'var(--text-secondary)',
+                          bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.05))',
+                          borderRadius: 1,
+                          px: 1,
+                          py: 0.4,
+                          maxWidth: '92%',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                        title={t.content}
+                      >
+                        {t.content}
+                      </Box>
                     </Box>
                   );
                 }
-                // live activity: what the agent is doing (an MCP tool call)
-                return (
+                if (t.role === 'system') {
+                  // A note from the platform, not the agent — must never render as
+                  // an agent bubble (e.g. "the worker stopped responding").
+                  return (
+                    <Box
+                      key={`${t.thread_laui}-${t.turn_index}`}
+                      sx={{ display: 'flex', justifyContent: 'center', mb: 1.5 }}
+                    >
+                      <Typography
+                        sx={{
+                          fontSize: '0.72rem',
+                          color: '#d97706',
+                          bgcolor: 'rgba(217,119,6,0.08)',
+                          border: '1px solid rgba(217,119,6,0.3)',
+                          borderRadius: 1,
+                          px: 1.25,
+                          py: 0.5,
+                          maxWidth: '92%',
+                        }}
+                      >
+                        {t.content}
+                      </Typography>
+                    </Box>
+                  );
+                }
+                const mine = t.role === 'user';
+                // User → quiet right-aligned bubble. Assistant → full-column prose
+                // under a small byline, so long answers read like a document.
+                return mine ? (
                   <Box
                     key={`${t.thread_laui}-${t.turn_index}`}
-                    sx={{ display: 'flex', justifyContent: 'flex-start', mb: 0.5 }}
+                    sx={{ display: 'flex', justifyContent: 'flex-end', mb: 3 }}
                   >
-                    <Box
+                    <UserBubble
+                      content={t.content}
+                      onOpen={
+                        promptRun.has(t.turn_index)
+                          ? () => setActiveTab(promptRun.get(t.turn_index)!)
+                          : undefined
+                      }
+                    />
+                  </Box>
+                ) : (
+                  <Box key={`${t.thread_laui}-${t.turn_index}`} sx={{ mb: 3 }}>
+                    <Typography
                       sx={{
-                        fontFamily: 'var(--font-mono)',
                         fontSize: '0.7rem',
+                        fontWeight: 600,
                         color: 'var(--text-secondary)',
-                        bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.05))',
-                        borderRadius: 1,
-                        px: 1,
-                        py: 0.4,
-                        maxWidth: '92%',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
+                        letterSpacing: '0.02em',
+                        mb: 0.75,
                       }}
-                      title={t.content}
                     >
-                      {t.content}
+                      {agentName ?? 'Assistant'}
+                    </Typography>
+                    <Box sx={proseSx}>
+                      <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ pre: MarkdownPre }}>
+                        {t.content}
+                      </ReactMarkdown>
                     </Box>
                   </Box>
                 );
-              }
-              if (t.role === 'system') {
-                // A note from the platform, not the agent — must never render as
-                // an agent bubble (e.g. "the worker stopped responding").
-                return (
+              })}
+              {optimistic
+                .filter((c) => !taggedRun(c))
+                .map((c, i) => (
                   <Box
-                    key={`${t.thread_laui}-${t.turn_index}`}
-                    sx={{ display: 'flex', justifyContent: 'center', mb: 1.5 }}
+                    key={`opt-${i}`}
+                    sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', mb: 3 }}
                   >
-                    <Typography
-                      sx={{
-                        fontSize: '0.72rem',
-                        color: '#d97706',
-                        bgcolor: 'rgba(217,119,6,0.08)',
-                        border: '1px solid rgba(217,119,6,0.3)',
-                        borderRadius: 1,
-                        px: 1.25,
-                        py: 0.5,
-                        maxWidth: '92%',
-                      }}
-                    >
-                      {t.content}
-                    </Typography>
+                    <Box sx={{ opacity: 0.6 }}>
+                      <UserBubble content={c} />
+                    </Box>
+                    {isRunning && (
+                      <Typography
+                        sx={{ fontSize: '0.65rem', color: 'var(--text-secondary)', mt: 0.5 }}
+                      >
+                        sent to running agent
+                      </Typography>
+                    )}
                   </Box>
-                );
-              }
-              const mine = t.role === 'user';
-              // User → quiet right-aligned bubble. Assistant → full-column prose
-              // under a small byline, so long answers read like a document.
-              return mine ? (
-                <Box
-                  key={`${t.thread_laui}-${t.turn_index}`}
-                  sx={{ display: 'flex', justifyContent: 'flex-end', mb: 3 }}
-                >
-                  <UserBubble
-                    content={t.content}
-                    onOpen={promptRun.has(t.turn_index) ? () => setActiveTab(promptRun.get(t.turn_index)!) : undefined}
-                  />
-                </Box>
-              ) : (
-                <Box key={`${t.thread_laui}-${t.turn_index}`} sx={{ mb: 3 }}>
-                  <Typography
-                    sx={{
-                      fontSize: '0.7rem',
-                      fontWeight: 600,
-                      color: 'var(--text-secondary)',
-                      letterSpacing: '0.02em',
-                      mb: 0.75,
-                    }}
-                  >
-                    {agentName ?? 'Assistant'}
+                ))}
+              {pending && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
+                  <PulsingDot />
+                  <Typography sx={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    {agentName ?? 'Assistant'} is working…
                   </Typography>
-                  <Box sx={proseSx}>
-                    <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ pre: MarkdownPre }}>{t.content}</ReactMarkdown>
-                  </Box>
                 </Box>
-              );
-            })}
-            {optimistic.filter((c) => !taggedRun(c)).map((c, i) => (
-              <Box
-                key={`opt-${i}`}
-                sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', mb: 3 }}
-              >
-                <Box sx={{ opacity: 0.6 }}><UserBubble content={c} /></Box>
-                {isRunning && (
-                  <Typography sx={{ fontSize: '0.65rem', color: 'var(--text-secondary)', mt: 0.5 }}>
-                    sent to running agent
-                  </Typography>
-                )}
-              </Box>
-            ))}
-            {pending && (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
-                <PulsingDot />
-                <Typography sx={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                  {agentName ?? 'Assistant'} is working…
-                </Typography>
-              </Box>
-            )}
-          </>
-        )}
-        {activeTab === '__main' && state === 'cancelled' && (
-          <Typography sx={{ fontSize: '0.72rem', color: '#d97706', mt: 0.5 }}>
-            Run cancelled — partial reply saved above.
-          </Typography>
-        )}
-        {activeTab === '__main' && state === 'success' && limitReached && (
-          <Typography sx={{ fontSize: '0.72rem', color: '#d97706', mt: 0.5 }}>
-            Finished early — run limit reached. Raise the limit in settings to let it run longer.
-          </Typography>
-        )}
-        {activeTab === '__main' && state === 'limit_halted' && threadId && (
-          <Box
-            sx={{
-              mt: 1,
-              p: 1.25,
-              borderRadius: 1.5,
-              border: '1px solid rgba(217,119,6,0.35)',
-              bgcolor: 'rgba(217,119,6,0.06)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1,
-              flexWrap: 'wrap',
-            }}
-          >
-            <Typography sx={{ fontSize: '0.78rem', color: 'var(--text-primary)', flex: 1, minWidth: 220 }}>
-              {limitPrompt?.meta?.reason === 'tool_calls'
-                ? `Tool-call budget reached (${limitPrompt?.meta?.limit ?? '?'} calls).`
-                : `Step limit reached (${limitPrompt?.meta?.limit ?? '?'} turns).`}{' '}
-              The agent is paused mid-task — give it more and carry on?
-            </Typography>
-            <Button
-              size="small"
-              variant="contained"
-              disabled={limitDeciding}
-              onClick={() => void onLimitDecision('continue')}
-              sx={{ textTransform: 'none', bgcolor: 'var(--accent, #7c3aed)' }}
-            >
-              Continue (+{Number(limitPrompt?.meta?.suggested_extra) || 10}{' '}
-              {limitPrompt?.meta?.reason === 'tool_calls' ? 'calls' : 'turns'})
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              color="inherit"
-              disabled={limitDeciding}
-              onClick={() => void onLimitDecision('stop')}
-              sx={{ textTransform: 'none' }}
-            >
-              Stop here
-            </Button>
-          </Box>
-        )}
-        {activeTab === '__main' && state === 'cost_halted' && threadId && (
-          <Box
-            sx={{
-              mt: 1,
-              p: 1.25,
-              borderRadius: 1.5,
-              border: '1px solid rgba(220,38,38,0.35)',
-              bgcolor: 'rgba(220,38,38,0.06)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1,
-              flexWrap: 'wrap',
-            }}
-          >
-            <Typography sx={{ fontSize: '0.78rem', color: 'var(--text-primary)', flex: 1, minWidth: 200 }}>
-              Cost limit reached
-              {costPrompt?.meta?.spent != null && costPrompt?.meta?.ceiling != null
-                ? ` — $${Number(costPrompt.meta.spent).toFixed(2)} spent of the $${Number(
-                    costPrompt.meta.ceiling,
-                  ).toFixed(2)} ceiling`
-                : ''}
-              . Continue anyway?
-            </Typography>
-            <Button
-              size="small"
-              variant="contained"
-              disabled={costDeciding}
-              onClick={() => void onCostDecision('continue')}
-              sx={{ textTransform: 'none', bgcolor: 'var(--accent, #7c3aed)' }}
-            >
-              Continue (ignore limit)
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              color="inherit"
-              disabled={costDeciding}
-              onClick={() => void onCostDecision('stop')}
-              sx={{ textTransform: 'none' }}
-            >
-              Stop here
-            </Button>
-          </Box>
-        )}
-        {activeTab === '__main' &&
-          state === 'awaiting_handover' &&
-          threadId &&
-          !!thread?.pending_approvals?.length && (
-            <ApprovalPrompt
-              agentTaskLaui={agentTaskLaui}
-              threadId={threadId}
-              actions={thread.pending_approvals}
-              onResolved={() => setPollKey((k) => k + 1)}
-            />
+              )}
+            </>
           )}
-        {activeTab === '__main' && pendingActions.length > 0 && (
-          <Box sx={{ my: 1, maxWidth: '92%' }}>
-            <Typography
+          {activeTab === '__main' && state === 'cancelled' && (
+            <Typography sx={{ fontSize: '0.72rem', color: '#d97706', mt: 0.5 }}>
+              Run cancelled — partial reply saved above.
+            </Typography>
+          )}
+          {activeTab === '__main' && state === 'success' && limitReached && (
+            <Typography sx={{ fontSize: '0.72rem', color: '#d97706', mt: 0.5 }}>
+              Finished early — run limit reached. Raise the limit in settings to let it run longer.
+            </Typography>
+          )}
+          {activeTab === '__main' && state === 'limit_halted' && threadId && (
+            <Box
               sx={{
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                color: '#ea580c',
-                mb: 0.5,
+                mt: 1,
+                p: 1.25,
+                borderRadius: 1.5,
+                border: '1px solid rgba(217,119,6,0.35)',
+                bgcolor: 'rgba(217,119,6,0.06)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                flexWrap: 'wrap',
               }}
             >
-              {pendingActions.length} action{pendingActions.length > 1 ? 's' : ''} need your decision —
-              nothing runs until you approve.
-            </Typography>
-            {pendingActions.map((a) => (
-              <PendingActionCard key={a.laui} action={a} onResolved={() => refreshPendingActions()} />
-            ))}
+              <Typography
+                sx={{ fontSize: '0.78rem', color: 'var(--text-primary)', flex: 1, minWidth: 220 }}
+              >
+                {limitPrompt?.meta?.reason === 'tool_calls'
+                  ? `Tool-call budget reached (${limitPrompt?.meta?.limit ?? '?'} calls).`
+                  : `Step limit reached (${limitPrompt?.meta?.limit ?? '?'} turns).`}{' '}
+                The agent is paused mid-task — give it more and carry on?
+              </Typography>
+              <Button
+                size="small"
+                variant="contained"
+                disabled={limitDeciding}
+                onClick={() => void onLimitDecision('continue')}
+                sx={{ textTransform: 'none', bgcolor: 'var(--accent, #7c3aed)' }}
+              >
+                Continue (+{Number(limitPrompt?.meta?.suggested_extra) || 10}{' '}
+                {limitPrompt?.meta?.reason === 'tool_calls' ? 'calls' : 'turns'})
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                disabled={limitDeciding}
+                onClick={() => void onLimitDecision('stop')}
+                sx={{ textTransform: 'none' }}
+              >
+                Stop here
+              </Button>
+            </Box>
+          )}
+          {activeTab === '__main' && state === 'cost_halted' && threadId && (
+            <Box
+              sx={{
+                mt: 1,
+                p: 1.25,
+                borderRadius: 1.5,
+                border: '1px solid rgba(220,38,38,0.35)',
+                bgcolor: 'rgba(220,38,38,0.06)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                flexWrap: 'wrap',
+              }}
+            >
+              <Typography
+                sx={{ fontSize: '0.78rem', color: 'var(--text-primary)', flex: 1, minWidth: 200 }}
+              >
+                Cost limit reached
+                {costPrompt?.meta?.spent != null && costPrompt?.meta?.ceiling != null
+                  ? ` — $${Number(costPrompt.meta.spent).toFixed(2)} spent of the $${Number(
+                      costPrompt.meta.ceiling,
+                    ).toFixed(2)} ceiling`
+                  : ''}
+                . Continue anyway?
+              </Typography>
+              <Button
+                size="small"
+                variant="contained"
+                disabled={costDeciding}
+                onClick={() => void onCostDecision('continue')}
+                sx={{ textTransform: 'none', bgcolor: 'var(--accent, #7c3aed)' }}
+              >
+                Continue (ignore limit)
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                disabled={costDeciding}
+                onClick={() => void onCostDecision('stop')}
+                sx={{ textTransform: 'none' }}
+              >
+                Stop here
+              </Button>
+            </Box>
+          )}
+          {activeTab === '__main' &&
+            state === 'awaiting_handover' &&
+            threadId &&
+            !!thread?.pending_approvals?.length && (
+              <ApprovalPrompt
+                agentTaskLaui={agentTaskLaui}
+                threadId={threadId}
+                actions={thread.pending_approvals}
+                onResolved={() => setPollKey((k) => k + 1)}
+              />
+            )}
+          {activeTab === '__main' && pendingActions.length > 0 && (
+            <Box sx={{ my: 1, maxWidth: '92%' }}>
+              <Typography
+                sx={{
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  color: '#ea580c',
+                  mb: 0.5,
+                }}
+              >
+                {pendingActions.length} action{pendingActions.length > 1 ? 's' : ''} need your
+                decision — nothing runs until you approve.
+              </Typography>
+              {pendingActions.map((a) => (
+                <PendingActionCard
+                  key={a.laui}
+                  action={a}
+                  onResolved={() => refreshPendingActions()}
+                />
+              ))}
+            </Box>
+          )}
+        </Box>
+        {/* Plan mode: the plan's steps beside the conversation — approve from here too */}
+        {plan && (
+          <Box
+            sx={{
+              width: 320,
+              flexShrink: 0,
+              overflow: 'auto',
+              borderLeft: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
+            }}
+          >
+            <PlanStepsRail
+              {...planActions}
+              wikiLaui={plan.wiki}
+              turns={thread?.turns ?? []}
+              onShowPlan={() => setActiveTab('__main')}
+            />
           </Box>
         )}
-      </Box>
-      {/* Plan mode: the plan's steps beside the conversation — approve from here too */}
-      {plan && (
-        <Box sx={{ width: 320, flexShrink: 0, overflow: 'auto', borderLeft: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))' }}>
-          <PlanStepsRail {...planActions} wikiLaui={plan.wiki} turns={thread?.turns ?? []} onShowPlan={() => setActiveTab('__main')} />
-        </Box>
-      )}
       </Box>
 
       {/* Input */}
@@ -1419,143 +1569,157 @@ export default function AgentChatSurface({
             alignItems: 'flex-end',
           }}
         >
-        {attachments && (
-          <>
-            <Tooltip title="Attach a document">
-              <IconButton
-                size="small"
-                onClick={(e) => setAttachAnchor(e.currentTarget)}
-                sx={{ mb: 0.25, color: 'var(--text-secondary)' }}
+          {attachments && (
+            <>
+              <Tooltip title="Attach a document">
+                <IconButton
+                  size="small"
+                  onClick={(e) => setAttachAnchor(e.currentTarget)}
+                  sx={{ mb: 0.25, color: 'var(--text-secondary)' }}
+                >
+                  <AttachFileOutlinedIcon sx={{ fontSize: 19 }} />
+                </IconButton>
+              </Tooltip>
+              <Menu
+                anchorEl={attachAnchor}
+                open={Boolean(attachAnchor)}
+                onClose={() => setAttachAnchor(null)}
               >
-                <AttachFileOutlinedIcon sx={{ fontSize: 19 }} />
-              </IconButton>
-            </Tooltip>
-            <Menu anchorEl={attachAnchor} open={Boolean(attachAnchor)} onClose={() => setAttachAnchor(null)}>
-              <MenuItem
-                onClick={() => {
-                  setAttachAnchor(null);
-                  setUploadOpen(true);
-                }}
-                sx={{ fontSize: '0.85rem' }}
-              >
-                Upload a document
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  setAttachAnchor(null);
-                  setReferenceOpen(true);
-                }}
-                sx={{ fontSize: '0.85rem' }}
-              >
-                Reference an existing document
-              </MenuItem>
-            </Menu>
-          </>
-        )}
-        <Tooltip title={planMode ? 'Plan mode is on: the agent writes a plan with a diagram for you to approve step by step — nothing runs until you approve' : 'Plan mode: plan first, approve each step before it runs'}>
-          <IconButton
+                <MenuItem
+                  onClick={() => {
+                    setAttachAnchor(null);
+                    setUploadOpen(true);
+                  }}
+                  sx={{ fontSize: '0.85rem' }}
+                >
+                  Upload a document
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    setAttachAnchor(null);
+                    setReferenceOpen(true);
+                  }}
+                  sx={{ fontSize: '0.85rem' }}
+                >
+                  Reference an existing document
+                </MenuItem>
+              </Menu>
+            </>
+          )}
+          <Tooltip
+            title={
+              planMode
+                ? 'Plan mode is on: the agent writes a plan with a diagram for you to approve step by step — nothing runs until you approve'
+                : 'Plan mode: plan first, approve each step before it runs'
+            }
+          >
+            <IconButton
+              size="small"
+              onClick={() => setPlanMode((v) => !v)}
+              sx={{
+                mb: 0.25,
+                borderRadius: 2,
+                px: 1,
+                gap: 0.5,
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                color: planMode ? '#fff' : 'var(--text-secondary)',
+                bgcolor: planMode ? 'var(--accent, #7c3aed)' : 'transparent',
+                '&:hover': { bgcolor: planMode ? 'var(--accent, #7c3aed)' : 'var(--bg-tertiary)' },
+              }}
+            >
+              <AssignmentOutlinedIcon sx={{ fontSize: 17 }} />
+              Plan
+            </IconButton>
+          </Tooltip>
+          <TextField
+            multiline
+            minRows={1}
+            maxRows={6}
+            fullWidth
             size="small"
-            onClick={() => setPlanMode((v) => !v)}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={
+              activeTab.startsWith('run:')
+                ? 'Message about this step — the reply stays in this tab…'
+                : planMode
+                  ? 'Describe what to plan — you approve each step before it runs…'
+                  : pending
+                    ? 'Message the agent while it works…'
+                    : 'Type a message…'
+            }
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                void send();
+              }
+            }}
             sx={{
+              flex: 1,
+              '& .MuiInputBase-input': { fontSize: '0.9rem', lineHeight: 1.6 },
+              '& .MuiOutlinedInput-root': {
+                borderRadius: 3,
+                bgcolor: 'var(--bg-tertiary)',
+                '& fieldset': { borderColor: 'var(--border-color)' },
+                // The multiline input is a column; the adornment would otherwise
+                // stretch and centre itself against however many lines are typed.
+                alignItems: 'flex-end',
+                pr: 0.5,
+              },
+            }}
+            slotProps={{
+              input: {
+                // Dictation is not an attachment — it is a way of typing, so it
+                // lives inside the box it fills rather than behind the paperclip's
+                // "attach a document" menu. What it produces is a message; turning
+                // a dictation into a document is an agent's job.
+                endAdornment: speech.supported ? (
+                  <InputAdornment position="end" sx={{ alignSelf: 'flex-end', mb: 0.25 }}>
+                    <Tooltip title={micOn ? 'Stop dictating' : 'Dictate your message'}>
+                      <IconButton
+                        size="small"
+                        onClick={toggleMic}
+                        sx={{ color: micOn ? '#ef4444' : 'var(--text-secondary)' }}
+                      >
+                        {micOn ? (
+                          <StopCircleOutlinedIcon
+                            sx={{
+                              fontSize: 19,
+                              animation: 'la-mic-pulse 1.4s ease-in-out infinite',
+                              '@keyframes la-mic-pulse': {
+                                '0%, 100%': { opacity: 1 },
+                                '50%': { opacity: 0.3 },
+                              },
+                            }}
+                          />
+                        ) : (
+                          <MicNoneOutlinedIcon sx={{ fontSize: 19 }} />
+                        )}
+                      </IconButton>
+                    </Tooltip>
+                  </InputAdornment>
+                ) : undefined,
+              },
+            }}
+          />
+          <Button
+            variant="contained"
+            onClick={() => void send()}
+            disabled={!input.trim() && !attached.length}
+            sx={{
+              minWidth: 0,
+              width: 38,
+              height: 38,
+              p: 0,
+              borderRadius: '50%',
               mb: 0.25,
-              borderRadius: 2,
-              px: 1,
-              gap: 0.5,
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              color: planMode ? '#fff' : 'var(--text-secondary)',
-              bgcolor: planMode ? 'var(--accent, #7c3aed)' : 'transparent',
-              '&:hover': { bgcolor: planMode ? 'var(--accent, #7c3aed)' : 'var(--bg-tertiary)' },
+              bgcolor: 'var(--accent, #7c3aed)',
+              '&.Mui-disabled': { bgcolor: 'var(--border-color)', color: 'var(--text-disabled)' },
             }}
           >
-            <AssignmentOutlinedIcon sx={{ fontSize: 17 }} />
-            Plan
-          </IconButton>
-        </Tooltip>
-        <TextField
-          multiline
-          minRows={1}
-          maxRows={6}
-          fullWidth
-          size="small"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={
-            activeTab.startsWith('run:') ? 'Message about this step — the reply stays in this tab…'
-              : planMode ? 'Describe what to plan — you approve each step before it runs…'
-              : pending ? 'Message the agent while it works…' : 'Type a message…'
-          }
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              void send();
-            }
-          }}
-          sx={{
-            flex: 1,
-            '& .MuiInputBase-input': { fontSize: '0.9rem', lineHeight: 1.6 },
-            '& .MuiOutlinedInput-root': {
-              borderRadius: 3,
-              bgcolor: 'var(--bg-tertiary)',
-              '& fieldset': { borderColor: 'var(--border-color)' },
-              // The multiline input is a column; the adornment would otherwise
-              // stretch and centre itself against however many lines are typed.
-              alignItems: 'flex-end',
-              pr: 0.5,
-            },
-          }}
-          slotProps={{
-            input: {
-              // Dictation is not an attachment — it is a way of typing, so it
-              // lives inside the box it fills rather than behind the paperclip's
-              // "attach a document" menu. What it produces is a message; turning
-              // a dictation into a document is an agent's job.
-              endAdornment: speech.supported ? (
-                <InputAdornment position="end" sx={{ alignSelf: 'flex-end', mb: 0.25 }}>
-                  <Tooltip title={micOn ? 'Stop dictating' : 'Dictate your message'}>
-                    <IconButton
-                      size="small"
-                      onClick={toggleMic}
-                      sx={{ color: micOn ? '#ef4444' : 'var(--text-secondary)' }}
-                    >
-                      {micOn ? (
-                        <StopCircleOutlinedIcon
-                          sx={{
-                            fontSize: 19,
-                            animation: 'la-mic-pulse 1.4s ease-in-out infinite',
-                            '@keyframes la-mic-pulse': {
-                              '0%, 100%': { opacity: 1 },
-                              '50%': { opacity: 0.3 },
-                            },
-                          }}
-                        />
-                      ) : (
-                        <MicNoneOutlinedIcon sx={{ fontSize: 19 }} />
-                      )}
-                    </IconButton>
-                  </Tooltip>
-                </InputAdornment>
-              ) : undefined,
-            },
-          }}
-        />
-        <Button
-          variant="contained"
-          onClick={() => void send()}
-          disabled={!input.trim() && !attached.length}
-          sx={{
-            minWidth: 0,
-            width: 38,
-            height: 38,
-            p: 0,
-            borderRadius: '50%',
-            mb: 0.25,
-            bgcolor: 'var(--accent, #7c3aed)',
-            '&.Mui-disabled': { bgcolor: 'var(--border-color)', color: 'var(--text-disabled)' },
-          }}
-        >
-          <SendIcon sx={{ fontSize: 17 }} />
-        </Button>
+            <SendIcon sx={{ fontSize: 17 }} />
+          </Button>
         </Box>
         {/* Only when something went wrong. That the mic is on is already said by
             the pulsing stop icon in the box, and the words land in the box
@@ -1586,7 +1750,6 @@ export default function AgentChatSurface({
           onPick={(refs) => setAttached((prev) => [...prev, ...refs])}
         />
       )}
-
     </Box>
   );
 }

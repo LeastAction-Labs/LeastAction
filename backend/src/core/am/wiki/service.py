@@ -17,12 +17,27 @@ from src.common.context_vars.thread_context import get_thread_laui
 from src.common.exceptions import InvalidArgumentError, LAException, NotFoundError
 from src.common.logger.logger import log_error, log_info
 from src.core.am.wiki.api_request import (
-ExportDocRequest, FileFormat, IngestMode, WikiCRRequest, WikiCreateRequest,
-WikiIngestDocumentsRequest, WikiIngestFilesRequest, WikiSearchRequest,
-WikiTagRequest, WikiUpdateRequest
+    ExportDocRequest,
+    FileFormat,
+    IngestMode,
+    WikiCRRequest,
+    WikiCreateRequest,
+    WikiIngestDocumentsRequest,
+    WikiIngestFilesRequest,
+    WikiSearchRequest,
+    WikiTagRequest,
+    WikiUpdateRequest,
 )
 from src.core.am.wiki.constants import HEADING, INLINE, PDF_CSS
-from src.core.catalog.api_request import BaseCreateItemRequest, CreateLinkRequest, DeleteItemRequest, GetItemsFilter, SearchItemsFilter, SearchItemsProjection, SearchRequest
+from src.core.catalog.api_request import (
+    BaseCreateItemRequest,
+    CreateLinkRequest,
+    DeleteItemRequest,
+    GetItemsFilter,
+    SearchItemsFilter,
+    SearchItemsProjection,
+    SearchRequest,
+)
 from src.core.catalog.item.schema import CreateItem
 from src.core.catalog.orchestrator import ItemOrchestrator
 
@@ -81,11 +96,13 @@ class WikiService:
             }
             payload = h.payload or {}
             if payload:
-                hit.update({
-                    "text": payload.get("text"),
-                    "key": payload.get("key"),
-                    "chunk_index": payload.get("chunk_index"),
-                })
+                hit.update(
+                    {
+                        "text": payload.get("text"),
+                        "key": payload.get("key"),
+                        "chunk_index": payload.get("chunk_index"),
+                    }
+                )
             for field in ("wiki_laui", "source", "source_id"):
                 if value := payload.get(field):
                     hit[field] = value
@@ -134,7 +151,9 @@ class WikiService:
         if wiki.item_type != "doc_wiki":
             raise InvalidArgumentError("the wiki_laui item must be of type doc_wiki")
         collection = getattr(wiki, "collection_name", None)
-        source_key = getattr(wiki, "source_key", None)  # set on a per-doc child -> scope to that doc
+        source_key = getattr(
+            wiki, "source_key", None
+        )  # set on a per-doc child -> scope to that doc
         if not collection:
             return {"error": "wiki has no Qdrant collection configured", "results": []}
         try:
@@ -220,8 +239,13 @@ class WikiService:
     # ~1,500 chunks, got the API worker OOM-killed mid-request.
     _UPSERT_BATCH = 32
 
-    def _upsert_sync(self, collection: str, items: list[tuple],
-                     recreate: bool = False, provenance: dict | None = None):
+    def _upsert_sync(
+        self,
+        collection: str,
+        items: list[tuple],
+        recreate: bool = False,
+        provenance: dict | None = None,
+    ):
         """items: list of (key, chunk_index, text). Returns (vector_dim, n_points)."""
         from qdrant_client.http import models as qm
 
@@ -268,10 +292,7 @@ class WikiService:
         tail = "…" if len("".join((d.get("text") or "") for d in documents)) > limit else ""
         return (lead + tail).strip()
 
-    async def ingest_documents(
-        self,
-        request: WikiIngestDocumentsRequest
-    ) -> dict:
+    async def ingest_documents(self, request: WikiIngestDocumentsRequest) -> dict:
         """Turn uploaded ``documents`` ([{key, text}]) into a knowledge ``doc_wiki`` card.
 
         ``mode="full"`` (the default) chunks + embeds the text into a Qdrant collection on
@@ -310,15 +331,14 @@ class WikiService:
             conn_content = {}
 
             try:
-                conn_item = await self.item_orchestrator.search_item(SearchRequest(
-                    item_filter=SearchItemsFilter(
-                        item_type="connection.anthropic",
-                        name="ClaudeApi"
-                    ),
-                    projection=SearchItemsProjection(
-                        include=["content"]
+                conn_item = await self.item_orchestrator.search_item(
+                    SearchRequest(
+                        item_filter=SearchItemsFilter(
+                            item_type="connection.anthropic", name="ClaudeApi"
+                        ),
+                        projection=SearchItemsProjection(include=["content"]),
                     )
-                ))
+                )
                 conn_content = getattr(conn_item, "content", {})
             except NotFoundError:
                 return None
@@ -332,7 +352,7 @@ class WikiService:
             for d in documents:
                 text = (d.get("text") or "").strip()
                 if text:
-                    lead += (("\n\n" if lead else "") + text)
+                    lead += ("\n\n" if lead else "") + text
                 if len(lead) >= _DESCRIBE_CHARS:
                     break
             lead = lead[:_DESCRIBE_CHARS].strip()
@@ -365,34 +385,38 @@ class WikiService:
             item_type="folder.ai",
             parent_laui=request.team_laui,
             account_laui=team.account_laui,
-            project_laui=team.project_laui
+            project_laui=team.project_laui,
         )
-        folder = await self.item_orchestrator.ensure_item_exists(BaseCreateItemRequest(**folder_model.model_dump()))
+        folder = await self.item_orchestrator.ensure_item_exists(
+            BaseCreateItemRequest(**folder_model.model_dump())
+        )
 
         card: dict = {
-           # An uploaded file is unstructured content either way. ``full`` holds the
-           # chunked content; ``metadata`` holds only a description (content_mode marks
-           # which). We do *not* borrow §3.4 ``structured`` — that means a live-queryable
-           # source reached via ``inspect``, which a one-off upload is not.
-           "source_kind": "unstructured",
-           "content_mode": request.mode,
-           "doc_count": len(request.documents),
-           "team_laui": request.team_laui
+            # An uploaded file is unstructured content either way. ``full`` holds the
+            # chunked content; ``metadata`` holds only a description (content_mode marks
+            # which). We do *not* borrow §3.4 ``structured`` — that means a live-queryable
+            # source reached via ``inspect``, which a one-off upload is not.
+            "source_kind": "unstructured",
+            "content_mode": request.mode,
+            "doc_count": len(request.documents),
+            "team_laui": request.team_laui,
         }
-        card.update({
-            "item_type": "doc_wiki",
-            "name": request.name,
-            "parent_laui": folder,
-            "project_laui": team.project_laui,
-            "account_laui": team.account_laui,
-            "kind": "knowledge",
-            "status": "done",
-            "tag": "upload",
-            "source": request.source or "upload",
-            # Provenance root — see documents.py. An ingested source is the
-            # start of a chain, not a step in one.
-            "created_from": None,
-        })
+        card.update(
+            {
+                "item_type": "doc_wiki",
+                "name": request.name,
+                "parent_laui": folder,
+                "project_laui": team.project_laui,
+                "account_laui": team.account_laui,
+                "kind": "knowledge",
+                "status": "done",
+                "tag": "upload",
+                "source": request.source or "upload",
+                # Provenance root — see documents.py. An ingested source is the
+                # start of a chain, not a step in one.
+                "created_from": None,
+            }
+        )
 
         # User-supplied tags — stamp the ``tags`` list on the card and (when we have a
         # team) soft-link it into ``<team>/tags/<tag>`` so it shows up in the Tags browse.
@@ -408,20 +432,26 @@ class WikiService:
                 item_type="folder.ai",
                 parent_laui=request.team_laui,
                 account_laui=team.account_laui,
-                project_laui=team.project_laui
+                project_laui=team.project_laui,
             )
-            tags_folder = await self.item_orchestrator.ensure_item_exists(BaseCreateItemRequest(**tags_folder_model.model_dump()))
+            tags_folder = await self.item_orchestrator.ensure_item_exists(
+                BaseCreateItemRequest(**tags_folder_model.model_dump())
+            )
             for t in clean_tags:
                 tag_folder_model = CreateItem(
                     name=t,
                     item_type="folder.ai",
                     parent_laui=tags_folder,
                     account_laui=team.account_laui,
-                    project_laui=team.project_laui
+                    project_laui=team.project_laui,
                 )
-                tag_folder = await self.item_orchestrator.ensure_item_exists(BaseCreateItemRequest(**tag_folder_model.model_dump()))
+                tag_folder = await self.item_orchestrator.ensure_item_exists(
+                    BaseCreateItemRequest(**tag_folder_model.model_dump())
+                )
                 if folder:
-                    await self.item_orchestrator.create_link(CreateLinkRequest(parent_laui=tag_folder, child_laui=wiki_laui))
+                    await self.item_orchestrator.create_link(
+                        CreateLinkRequest(parent_laui=tag_folder, child_laui=wiki_laui)
+                    )
 
         if request.mode == IngestMode.METADATA:
             # The body is a *description* of the asset (§3.4), LLM-written when an LLM
@@ -447,7 +477,9 @@ class WikiService:
                 f"stored, not inspectable and not synced (one-off upload; {described_by} "
                 "description). Re-upload to refresh."
             )
-            wiki_laui = (await self.item_orchestrator.create_item(BaseCreateItemRequest(**card))).item_laui
+            wiki_laui = (
+                await self.item_orchestrator.create_item(BaseCreateItemRequest(**card))
+            ).item_laui
             await _link_tag_folders(ObjectId(wiki_laui))
             log_info(
                 "am",
@@ -471,29 +503,40 @@ class WikiService:
         if not items:
             return {"error": "no text found in the uploaded documents"}
 
-        slug = re.sub(r"[^a-z0-9]+", "_", (request.name or "upload").lower()).strip("_")[:30] or "upload"
+        slug = (
+            re.sub(r"[^a-z0-9]+", "_", (request.name or "upload").lower()).strip("_")[:30]
+            or "upload"
+        )
         coll = request.collection_name or f"upload_{slug}_{uuid.uuid4().hex[:6]}"
 
-        card.update({
-            "collection_name": coll,
-        })
+        card.update(
+            {
+                "collection_name": coll,
+            }
+        )
         if request.source_id:
             card["source_uri"] = f"{request.source or 'upload'}://{request.source_id}"
         # Vectorising ONTO an existing row already knows the laui, so the only reason
         # to write the card before the upsert is to mint one. One save instead of two.
         t0 = time.monotonic()
-        wiki_laui = (await self.item_orchestrator.create_item(BaseCreateItemRequest(**card))).item_laui
+        wiki_laui = (
+            await self.item_orchestrator.create_item(BaseCreateItemRequest(**card))
+        ).item_laui
         t_card = time.monotonic() - t0
 
         provenance = {
             "wiki_laui": wiki_laui,
             "source": request.source or "upload",
-            "source_id": request.source_id
+            "source_id": request.source_id,
         }
         t0 = time.monotonic()
         try:
             dim, n = await asyncio.to_thread(
-                self._upsert_sync, coll, items, request.recreate, provenance,
+                self._upsert_sync,
+                coll,
+                items,
+                request.recreate,
+                provenance,
             )
         except Exception as e:
             log_error("am", "am.wiki", "ingest", f"{request.name}: {e}")
@@ -508,12 +551,18 @@ class WikiService:
             }
         )
         t0 = time.monotonic()
-        wiki_laui = (await self.item_orchestrator.create_item(BaseCreateItemRequest(**card))).item_laui
+        wiki_laui = (
+            await self.item_orchestrator.create_item(BaseCreateItemRequest(**card))
+        ).item_laui
         await _link_tag_folders(ObjectId(wiki_laui))
         t_card += time.monotonic() - t0
-        log_info("am", "am.wiki", "ingest",
-                 f"{request.name}: collection={coll} chunks={n} wiki={wiki_laui} "
-                 f"embed+upsert={t_vec * 1000:.0f}ms catalog={t_card * 1000:.0f}ms")
+        log_info(
+            "am",
+            "am.wiki",
+            "ingest",
+            f"{request.name}: collection={coll} chunks={n} wiki={wiki_laui} "
+            f"embed+upsert={t_vec * 1000:.0f}ms catalog={t_card * 1000:.0f}ms",
+        )
         return {
             "wiki_laui": wiki_laui,
             "mode": request.mode,
@@ -549,7 +598,7 @@ class WikiService:
             WikiIngestDocumentsRequest(
                 **request.model_dump(exclude={"tags"}),
                 documents=documents,
-                tags=[t.strip() for t in request.tags.split(",") if t.strip()]
+                tags=[t.strip() for t in request.tags.split(",") if t.strip()],
             )
         )
 
@@ -630,7 +679,9 @@ class WikiService:
 
         html_body = md.markdown(markdown_text or "", extensions=["extra", "sane_lists", "nl2br"])
         heading = f"<h1>{title}</h1>" if title else ""
-        html = f"<html><head><style>{PDF_CSS}</style></head><body>{heading}{html_body}</body></html>"
+        html = (
+            f"<html><head><style>{PDF_CSS}</style></head><body>{heading}{html_body}</body></html>"
+        )
 
         buf = io.BytesIO()
         result = pisa.CreatePDF(src=html, dest=buf, encoding="utf-8")
@@ -697,9 +748,7 @@ class WikiService:
         when an optional override is omitted (None)."""
         return {**source, **{k: v for k, v in overrides.items() if v is not None}}
 
-    async def update_wiki(
-        self, request: WikiUpdateRequest
-    ) -> dict:
+    async def update_wiki(self, request: WikiUpdateRequest) -> dict:
         """Stamp the source card and/or append a deliverable version.
 
         ``child`` (optional): ``{name?, summary?, content?, kind?, tag?, status?}`` — when
@@ -723,7 +772,9 @@ class WikiService:
 
         # validate step changes before writing anything
         existing_steps = getattr(source, "steps", []) or []
-        new_steps = self.merge_steps(existing_steps, request.steps) if request.steps is not None else None
+        new_steps = (
+            self.merge_steps(existing_steps, request.steps) if request.steps is not None else None
+        )
         if request.step:
             try:
                 new_steps = self.report_step(
@@ -749,7 +800,9 @@ class WikiService:
                 latest_version = await self.item_orchestrator.catalog_service.find_item(
                     ObjectId(str(latest_version_laui))
                 )
-                latest_revision = getattr(latest_version, "revision", latest_revision) or latest_revision
+                latest_revision = (
+                    getattr(latest_version, "revision", latest_revision) or latest_revision
+                )
             version_no = int(latest_revision) + 1
             base = self._base_name(source.name)
             # per-source versions folder, co-located next to the source card
@@ -758,7 +811,7 @@ class WikiService:
                 parent_laui=containing_folder,
                 item_type="folder.ai",
                 project_laui=source.project_laui,
-                account_laui=source.account_laui
+                account_laui=source.account_laui,
             )
             folder = await self.item_orchestrator.ensure_item_exists(
                 BaseCreateItemRequest(**folder_item_model.model_dump())
@@ -766,34 +819,35 @@ class WikiService:
             vname = (child.get("name") or "").strip() or f"{base}"
             vname += str(ObjectId())
             res = await self.item_orchestrator.create_item(
-                BaseCreateItemRequest(**{
-                    "item_type": "doc_wiki",
-                    "name": vname,
-                    "parent_laui": str(folder),
-                    "project_laui": source.project_laui,
-                    "account_laui": source.account_laui,
-                    "kind": child.get("kind") or "deliverable",
-                    "status": child.get("status") or "needs_review",
-                    "tag": child.get("tag") or getattr(source, "tag", ""),
-                    "summary": child.get("summary"),
-                    "body": child.get("content"),  # the full drafted document (large field)
-                    "source_wiki_laui": str(request.wiki_laui),
-                    "revision": version_no,
-                })
+                BaseCreateItemRequest(
+                    **{
+                        "item_type": "doc_wiki",
+                        "name": vname,
+                        "parent_laui": str(folder),
+                        "project_laui": source.project_laui,
+                        "account_laui": source.account_laui,
+                        "kind": child.get("kind") or "deliverable",
+                        "status": child.get("status") or "needs_review",
+                        "tag": child.get("tag") or getattr(source, "tag", ""),
+                        "summary": child.get("summary"),
+                        "body": child.get("content"),  # the full drafted document (large field)
+                        "source_wiki_laui": str(request.wiki_laui),
+                        "revision": version_no,
+                    }
+                )
             )
             version_laui = res.item_laui
             # soft-link the version under the source so get_children(source) lists it
             await self.item_orchestrator.create_link(
-                CreateLinkRequest(
-                    parent_laui=request.wiki_laui,
-                    child_laui=ObjectId(version_laui)
-                )
+                CreateLinkRequest(parent_laui=request.wiki_laui, child_laui=ObjectId(version_laui))
             )
 
         # stamp the source card (status / thread link / agent / latest version pointer)
         if (
-            request.status or request.thread_laui
-            or request.assigned_agent_laui or version_laui
+            request.status
+            or request.thread_laui
+            or request.assigned_agent_laui
+            or version_laui
             or new_steps is not None
         ):
             await self.item_orchestrator.create_item(
@@ -804,12 +858,14 @@ class WikiService:
                         # the doc_wiki schema stores these as strings; an ObjectId
                         # here fails serialisation (500) and the card is never stamped
                         thread_laui=str(request.thread_laui) if request.thread_laui else None,
-                        assigned_agent_laui=str(request.assigned_agent_laui) if request.assigned_agent_laui else None,
+                        assigned_agent_laui=str(request.assigned_agent_laui)
+                        if request.assigned_agent_laui
+                        else None,
                         latest_version_laui=version_laui,
                         steps=new_steps,
                         step=request.step,
                         step_status=request.step_status,
-                        step_result=request.step_result
+                        step_result=request.step_result,
                     )
                 )
             )
@@ -897,7 +953,12 @@ class WikiService:
         return idx
 
     def report_step(
-        self, steps: list[dict], title: str, status: str | None, result: str | None, thread_laui: str
+        self,
+        steps: list[dict],
+        title: str,
+        status: str | None,
+        result: str | None,
+        thread_laui: str,
     ) -> list[dict]:
         """Apply an agent run's step outcome. Only an agent thread may report, only for a
         human-approved step (``running``, or ``approved`` = queued behind it in an
@@ -907,7 +968,10 @@ class WikiService:
             raise ValueError("step_status must be 'done' or 'failed'")
         if not thread_laui:
             raise ValueError("a step result is reported by the agent run executing it")
-        idx = next((i for i, s in enumerate(steps) if self._norm(s.get("title")) == self._norm(title)), None)
+        idx = next(
+            (i for i, s in enumerate(steps) if self._norm(s.get("title")) == self._norm(title)),
+            None,
+        )
         if idx is None:
             raise ValueError(f'no step titled "{title}"')
         s = steps[idx]
@@ -935,12 +999,22 @@ class WikiService:
         return out
 
     def _step_prompt(
-        self, wiki_laui: str, card: dict, version: dict, steps: list[dict], idxs: list[int], user_laui: str
+        self,
+        wiki_laui: str,
+        card: dict,
+        version: dict,
+        steps: list[dict],
+        idxs: list[int],
+        user_laui: str,
     ) -> str:
         body = str(version.get("body") or "")
-        earlier = "\n".join(
-            f'- {p.get("title")}: {p.get("result") or "(no result recorded)"}' for p in steps[: idxs[0]]
-        ) or "(none — this is the first step)"
+        earlier = (
+            "\n".join(
+                f"- {p.get('title')}: {p.get('result') or '(no result recorded)'}"
+                for p in steps[: idxs[0]]
+            )
+            or "(none — this is the first step)"
+        )
         specs = "\n\n".join(
             f'STEP {i + 1} of {len(steps)}: "{steps[i].get("title")}"\n'
             f"---- spec (verbatim from the plan) ----\n"
@@ -949,7 +1023,11 @@ class WikiService:
         )
         one = len(idxs) == 1
         what = "ONE approved step" if one else f"{len(idxs)} approved steps, in order,"
-        then = "" if one else " before starting the next one. If a step fails, report it failed and STOP"
+        then = (
+            ""
+            if one
+            else " before starting the next one. If a step fails, report it failed and STOP"
+        )
         return (
             f"You are executing {what} of the plan in doc_wiki {wiki_laui} "
             f"(revision {version.get('revision') or '?'}). Approved by user {user_laui}.\n\n"
@@ -984,29 +1062,39 @@ class WikiService:
             raise ValueError("doc_wiki not found")
         card = card.model_dump()
         steps = list(card.get("steps") or [])
-        cr_items = (await self.item_orchestrator.get_items(
-            GetItemsFilter(
-                item_laui=wiki_laui,
-                parent_or_child="child",
-                item_type="doc_cr",
-                per_page=200,
+        cr_items = (
+            await self.item_orchestrator.get_items(
+                GetItemsFilter(
+                    item_laui=wiki_laui,
+                    parent_or_child="child",
+                    item_type="doc_cr",
+                    per_page=200,
+                )
             )
-        )).get("items") or []
+        ).get("items") or []
         crs = [node.get("item", node) for node in cr_items if isinstance(node, dict)]
         open_anchors = {self._norm(c.get("anchor")) for c in crs if c.get("status") == "open"}
         idx = self.check_approvable(steps, step_id, open_anchors, thread_terminal)
         idxs = [idx]
         if all_remaining:
             idxs += [i for i in range(idx + 1, len(steps)) if steps[i].get("status") != "done"]
-            revising = next((steps[i] for i in idxs if self._norm(steps[i].get("title")) in open_anchors), None)
+            revising = next(
+                (steps[i] for i in idxs if self._norm(steps[i].get("title")) in open_anchors), None
+            )
             if revising:
-                raise ValueError(f'"{revising.get("title")}" has an open change request — wait for the revision')
+                raise ValueError(
+                    f'"{revising.get("title")}" has an open change request — wait for the revision'
+                )
         agent_laui = steps[idx].get("agent_laui") or card.get("assigned_agent_laui")
         if not agent_laui:
             raise ValueError("no agent assigned to this document")
         version = {}
         if card.get("latest_version_laui"):
-            version = (await self.item_orchestrator.catalog_service.find_item(ObjectId(card["latest_version_laui"]))).model_dump()
+            version = (
+                await self.item_orchestrator.catalog_service.find_item(
+                    ObjectId(card["latest_version_laui"])
+                )
+            ).model_dump()
         now = datetime.now(UTC).isoformat()
         for n, i in enumerate(idxs):
             steps[i] = {
@@ -1019,7 +1107,9 @@ class WikiService:
                 "approved_at": now,
                 "approved_revision": version.get("revision"),
             }
-        await self.item_orchestrator.create_item(BaseCreateItemRequest(**self._upsert_payload(card, steps=steps)))
+        await self.item_orchestrator.create_item(
+            BaseCreateItemRequest(**self._upsert_payload(card, steps=steps))
+        )
         ids = [steps[i]["id"] for i in idxs]
         log_info("am", "am.wiki", "approve_step", f"wiki={wiki_laui} steps={ids} by={user_laui}")
         return {
@@ -1080,26 +1170,30 @@ class WikiService:
             parent_laui=request.team_laui,
             account_laui=source.account_laui,
             project_laui=source.project_laui,
-            item_type="folder.ai"
+            item_type="folder.ai",
         )
-        tags_folder = await self.item_orchestrator.ensure_item_exists(BaseCreateItemRequest(**tags_folder_item_model.model_dump()))
+        tags_folder = await self.item_orchestrator.ensure_item_exists(
+            BaseCreateItemRequest(**tags_folder_item_model.model_dump())
+        )
 
         tag_folder_item_model = CreateItem(
             name=tag,
             parent_laui=tags_folder,
             account_laui=source.account_laui,
             project_laui=source.project_laui,
-            item_type="folder.ai"
+            item_type="folder.ai",
         )
-        tag_folder = await self.item_orchestrator.ensure_item_exists(BaseCreateItemRequest(**tag_folder_item_model.model_dump()))
+        tag_folder = await self.item_orchestrator.ensure_item_exists(
+            BaseCreateItemRequest(**tag_folder_item_model.model_dump())
+        )
 
-        await self.item_orchestrator.create_link(CreateLinkRequest(parent_laui=tag_folder, child_laui=request.wiki_laui))
+        await self.item_orchestrator.create_link(
+            CreateLinkRequest(parent_laui=tag_folder, child_laui=request.wiki_laui)
+        )
 
         tags = sorted({*(getattr(source, "tags", [])), tag})
         await self.item_orchestrator.create_item(
-            BaseCreateItemRequest(
-                **self._upsert_payload(source.model_dump(), tags=tags)
-            )
+            BaseCreateItemRequest(**self._upsert_payload(source.model_dump(), tags=tags))
         )
         return {"status": "ok", "wiki_laui": str(request.wiki_laui), "tags": tags}
 
@@ -1113,25 +1207,26 @@ class WikiService:
 
         if request.team_laui:
             try:
-                tags_folder = await self.item_orchestrator.search_item(SearchRequest(
-                    item_filter=SearchItemsFilter(
-                        item_type="folder.ai",
-                        name="tags",
-                        parent_laui=request.team_laui
-                    )
-                ))
-                try:
-                    tag_folder = await self.item_orchestrator.search_item(SearchRequest(
+                tags_folder = await self.item_orchestrator.search_item(
+                    SearchRequest(
                         item_filter=SearchItemsFilter(
-                            item_type="folder.ai",
-                            name=tag,
-                            parent_laui=ObjectId(tags_folder.laui)
+                            item_type="folder.ai", name="tags", parent_laui=request.team_laui
                         )
-                    ))
+                    )
+                )
+                try:
+                    tag_folder = await self.item_orchestrator.search_item(
+                        SearchRequest(
+                            item_filter=SearchItemsFilter(
+                                item_type="folder.ai",
+                                name=tag,
+                                parent_laui=ObjectId(tags_folder.laui),
+                            )
+                        )
+                    )
                     await self.item_orchestrator.delete_item(
                         DeleteItemRequest(
-                            item_laui=request.wiki_laui,
-                            parent_laui=ObjectId(tag_folder.laui)
+                            item_laui=request.wiki_laui, parent_laui=ObjectId(tag_folder.laui)
                         )
                     )
                 except NotFoundError:
@@ -1139,7 +1234,9 @@ class WikiService:
             except NotFoundError:
                 pass
         tags = [t for t in getattr(source, "tags", []) if t != tag]
-        await self.item_orchestrator.create_item(BaseCreateItemRequest(**self._upsert_payload(source.model_dump(), tags=tags)))
+        await self.item_orchestrator.create_item(
+            BaseCreateItemRequest(**self._upsert_payload(source.model_dump(), tags=tags))
+        )
         return {"status": "ok", "wiki_laui": str(request.wiki_laui), "tags": tags}
 
     # ---------------------------------------------------------------------------
@@ -1162,16 +1259,18 @@ class WikiService:
             name="Requests",
             parent_laui=request.team_laui,
             project_laui=team.project_laui,
-            account_laui=team.account_laui
+            account_laui=team.account_laui,
         )
-        rf = await self.item_orchestrator.ensure_item_exists(BaseCreateItemRequest(**requests_folder_model.model_dump()))
+        rf = await self.item_orchestrator.ensure_item_exists(
+            BaseCreateItemRequest(**requests_folder_model.model_dump())
+        )
         payload = {
             "item_type": "doc_wiki",
             "parent_laui": rf,
             "project_laui": team.project_laui,
             "account_laui": team.account_laui,
             "kind": "request",
-            **request.model_dump(exclude_none=True)
+            **request.model_dump(exclude_none=True),
         }
         payload["name"] = request.name[:240]
         # Stamp tags at create time: add_tag below re-reads the fresh card and silently
@@ -1196,18 +1295,16 @@ class WikiService:
                 return {"status": "exists", "wiki_laui": str(hit[0].laui), "created": False}
             # The upsert pk is the name, so a different message with the same text
             # ("@bot summarize", "Re: X") would overwrite that card on every sync.
-            if any(i.name == payload["name"] for i in await self._requests_in(rf, name=payload["name"])):
+            if any(
+                i.name == payload["name"] for i in await self._requests_in(rf, name=payload["name"])
+            ):
                 payload["name"] = f"{payload['name'][:220]} [{request.source_ref[-16:]}]"
 
         res = await self.item_orchestrator.create_item(BaseCreateItemRequest(**payload))
         laui = res.item_laui
         for t in tags:
             await self.add_tag(
-                WikiTagRequest(
-                    tag=t,
-                    wiki_laui=ObjectId(laui),
-                    team_laui=request.team_laui
-                )
+                WikiTagRequest(tag=t, wiki_laui=ObjectId(laui), team_laui=request.team_laui)
             )
         return {"status": "ok", "wiki_laui": laui, "created": True}
 
@@ -1250,12 +1347,14 @@ class WikiService:
             item_type="folder.ai",
             parent_laui=source.parent_laui,
             account_laui=source.account_laui,
-            project_laui=source.project_laui
+            project_laui=source.project_laui,
         )
         folder = await self.item_orchestrator.ensure_item_exists(
             BaseCreateItemRequest(**folder_item_model.model_dump())
         )
-        excerpt = (request.anchor or request.instruction or "comment").strip().replace("\n", " ")[:60]
+        excerpt = (
+            (request.anchor or request.instruction or "comment").strip().replace("\n", " ")[:60]
+        )
         res = await self.item_orchestrator.create_item(
             BaseCreateItemRequest(
                 **{
@@ -1270,16 +1369,13 @@ class WikiService:
                     # string columns in the doc_cr schema (an ObjectId here is a 500)
                     "source_wiki_laui": str(request.wiki_laui),
                     "target_revision": request.target_revision,
-                    "assigned_agent_laui": str(request.agent_laui) if request.agent_laui else None
+                    "assigned_agent_laui": str(request.agent_laui) if request.agent_laui else None,
                 }
             )
         )
         cr_laui = res.item_laui
         await self.item_orchestrator.create_link(
-            CreateLinkRequest(
-                parent_laui=request.wiki_laui,
-                child_laui=ObjectId(cr_laui)
-            )
+            CreateLinkRequest(parent_laui=request.wiki_laui, child_laui=ObjectId(cr_laui))
         )
         return cr_laui
 

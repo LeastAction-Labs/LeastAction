@@ -112,8 +112,18 @@ function Mermaid({ chart }: { chart: string }) {
 
 /** react-markdown `pre` override: ```mermaid fences render as diagrams. Exported so
  *  other ReactMarkdown call sites (e.g. chat bubbles) get the same behaviour. */
-export function MarkdownPre({ node: _node, children, ...props }: { node?: unknown; children?: React.ReactNode; [key: string]: any }) {
-  const code = React.Children.toArray(children)[0] as React.ReactElement<{ className?: string; children?: React.ReactNode }> | undefined;
+export function MarkdownPre({
+  node: _node,
+  children,
+  ...props
+}: {
+  node?: unknown;
+  children?: React.ReactNode;
+  [key: string]: any;
+}) {
+  const code = React.Children.toArray(children)[0] as
+    | React.ReactElement<{ className?: string; children?: React.ReactNode }>
+    | undefined;
   if (/\blanguage-mermaid\b/.test(code?.props?.className ?? '')) {
     const src = code?.props?.children;
     return <Mermaid chart={(typeof src === 'string' ? src : '').replace(/\n$/, '')} />;
