@@ -130,8 +130,13 @@ services:
     restart: unless-stopped
     command: start-dev --import-realm
     environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # Keycloak admin console login = the LeastAction root account. Applied only when
+      # Keycloak first creates its master realm; later changes go through the console.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${ROOT_USERNAME:-admin123}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${ROOT_PASSWORD:-admin123}
+      # Build its own URLs (login form, theme assets, token issuer) from the
+      # X-Forwarded-* headers the frontend nginx sends, so it works on the app origin.
+      KC_PROXY_HEADERS: xforwarded
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keto
       KC_DB_USERNAME: keto

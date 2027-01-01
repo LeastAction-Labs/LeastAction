@@ -12,6 +12,7 @@ from src.common.exceptions import AuthenticationError, NotFoundError
 from src.common.secrets import get_secret
 from src.core.admin.api_request import AdminCreateUserRequest
 from src.core.admin.service import AdminService
+from src.core.api.utils import RedirectHandler
 from src.core.ee.iam.auth.auth_code_dict import AuthCodeDict
 from src.core.ee.iam.auth.credentials.credentials import (
     AuthorizationCodeCredentials,
@@ -63,7 +64,9 @@ class CredentialsValidator:
             tokens = self.keycloak_service.token(
                 grant_type="authorization_code",
                 code=creds.code,
-                redirect_uri="http://localhost:8080/api/v1/redirect-with-code",
+                # Must be byte-for-byte the redirect_uri sent with the login request
+                # (RedirectHandler.get_sso_login_url), or Keycloak answers invalid_grant.
+                redirect_uri=RedirectHandler().backend_urls["redirect_with_code"],
             )
             userinfo = self.keycloak_service.decode_token(tokens["access_token"])
             email = userinfo.get("email")

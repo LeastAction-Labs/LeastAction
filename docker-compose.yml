@@ -87,7 +87,9 @@ x-backend-env: &backend-env
   AWS: ${AWS:-false}
   EMAIL_OTP: ${EMAIL_OTP:-false}
   KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
-  KEYCLOAK_REDIRECT_URL: http://localhost:8082/realms/leastaction/protocol/openid-connect/auth
+  # Where the browser reaches Keycloak. Leave unset to use APP_PUBLIC_URL: the
+  # frontend nginx proxies /realms/leastaction/ and /resources/ to Keycloak.
+  KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_PUBLIC_URL:-}
   KEYCLOAK_SERVER_URL: http://keycloak:8080/
   MASTER_KEY: ${MASTER_KEY:-}
 
@@ -285,9 +287,14 @@ services:
     container_name: keycloak-dev
     command: start-dev --import-realm
     environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Keycloak admin console login = the LeastAction root account. Applied only when
+      # Keycloak first creates its master realm; later changes go through the console.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${ROOT_USERNAME:-admin123}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${ROOT_PASSWORD:-admin123}
       KC_LOG_LEVEL: org.keycloak.broker:DEBUG,org.keycloak.social:DEBUG
+      # Build its own URLs (login form, theme assets, token issuer) from the
+      # X-Forwarded-* headers the frontend nginx sends, so it works on the app origin.
+      KC_PROXY_HEADERS: xforwarded
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keto
       KC_DB_USERNAME: keto
@@ -615,13 +622,13 @@ configs:
             "implicitFlowEnabled": false,
             "directAccessGrantsEnabled": false,
             "serviceAccountsEnabled": false,
-            "rootUrl": "http://localhost:8080",
-            "baseUrl": "http://localhost:8080",
+            "rootUrl": "${APP_PUBLIC_URL:-http://localhost:8080}",
+            "baseUrl": "${APP_PUBLIC_URL:-http://localhost:8080}",
             "redirectUris": [
-              "http://localhost:8080/api/v1/redirect-with-code"
+              "${APP_PUBLIC_URL:-http://localhost:8080}/api/v1/redirect-with-code"
             ],
             "webOrigins": [
-              "http://localhost:8080"
+              "${APP_PUBLIC_URL:-http://localhost:8080}"
             ],
             "secret": "lJMM4C2cGetVkKvJoEPzlVGrGpP7esG2"
           }

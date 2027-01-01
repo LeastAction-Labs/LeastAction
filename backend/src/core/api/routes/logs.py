@@ -5,6 +5,7 @@
 # Use of this file outside those terms is not permitted.
 import asyncio
 import json
+import re
 import traceback
 from collections.abc import AsyncGenerator
 from typing import Any
@@ -47,6 +48,12 @@ _CATEGORY_GLOB: dict[str, str] = {
 _DATE_PLACEHOLDER = "{date}"
 
 
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# Free-form categories fall back to `category=<name>/...`; keep them to a plain
+# name so they cannot climb out of the logs folder or break out of the SQL string.
+_CATEGORY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
 def _build_glob(logs_dir, category: str | None, date: str | None) -> str:
     base = str(logs_dir)
     # Use explicit wildcards per level so path structure stays valid for all categories.
@@ -64,25 +71,50 @@ def _build_glob(logs_dir, category: str | None, date: str | None) -> str:
     return f"{base}/**/*.log"
 
 
+def _sandboxed_connection(logs_dir) -> duckdb.DuckDBPyConnection:
+    """An in-memory DuckDB that can read the logs folder and nothing else.
+
+    The SQL comes from the caller, and DuckDB's table functions (read_text,
+    read_csv, glob, ATTACH, COPY ... TO) reach the whole filesystem by default,
+    which in this container includes config and keys. Allow only the logs folder,
+    turn every other file access off, and lock the settings so the query cannot
+    turn them back on.
+    """
+    con = duckdb.connect(":memory:")
+    con.execute("SET autoinstall_known_extensions = false")
+    con.execute("SET autoload_known_extensions = false")
+    con.execute("SET allowed_directories = ?", [[f"{logs_dir}/"]])
+    con.execute("SET enable_external_access = false")
+    con.execute("SET lock_configuration = true")
+    return con
+
+
 def _run_duckdb_query(sql: str, category: str | None, date: str | None) -> dict:
     if not category:
         return {
             "error": "category is required. Use one of: PERFORMANCE, CRON, TASK_HISTORY, CELERY, API, TASK"
         }
+    if not _CATEGORY_RE.match(category):
+        return {"error": "category may contain only letters, digits, '_' and '-'"}
+    if date is not None and not _DATE_RE.match(date):
+        return {"error": "date must be YYYY-MM-DD"}
     sql_stripped = sql.strip()
     upper = sql_stripped.upper()
     if ";" in sql_stripped or not (upper.startswith("SELECT") or upper.startswith("WITH")):
         return {"error": "Only SELECT queries are allowed"}
     try:
-        logs_dir = Config().logs_dir
+        logs_dir = Config().logs_dir.resolve()
         glob = _build_glob(logs_dir, category, date)
-        con = duckdb.connect(":memory:")
-        con.execute(
-            f"CREATE VIEW logs AS SELECT * FROM read_json_auto("
-            f"'{glob}', union_by_name=True, ignore_errors=True)"
-        )
-        result = con.execute(sql_stripped).fetchall()
-        columns = [desc[0] for desc in con.description]
+        con = _sandboxed_connection(logs_dir)
+        try:
+            con.execute(
+                f"CREATE VIEW logs AS SELECT * FROM read_json_auto("
+                f"'{glob}', union_by_name=True, ignore_errors=True)"
+            )
+            result = con.execute(sql_stripped).fetchall()
+            columns = [desc[0] for desc in con.description]
+        finally:
+            con.close()
         rows = [list(row) for row in result]
         return {"columns": columns, "rows": rows, "row_count": len(rows)}
     except Exception as exc:
