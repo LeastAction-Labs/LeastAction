@@ -100,6 +100,27 @@ services:
       keto-migrate-test:
         condition: service_completed_successfully 
 
+  # Same as key-init in the root docker-compose.yml: generate the JWT keypair and the
+  # MASTER_KEY (encrypts stored connection secrets) into a volume, once. The backend
+  # reads keys/master_key at startup and refuses to start without it. PUBLIC_KEY /
+  # PRIVATE_KEY / MASTER_KEY in the environment still win over these files.
+  key-init-test:
+    image: alpine:3.20
+    command: >
+      sh -c "
+      apk add --no-cache openssl >/dev/null &&
+      if [ ! -f /keys/private_key.pem ]; then
+        openssl genrsa -out /keys/private_key.pem 2048 &&
+        openssl rsa -in /keys/private_key.pem -pubout -out /keys/public_key.pem;
+      fi &&
+      if [ ! -f /keys/master_key ]; then
+        openssl rand -base64 32 > /keys/master_key &&
+        chmod 600 /keys/master_key;
+      fi &&
+      chown -R 1000:1000 /keys"
+    volumes:
+      - keys_test_data:/keys
+
   db-change-streamer-test:
     image: la-backend-test
     build:
@@ -111,11 +132,14 @@ services:
     volumes:
       - ../config:/config
       - logs_data_test:/logs
+      - keys_test_data:/backend/keys:ro
     environment:
       - REDIS_URL=redis://redis-test:6379
       - MONGO_TEST_URI=mongodb://mongodb-test:27017/LeastActionTest?replicaSet=rs0
       - ENV=test
     depends_on:
+      key-init-test:
+        condition: service_completed_successfully
       mongodb-test:
         condition: service_healthy
       redis-test:
@@ -129,11 +153,14 @@ services:
     volumes:
       - ../config:/config
       - logs_data_test:/logs
+      - keys_test_data:/backend/keys:ro
     environment:
       - KETO_READ_URL=http://keto-test:4466/relation-tuples
       - KETO_WRITE_URL=http://keto-test:4467/admin/relation-tuples/
       - REDIS_URL=redis://redis-test:6379
     depends_on:
+      key-init-test:
+        condition: service_completed_successfully
       mongodb-test:
         condition: service_healthy
       redis-test:
@@ -162,6 +189,7 @@ services:
       - ../config:/config
       - ../docs:/docs
       - logs_data_test:/logs
+      - keys_test_data:/backend/keys:ro
       - test_tmp_data:/tmp
       - ./tests:/backend/tests:ro
       - ./conftest.py:/backend/conftest.py:ro
@@ -177,6 +205,8 @@ services:
       - PUBLIC_KEY=${PUBLIC_KEY}
       - PRIVATE_KEY=${PRIVATE_KEY}
     depends_on:
+      key-init-test:
+        condition: service_completed_successfully
       mongodb-test:
         condition: service_healthy
       redis-test:
@@ -199,6 +229,7 @@ services:
     volumes:
       - ../config:/config
       - logs_data_test:/logs
+      - keys_test_data:/backend/keys:ro
       - test_tmp_data:/tmp
     environment:
       - REDIS_HOST=redis-test
@@ -211,6 +242,8 @@ services:
       - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL:-}
       - API_CLIENT_BASE_URL=http://backend-test:8000/api/v1
     depends_on:
+      key-init-test:
+        condition: service_completed_successfully
       mongodb-test:
         condition: service_healthy
       redis-test:
@@ -231,6 +264,7 @@ services:
     volumes:
       - ../config:/config
       - logs_data_test:/logs
+      - keys_test_data:/backend/keys:ro
       - test_tmp_data:/tmp
     environment:
       - REDIS_HOST=redis-test
@@ -243,6 +277,8 @@ services:
       - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL:-}
       - API_CLIENT_BASE_URL=http://backend-test:8000/api/v1
     depends_on:
+      key-init-test:
+        condition: service_completed_successfully
       mongodb-test:
         condition: service_healthy
       redis-test:
@@ -263,6 +299,7 @@ services:
     volumes:
       - ../config:/config
       - logs_data_test:/logs
+      - keys_test_data:/backend/keys:ro
       - test_tmp_data:/tmp
     environment:
       - REDIS_HOST=redis-test
@@ -275,6 +312,8 @@ services:
       - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL:-}
       - API_CLIENT_BASE_URL=http://backend-test:8000/api/v1
     depends_on:
+      key-init-test:
+        condition: service_completed_successfully
       mongodb-test:
         condition: service_healthy
       redis-test:
@@ -287,3 +326,4 @@ volumes:
   postgres_test_data:
   test_tmp_data:
   logs_data_test:
+  keys_test_data:
