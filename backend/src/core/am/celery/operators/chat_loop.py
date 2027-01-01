@@ -142,8 +142,12 @@ class AgentChatLoop:
         self.memory = MemoryProxy(am_config, api_client)
 
     async def _append(
-        self, ctx: AgentRunContext, role: Role, content: str, cost: float = 0.0,
-        meta: dict | None = None
+        self,
+        ctx: AgentRunContext,
+        role: Role,
+        content: str,
+        cost: float = 0.0,
+        meta: dict | None = None,
     ):
         return await self.tm.append_turn(
             role=role,
@@ -151,7 +155,7 @@ class AgentChatLoop:
             meta=meta,
             thread_laui=ObjectId(ctx.thread_laui),
             cost_usd=cost,
-            auth_token=ctx.user_access_token
+            auth_token=ctx.user_access_token,
         )
 
     async def _resolve_connection(self, ctx: AgentRunContext, item: Any) -> dict:
@@ -161,16 +165,22 @@ class AgentChatLoop:
         conn_item = await self.api.get_item(ctx.user_access_token, str(conn_laui), ctx.session_id)
         return getattr(conn_item, "content", None) or {}
 
-    async def _watch_cancel(self, ctx: AgentRunContext, thread_laui: str, cancel_event: threading.Event) -> None:
+    async def _watch_cancel(
+        self, ctx: AgentRunContext, thread_laui: str, cancel_event: threading.Event
+    ) -> None:
         try:
-            await self.tm.wait_cancelled(ObjectId(thread_laui), ctx.user_access_token, self.cfg.cancel_poll_interval)
+            await self.tm.wait_cancelled(
+                ObjectId(thread_laui), ctx.user_access_token, self.cfg.cancel_poll_interval
+            )
             cancel_event.set()
         except asyncio.CancelledError:
             raise
         except Exception as e:
             log_error("am", "AgentChatLoop", "_watch_cancel", f"thread={thread_laui}: {e}")
 
-    async def _heartbeat_loop(self, ctx: AgentRunContext, thread_laui: PydanticObjectId, interval: float = 15.0) -> None:
+    async def _heartbeat_loop(
+        self, ctx: AgentRunContext, thread_laui: PydanticObjectId, interval: float = 15.0
+    ) -> None:
         """Liveness beacon while this worker owns the run — so a long turn (e.g. one
         that calls a slow tool) is not falsely reconciled to
         ERROR as a stale thread. Mirrors the deep engine's heartbeat."""
@@ -457,7 +467,11 @@ class AgentChatLoop:
         run_model, files = self._load_run_model(codeblock, ctx.session_id)
         try:
             async with AMMCPClient(
-                ctx.user_access_token, self.cfg, self.api, str(ctx.thread_laui), action_ctx=action_ctx
+                ctx.user_access_token,
+                self.cfg,
+                self.api,
+                str(ctx.thread_laui),
+                action_ctx=action_ctx,
             ) as mcp:
                 tools = _allowed_tools(await mcp.tools_for_model(), item)
                 log_info(
@@ -506,7 +520,11 @@ class AgentChatLoop:
                             ctx,
                             Role.TOOL,
                             "result",
-                            meta={"kind": "tool_result", "tool": name, "result": str(out or "")[:4000]},
+                            meta={
+                                "kind": "tool_result",
+                                "tool": name,
+                                "result": str(out or "")[:4000],
+                            },
                         )
                         lc.append(ToolMessage(content=out, tool_call_id=tc.get("id") or name))
                         # auto-link the doc_wiki card to this run, so the Scroll feed
@@ -517,9 +535,7 @@ class AgentChatLoop:
                         # card pointed at its drafting thread (where revisions happen)
                         if name == "update_wiki" and args.get("wiki_laui") and not args.get("step"):
                             await self._link_wiki_thread(ctx, str(args["wiki_laui"]))
-                return (
-                    text or "I reached the tool-call limit before finishing."
-                ), "success", cost
+                return (text or "I reached the tool-call limit before finishing."), "success", cost
         finally:
             for f in files:
                 try:
@@ -584,7 +600,9 @@ class AgentChatLoop:
                 )
             # Pin what this run is actually running on onto the thread, so the UI can
             # show per-conversation skills instead of the agent's current config.
-            await tm.set_skill_lauis(thread_laui, [ObjectId(s["laui"]) for s in skills], ctx.user_access_token)
+            await tm.set_skill_lauis(
+                thread_laui, [ObjectId(s["laui"]) for s in skills], ctx.user_access_token
+            )
             skill_content = "\n\n".join(s["content"] for s in skills if s["content"])
 
             now_line = (
@@ -618,7 +636,12 @@ class AgentChatLoop:
             attached = await prompting.attachment_context(
                 ctx,
                 self.api,
-                [str(s) for s in (await tm.get_thread(thread_laui, ctx.user_access_token)).source_wiki_lauis],
+                [
+                    str(s)
+                    for s in (
+                        await tm.get_thread(thread_laui, ctx.user_access_token)
+                    ).source_wiki_lauis
+                ],
                 prompting.output_parent(item),
             )
             if attached:
@@ -654,7 +677,14 @@ class AgentChatLoop:
             try:
                 if getattr(item, "mcp_tools", False):
                     text, status, cost = await self._run_tool_loop(
-                        ctx, connection, system_prompt, messages, codeblock, cancel_event, refined, item
+                        ctx,
+                        connection,
+                        system_prompt,
+                        messages,
+                        codeblock,
+                        cancel_event,
+                        refined,
+                        item,
                     )
                 else:
                     text, status, cost = await self._run_streaming(
@@ -671,7 +701,9 @@ class AgentChatLoop:
             messages.append({"role": "assistant", "content": text})
             idx = await self._append(ctx, Role.ASSISTANT, text, cost)
             window = self.cfg.checkpoint_window_turns * 2
-            await self.ckpt.create_checkpoint(str(thread_laui), idx, {"messages": messages[-window:]})
+            await self.ckpt.create_checkpoint(
+                str(thread_laui), idx, {"messages": messages[-window:]}
+            )
             total = await tm.add_cost(thread_laui, cost, ctx.user_access_token)
 
             if status == "cancelled":
@@ -696,7 +728,11 @@ class AgentChatLoop:
             from src.core.am.celery.engine.post_turn import remember_conversation
 
             await remember_conversation(
-                ctx, item, " ".join(new_prompts), text, self.api,
+                ctx,
+                item,
+                " ".join(new_prompts),
+                text,
+                self.api,
                 team_laui=getattr(item, "team_laui"),
             )
             # --- end-of-turn checkpoint: memory facts + optional skill refinement (§5.5/§6) ---

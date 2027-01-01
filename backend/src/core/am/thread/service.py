@@ -7,8 +7,13 @@ from src.core.am.config import COLL_CHECKPOINTS, AMConfig
 from src.core.am.schema import Turn
 from src.core.am.thread.repo import ThreadRepository
 from src.core.am.thread.schema import (
-    CreateThread, Thread, ThreadEnhanced, ThreadFilter,
-    ThreadProjection, ThreadState, UpdateThread,
+    CreateThread,
+    Thread,
+    ThreadEnhanced,
+    ThreadFilter,
+    ThreadProjection,
+    ThreadState,
+    UpdateThread,
 )
 from src.core.am.transcript.repo import TranscriptRepository
 from src.core.am.transcript.schema import CreateTranscript, Role, TranscriptProjection
@@ -16,7 +21,9 @@ from src.core.db.transaction import transactional
 
 
 class ThreadService:
-    def __init__(self, thread_repo: ThreadRepository, transcript_repo: TranscriptRepository) -> None:
+    def __init__(
+        self, thread_repo: ThreadRepository, transcript_repo: TranscriptRepository
+    ) -> None:
         self.thread_repo = thread_repo
         self.transcript_repo = transcript_repo
         self.am_config = AMConfig()
@@ -30,10 +37,7 @@ class ThreadService:
     async def get_thread_enhanced(self, thread_laui: PydanticObjectId) -> ThreadEnhanced:
         thread: Thread = await self._reconcile_stale_thread(thread_laui)
         turns = await self.get_turns(thread_laui)
-        return ThreadEnhanced(
-            **thread.model_dump(),
-            turns=turns
-        )
+        return ThreadEnhanced(**thread.model_dump(), turns=turns)
 
     @transactional
     async def _reconcile_stale_thread(self, thread_laui: PydanticObjectId) -> Thread:
@@ -52,16 +56,11 @@ class ThreadService:
                 role=Role.SYSTEM,
                 content="The worker running this thread stopped responding - run abandoned; partial work saved.",
             ),
-            UpdateThread(
-                laui=ObjectId(thread.laui),
-                state=ThreadState.ERROR
-            ),
-            return_thread=True
+            UpdateThread(laui=ObjectId(thread.laui), state=ThreadState.ERROR),
+            return_thread=True,
         )
 
-    async def get_threads(
-        self, filter: ThreadFilter, limit: int = 50
-    ) -> list[ThreadProjection]:
+    async def get_threads(self, filter: ThreadFilter, limit: int = 50) -> list[ThreadProjection]:
         """All threads tagged to a doc_wiki card (across agents), newest first —
         the Chat sub-tabs. Each carries agent_task_laui + a title."""
         threads = await self.thread_repo.find_threads(
@@ -69,7 +68,7 @@ class ThreadService:
             projections=["agent_task_laui", "state", "title", "created_at", "updated_at"],
             sort_by="updated_at",
             sort_order="desc",
-            limit=limit
+            limit=limit,
         )
         """
         for t in threads:
@@ -92,7 +91,9 @@ class ThreadService:
         return await self.thread_repo.update_thread(thread)
 
     async def handle_update_thread_request(self, request: UpdateThreadRequest):
-        thread_update = UpdateThread(laui=request.thread_laui, **request.model_dump(exclude_unset=True))
+        thread_update = UpdateThread(
+            laui=request.thread_laui, **request.model_dump(exclude_unset=True)
+        )
         if request.cancel_requested:
             thread = await self.get_thread(request.thread_laui)
             if thread.state == ThreadState.AWAITING_HANDOVER or thread.pending_approvals:
@@ -103,7 +104,9 @@ class ThreadService:
         return await self.update_thread(thread_update)
 
     @transactional
-    async def append_turn(self, turn: Turn, new_thread: UpdateThread, return_thread: bool = False) -> int | Thread:
+    async def append_turn(
+        self, turn: Turn, new_thread: UpdateThread, return_thread: bool = False
+    ) -> int | Thread:
 
         # the repo update increments turn_index by passed value
         new_thread.turn_index = 1
@@ -112,9 +115,7 @@ class ThreadService:
 
         await self.transcript_repo.create_transcript(
             CreateTranscript(
-                **turn.model_dump(),
-                thread_laui=ObjectId(thread.laui),
-                turn_index=thread.turn_index
+                **turn.model_dump(), thread_laui=ObjectId(thread.laui), turn_index=thread.turn_index
             )
         )
 
@@ -123,10 +124,14 @@ class ThreadService:
 
         return thread.turn_index
 
-    async def get_turns(self, thread_laui: PydanticObjectId, limit: int = 5000) -> list[TranscriptProjection]:
+    async def get_turns(
+        self, thread_laui: PydanticObjectId, limit: int = 5000
+    ) -> list[TranscriptProjection]:
         # Sorted ascending and capped, so the cap keeps the OLDEST N turns.
         # 5000 is well clear of any real run; paginate if that ever changes.
-        return await self.transcript_repo.find_transcripts({"thread_laui": thread_laui}, sort_by="turn_index", limit=limit)
+        return await self.transcript_repo.find_transcripts(
+            {"thread_laui": thread_laui}, sort_by="turn_index", limit=limit
+        )
 
     @transactional
     async def delete_thread(self, thread_laui: PydanticObjectId):

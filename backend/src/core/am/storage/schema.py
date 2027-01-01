@@ -51,7 +51,10 @@ class FileStore(Protocol):
     bucket, so every write is scoped to whichever team's store this is."""
 
     async def apresign_put(
-        self, filename: str, content_type: str | None = None, size_hint: int | None = None,
+        self,
+        filename: str,
+        content_type: str | None = None,
+        size_hint: int | None = None,
     ) -> dict[str, Any]:
         """Reserve a file in the bound account and return a browser-direct upload
         target: ``{url, method, headers, ref}`` where ``ref`` is the new
@@ -65,25 +68,27 @@ class FileStore(Protocol):
         single-shot PUT."""
         ...
 
-    async def aput_bytes(self, filename: str, data: bytes, content_type: str | None = None) -> StorageRef:
+    async def aput_bytes(
+        self, filename: str, data: bytes, content_type: str | None = None
+    ) -> StorageRef:
         """Server-side write of a NEW file (e.g. a converted PDF) — no browser
         involved."""
         ...
 
-    async def aupdate_bytes(self, ref: StorageRef, data: bytes, content_type: str | None = None) -> None:
+    async def aupdate_bytes(
+        self, ref: StorageRef, data: bytes, content_type: str | None = None
+    ) -> None:
         """Overwrite an EXISTING file's content in place — e.g. rebuilding a
         template's anchored binary after a field is renamed. Distinct from
         :meth:`aput_bytes` so repeated rebuilds don't leave orphan files behind
         in the connected account the way always minting a new id would."""
         ...
 
-    async def aget_bytes(self, ref: StorageRef) -> bytes:
-        ...
+    async def aget_bytes(self, ref: StorageRef) -> bytes: ...
 
     async def ahead(self, ref: StorageRef) -> dict[str, Any] | None:
         """Existence + size check, or ``None`` if the object isn't there / isn't
         finished uploading yet."""
         ...
 
-    async def adelete(self, ref: StorageRef) -> None:
-        ...
+    async def adelete(self, ref: StorageRef) -> None: ...

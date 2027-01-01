@@ -48,7 +48,7 @@ function RouteComponent() {
       return;
     }
 
-    (async () => {
+    void (async () => {
       try {
         const tokens = await exchangeGoogleCode(code, `${window.location.origin}/public/google-callback`);
         post({ ok: true, tokens, state });

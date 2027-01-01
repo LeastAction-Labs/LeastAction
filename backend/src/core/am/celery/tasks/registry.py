@@ -126,9 +126,11 @@ def _mark_thread_error(
                 thread_laui=ObjectId(thread_laui),
                 role=Role.SYSTEM,
                 content=note,
-                auth_token=ctx.user_access_token
+                auth_token=ctx.user_access_token,
             )
-        await tm.set_state(ObjectId(thread_laui), ThreadState.ERROR, ctx.user_access_token, error=error)
+        await tm.set_state(
+            ObjectId(thread_laui), ThreadState.ERROR, ctx.user_access_token, error=error
+        )
 
     try:
         loop.run_until_complete(_mark())
@@ -158,7 +160,9 @@ def execute_agent_action(self, ctx_dict: dict[str, Any]):
     loop = get_worker_loop()
     try:
         log_info("am", "execute_agent_action", "started", f"action={item_laui}")
-        return loop.run_until_complete(_run_agent_action(item_laui, token, api_client=get_api_client()))
+        return loop.run_until_complete(
+            _run_agent_action(item_laui, token, api_client=get_api_client())
+        )
     except Exception as e:
         log_error("am", "execute_agent_action", "failed", f"action={item_laui}: {e}")
         raise
@@ -195,7 +199,9 @@ def _transform_payload(payload: dict, result: str, failed: bool) -> dict:
     no_changes = not result_failed and status == "no_changes"
     payload["status"] = "failed" if result_failed else ("skipped" if no_changes else "done")
     payload["result_summary"] = (result or "") or None
-    summary, url = _summarize(payload.get("tool_name", ""), payload.get("summary", ""), data, result_failed)
+    summary, url = _summarize(
+        payload.get("tool_name", ""), payload.get("summary", ""), data, result_failed
+    )
     payload["summary"] = summary
     url = url or _extract_url(result or "")
     payload["external_url"] = url if url else None
@@ -222,7 +228,9 @@ async def _run_agent_action(item_laui: str, token: str, api_client: APIClient) -
         args = json.loads(item.get("call_args") or "{}")
     except Exception:
         args = {}
-    async with AMMCPClient(token, cfg, api_client, thread_laui=item.get("thread_laui"), replay=True) as mcp:
+    async with AMMCPClient(
+        token, cfg, api_client, thread_laui=item.get("thread_laui"), replay=True
+    ) as mcp:
         result = await mcp.call(tool_name, args)
     failed = result.startswith(f"Tool '{tool_name}' failed:")
     payload = _transform_payload(item, result, failed=failed)

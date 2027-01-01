@@ -46,10 +46,10 @@ _TIER_MULTIPLIERS = {"flex": 0.5, "batch": 0.5}
 def _base_model(model: str) -> str:
     for prefix in _REGION_PREFIXES:
         if model.startswith(prefix):
-            model = model[len(prefix):]
+            model = model[len(prefix) :]
             break
     if model.startswith("anthropic."):
-        model = model[len("anthropic."):]
+        model = model[len("anthropic.") :]
     return model
 
 

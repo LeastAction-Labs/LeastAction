@@ -32,7 +32,7 @@ interface CreateProjectModalProps {
 }
 
 export default function CreateProjectModal({ open, onClose, onSuccess }: CreateProjectModalProps) {
-  const { showSuccess, showError } = useNotification();
+  const { showSuccess, showWarning, showError } = useNotification();
   const { accountLaui, setProjectLauis, setCurrentProjectLaui } = useGlobal();
   const { catalogState } = useCatalog();
   const { setItems, setIsLoading, setLoadedChildren, setExpandedItems } = catalogState;
@@ -76,11 +76,22 @@ export default function CreateProjectModal({ open, onClose, onSuccess }: CreateP
       if (!projectLaui) throw new Error('Failed to get project LAUI from response');
 
       // 2. Optionally bootstrap the folder structure
+      let folderError = '';
       if (setupStructure) {
-        await bootstrapProject(projectLaui);
+        try {
+          await bootstrapProject(projectLaui);
+        } catch (error) {
+          folderError = error instanceof Error ? error.message : 'The request failed';
+        }
       }
 
-      showSuccess(`Project "${name.trim()}" created successfully`);
+      if (folderError) {
+        showWarning(
+          `Project "${name.trim()}" was created, but not its folders: ${folderError}. To add them, create it again with the same name.`,
+        );
+      } else {
+        showSuccess(`Project "${name.trim()}" created successfully`);
+      }
 
       // 3. Refresh the sidebar tree
       try {

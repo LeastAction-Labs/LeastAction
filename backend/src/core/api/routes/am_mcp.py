@@ -1,4 +1,3 @@
-
 from fastapi import APIRouter, Depends
 
 from src.common.context_vars.user_context import get_user_laui
@@ -10,9 +9,7 @@ am_mcp = APIRouter()
 
 
 @am_mcp.get("/mcp/tools")
-async def list_mcp_tools(
-    agent_manager: AgentManager = Depends(get_agent_manager)
-):
+async def list_mcp_tools(agent_manager: AgentManager = Depends(get_agent_manager)):
     """The calling user's available MCP tools (self-tools already stripped),
     tagged by source (``mcp`` vs AM's own ``builtin`` registry) — feeds the
     tool-allowlist picker in the agent editor."""
@@ -29,14 +26,23 @@ async def list_mcp_tools(
         await api_client.close()
     tools = [{**t, "source": "mcp"} for t in mcp_tools]
     tools += [
-        {"name": name, "description": spec["description"], "input_schema": spec["input_schema"], "source": "builtin"}
+        {
+            "name": name,
+            "description": spec["description"],
+            "input_schema": spec["input_schema"],
+            "source": "builtin",
+        }
         for name, spec in BUILTIN_TOOLS.items()
     ]
     from src.core.am.celery.engine.google_workspace import GOOGLE_TOOLS
 
     tools += [
-        {"name": name, "description": desc, "input_schema": {"type": "object", "properties": {}},
-         "source": "mcp"}
+        {
+            "name": name,
+            "description": desc,
+            "input_schema": {"type": "object", "properties": {}},
+            "source": "mcp",
+        }
         for name, desc in GOOGLE_TOOLS.items()
     ]
     return {"tools": tools}

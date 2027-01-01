@@ -6,7 +6,11 @@
 import traceback
 
 from fastapi import APIRouter, Depends, HTTPException
-from src.core.am.api_request import CreateAgentTaskRequest, RunAgentTaskRequest, RunAgentTaskResponse
+from src.core.am.api_request import (
+    CreateAgentTaskRequest,
+    RunAgentTaskRequest,
+    RunAgentTaskResponse,
+)
 from src.core.am.service import AgentManager, get_agent_manager
 from src.common.exceptions import LAException
 from src.common.logger.logger import log_error
@@ -39,9 +43,7 @@ async def run_agent_task(
     try:
         return convert_objectid_to_str((await agent_manager.run_agent_task(request)).model_dump())
     except LAException as e:
-        log_error(
-            "API", "agent_task_router", "run", f"{e.message}\n{traceback.format_exc()}"
-        )
+        log_error("API", "agent_task_router", "run", f"{e.message}\n{traceback.format_exc()}")
         raise HTTPException(
             status_code=e.http_status_code, detail={"message": e.message, "detail": e.detail}
         )

@@ -9,10 +9,10 @@ import { useEffect } from 'react';
 
 import { Box, Typography } from '@mui/material';
 
-import MarkdownRenderer from '@/components/browse/MarkdownRenderer';
-import TaskView from '@/components/browse/TaskDetails/TaskView';
 import KnowledgeReader from '@/components/am/KnowledgeReader';
 import type { DocWikiCard } from '@/components/am/scrollFeedShared';
+import MarkdownRenderer from '@/components/browse/MarkdownRenderer';
+import TaskView from '@/components/browse/TaskDetails/TaskView';
 import { useCatalog } from '@/contexts/CatalogContext';
 
 import CatalogItemSidebar from '../TabView/CatalogItemSidebar';

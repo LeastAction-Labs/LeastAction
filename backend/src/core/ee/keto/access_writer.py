@@ -63,7 +63,7 @@ async def process_link_payload(link_payload: LinkPayload):
             relation=Relation.TRUE_PARENT if link_payload.true_parent else Relation.FALSE_PARENTS,
             subject_namespace=Namespace.ITEM,
             subject_relation="",
-            subject_object=link_payload.parent_laui
+            subject_object=link_payload.parent_laui,
         )
         await keto_client.delete_relation(relation_tuple)
 
@@ -130,12 +130,16 @@ async def process_access_patch(access_patch: AccessPatch, object_laui: str, obje
 async def process_item_payload(item_payload: ItemPayload):
     if item_payload.action == "delete":
         await keto_client.delete_relation(
-            relation_tuple=RelationTupleParams(namespace=Namespace.ITEM, object=item_payload.item_laui)
+            relation_tuple=RelationTupleParams(
+                namespace=Namespace.ITEM, object=item_payload.item_laui
+            )
         )
         return
 
     elif item_payload.action == "drop":
-        await keto_client.delete_relation(relation_tuple=RelationTupleParams(namespace=Namespace.ITEM))
+        await keto_client.delete_relation(
+            relation_tuple=RelationTupleParams(namespace=Namespace.ITEM)
+        )
         return
 
     await process_access_patch(
@@ -148,11 +152,15 @@ async def process_item_payload(item_payload: ItemPayload):
 async def process_group_payload(group_payload: GroupPayload):
     if group_payload.action == "delete":
         await keto_client.delete_relation(
-            relation_tuple=RelationTupleParams(namespace=Namespace.GROUP, object=group_payload.group_laui)
+            relation_tuple=RelationTupleParams(
+                namespace=Namespace.GROUP, object=group_payload.group_laui
+            )
         )
         return
     elif group_payload.action == "drop":
-        await keto_client.delete_relation(relation_tuple=RelationTupleParams(namespace=Namespace.GROUP))
+        await keto_client.delete_relation(
+            relation_tuple=RelationTupleParams(namespace=Namespace.GROUP)
+        )
         return
     await process_access_patch(
         access_patch=group_payload.access_patch,

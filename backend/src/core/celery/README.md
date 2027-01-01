@@ -305,7 +305,7 @@ Orchestrates the complete lifecycle of task execution with support for synchrono
 ```python
 {
     "status": "success",  # or "failed"
-    "output": {...}
+    "output": {...},
 }
 ```
 Execution completes immediately after `run()` returns.
@@ -1235,21 +1235,22 @@ async def _update_heartbeat(self, la_task_object: TaskRequest) -> None:
     await self.api_client.update_item(
         la_task_object.user_access_token,  # NEW: Explicit token
         la_task_object,
-        update_data=TaskUpdateData(...)
+        update_data=TaskUpdateData(...),
     )
 ```
 
 #### In CronExecutor
 ```python
 def __init__(self, project_id: str, interval: int, api_client: APIClient, system_auth_token: str):
-    # ... 
+    # ...
     self.system_auth_token = system_auth_token  # System-level permissions
-    
+
+
 async def _trigger_task_ready_to_run(self) -> bool:
     # Use system token for background cron operations
     tasks = await self.api_client.get_tasks_ready_to_run(
         self.system_auth_token,  # NEW: System token
-        project_laui
+        project_laui,
     )
 ```
 

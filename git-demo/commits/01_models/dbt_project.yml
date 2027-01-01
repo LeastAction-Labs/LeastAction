@@ -1,0 +1,17 @@
+name: shop
+version: '1.0.0'
+config-version: 2
+
+# The dbt server has the profile. Beta and prod differ only in the schema it writes to.
+profile: demo
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+target-path: "target"
+
+models:
+  shop:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

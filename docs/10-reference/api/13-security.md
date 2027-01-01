@@ -175,6 +175,8 @@ The following item types **cannot** be created via `/api/v1/catalog/create`:
 - Tasks: `POST /api/v1/task`
 - Actions: `POST /api/v1/action`
 
+**Sync actions**: `POST /api/v1/action/sync` runs an existing action inside the API process, not in a worker. It needs view permission on the action and on its connection, and it only accepts actions marked `sync`. Give edit access to such actions only to people you trust to run code in the API process.
+
 **Validation**:
 
 ```python

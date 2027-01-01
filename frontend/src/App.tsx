@@ -11,6 +11,7 @@ import { RouterProvider, createRouter } from '@tanstack/react-router';
 
 import { ThemeProvider as MuiThemeProvider } from '@mui/material/styles';
 
+import RouteError from './components/errors/RouteError';
 import { AIProvider } from './contexts/AIContext';
 import { ActionProvider } from './contexts/ActionContext';
 import { AuthProvider } from './contexts/AuthContext';
@@ -23,7 +24,6 @@ import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { TimeFormatProvider } from './contexts/TimeFormatContext';
 import { TourProvider } from './contexts/TourContext';
 import { UserCacheProvider } from './contexts/UserCacheContext';
-import RouteError from './components/errors/RouteError';
 import { routeTree } from './routeTree.gen';
 import { buildMuiTheme } from './styles/muiTheme';
 

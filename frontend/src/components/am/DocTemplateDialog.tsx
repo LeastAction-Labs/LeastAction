@@ -25,10 +25,10 @@ import {
 
 import { useGlobal } from '@/contexts/GlobalContext';
 import {
+  type DocTemplate,
   deleteDocTemplate,
   listDocTemplates,
   uploadDocTemplate,
-  type DocTemplate,
 } from '@/services/am.service';
 
 interface Props {
@@ -115,8 +115,8 @@ export default function DocTemplateDialog({ open, onClose, onChanged }: Props) {
       </DialogTitle>
       <DialogContent>
         <Typography sx={{ fontSize: '0.8rem', color: 'var(--text-secondary)', mb: 2 }}>
-          Upload a Word (.docx) letterhead. When you prepare a document to attach to an email
-          reply, you can start it from one of these templates instead of a plain page.
+          Upload a Word (.docx) letterhead. When you prepare a document to attach to an email reply,
+          you can start it from one of these templates instead of a plain page.
         </Typography>
 
         <TextField

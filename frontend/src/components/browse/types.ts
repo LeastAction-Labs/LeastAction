@@ -34,8 +34,8 @@ export type CatalogItem = {
   is_published?: boolean;
   marketplace_laui?: string;
   version_compatibility?: { core?: string[]; python?: string; la_interface?: string };
-  version_details?: { deprecated?: boolean; deprecated_at?: string;[key: string]: unknown };
-  folder_metadata?: { alias?: string }
+  version_details?: { deprecated?: boolean; deprecated_at?: string; [key: string]: unknown };
+  folder_metadata?: { alias?: string };
 };
 
 export type FormMode = 'create' | 'edit' | 'view' | null;
@@ -158,6 +158,8 @@ export type FullItemData = {
   verified?: boolean;
   is_published?: boolean;
   has_unpublished_changes?: boolean;
+  /** An action with `sync` runs in the API instead of on a worker. */
+  sync?: boolean;
   marketplace_laui?: string;
   [key: string]: unknown; // Allow additional fields from item_type.json schemas
 };

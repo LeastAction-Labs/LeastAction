@@ -222,6 +222,9 @@ action_variables= {
 connection= {
 }
 
+# May also run from a page through POST /api/v1/action/sync
+sync = True
+
 prompt = (
     "Validate that all specified parent tasks have completed successfully with correct timing. "
     "Action variable: parents (list of {task_name, project_laui, account_laui, partition}). "

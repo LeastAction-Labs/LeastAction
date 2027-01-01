@@ -32,6 +32,7 @@ import { getChildCatalogNodesByType, searchCatalogItems } from '@/services/catal
 import DocWikiDetailPanel from './DocWikiDetailPanel';
 import {
   DONE_STATUSES,
+  type DocWikiCard,
   OPEN_STATUSES,
   SCROLL_BRAND,
   emailSnippet,
@@ -39,7 +40,6 @@ import {
   tagStyle,
   timeAgo,
   whoseTurn,
-  type DocWikiCard,
 } from './scrollFeedShared';
 
 interface AgentOption {
@@ -69,11 +69,28 @@ interface Props {
 }
 
 const PROJECTION = [
-  'name', 'description', 'summary', 'kind', 'status', 'tag', 'tags', 'source', 'source_ref',
+  'name',
+  'description',
+  'summary',
+  'kind',
+  'status',
+  'tag',
+  'tags',
+  'source',
+  'source_ref',
   'source_url',
-  'email_subject', 'email_from', 'email_to', 'email_cc', 'email_date',
-  'thread_laui', 'assigned_agent_laui', 'latest_version_laui', 'source_wiki_laui',
-  'collection_name', 'parent_laui', 'created_at',
+  'email_subject',
+  'email_from',
+  'email_to',
+  'email_cc',
+  'email_date',
+  'thread_laui',
+  'assigned_agent_laui',
+  'latest_version_laui',
+  'source_wiki_laui',
+  'collection_name',
+  'parent_laui',
+  'created_at',
 ];
 
 function sourceIcon(source?: string) {
@@ -98,7 +115,17 @@ function sourceIcon(source?: string) {
  * activity) and a right pane (Details / Chat / Docs) for the selected item.
  * Lives inside `/agents` behind the Scroll | Chat toggle.
  */
-export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, docTab, mode, activeTagName, onNav, reloadSignal }: Props) {
+export default function ScrollFeed({
+  agents,
+  teams,
+  teamLaui = '',
+  cardLaui,
+  docTab,
+  mode,
+  activeTagName,
+  onNav,
+  reloadSignal,
+}: Props) {
   const [cards, setCards] = useState<DocWikiCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'pending' | 'done' | 'stats'>('pending');
@@ -108,7 +135,9 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
 
   // tag browse (the second way to read the same cards)
   const [viewMode, setViewMode] = useState<'recent' | 'tags'>(mode ?? 'recent');
-  const [tagGroups, setTagGroups] = useState<{ laui: string; name: string; cards: DocWikiCard[] }[]>([]);
+  const [tagGroups, setTagGroups] = useState<
+    { laui: string; name: string; cards: DocWikiCard[] }[]
+  >([]);
   const [activeTag, setActiveTag] = useState('');
   const [tagsLoading, setTagsLoading] = useState(false);
   // clicking a card's tag jumps to the tag view filtered to that tag; the group
@@ -117,13 +146,35 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
 
   // browse the team's <team>/tags/<tag> folders → the cards soft-linked under each
   const loadTags = useCallback(async () => {
-    if (!teamLaui) { setTagGroups([]); return; }
+    if (!teamLaui) {
+      setTagGroups([]);
+      return;
+    }
     setTagsLoading(true);
     try {
-      const folders = await getChildCatalogNodesByType(teamLaui, 'folder.ai', 'view', false, 1, 100);
-      const tagsRoot = (folders.items ?? []).map((n: any) => n.item).find((f: any) => f.name === 'tags');
-      if (!tagsRoot) { setTagGroups([]); return; }
-      const tagFolders = await getChildCatalogNodesByType(tagsRoot.laui, 'folder.ai', 'view', false, 1, 200);
+      const folders = await getChildCatalogNodesByType(
+        teamLaui,
+        'folder.ai',
+        'view',
+        false,
+        1,
+        100,
+      );
+      const tagsRoot = (folders.items ?? [])
+        .map((n: any) => n.item)
+        .find((f: any) => f.name === 'tags');
+      if (!tagsRoot) {
+        setTagGroups([]);
+        return;
+      }
+      const tagFolders = await getChildCatalogNodesByType(
+        tagsRoot.laui,
+        'folder.ai',
+        'view',
+        false,
+        1,
+        200,
+      );
       const subs = (tagFolders.items ?? []).map((n: any) => n.item);
       const groups = await Promise.all(
         subs.map(async (f: any) => {
@@ -148,8 +199,12 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
   }, [viewMode, loadTags]);
 
   // URL → state: browse mode + active tag come from the query string (deep-link / back-fwd).
-  useEffect(() => { if (mode) setViewMode(mode); }, [mode]);
-  useEffect(() => { if (activeTagName) setPendingTag(activeTagName); }, [activeTagName]);
+  useEffect(() => {
+    if (mode) setViewMode(mode);
+  }, [mode]);
+  useEffect(() => {
+    if (activeTagName) setPendingTag(activeTagName);
+  }, [activeTagName]);
 
   // once the tag folders are in, select the one the user clicked on a card.
   useEffect(() => {
@@ -166,14 +221,24 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
       let all: DocWikiCard[];
       if (teamLaui) {
         // scope to one team: its folders (Requests/Knowledge/…) → their doc_wiki cards
-        const folders = await getChildCatalogNodesByType(teamLaui, 'folder.ai', 'view', false, 1, 100);
+        const folders = await getChildCatalogNodesByType(
+          teamLaui,
+          'folder.ai',
+          'view',
+          false,
+          1,
+          100,
+        );
         const folderLauis = (folders.items ?? []).map((n: any) => String(n.item.laui));
         const lists = await Promise.all(
           folderLauis.map((f) => getChildCatalogNodesByType(f, 'doc_wiki', 'view', false, 1, 200)),
         );
         all = lists.flatMap((r) => (r.items ?? []).map((n: any) => n.item as DocWikiCard));
       } else {
-        const res = await searchCatalogItems('doc_wiki', false, { perPage: 200, projection: PROJECTION });
+        const res = await searchCatalogItems('doc_wiki', false, {
+          perPage: 200,
+          projection: PROJECTION,
+        });
         all = (res?.items ?? []) as DocWikiCard[];
       }
       all = all
@@ -224,7 +289,8 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
             const t = await getThread(c.thread_laui as string);
             const lastTool = [...t.turns].reverse().find((x) => x.role === 'tool');
             if (lastTool) next[c.laui] = lastTool.content;
-            if (!['success', 'error', 'cancelled', 'cost_halted'].includes(t.state)) anyRunning = true;
+            if (!['success', 'error', 'cancelled', 'cost_halted'].includes(t.state))
+              anyRunning = true;
           } catch {
             /* ignore */
           }
@@ -243,16 +309,28 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
 
   const pending = useMemo(() => cards.filter((c) => OPEN_STATUSES.has(c.status ?? 'new')), [cards]);
   const done = useMemo(() => cards.filter((c) => DONE_STATUSES.has(c.status ?? '')), [cards]);
-  const activeGroup = useMemo(() => tagGroups.find((g) => g.laui === activeTag) ?? tagGroups[0], [tagGroups, activeTag]);
+  const activeGroup = useMemo(
+    () => tagGroups.find((g) => g.laui === activeTag) ?? tagGroups[0],
+    [tagGroups, activeTag],
+  );
   const base = viewMode === 'tags' ? (activeGroup?.cards ?? []) : tab === 'done' ? done : pending;
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return base;
     return base.filter((c) => {
       const haystack = [
-        c.name, c.summary, c.description, c.source, c.source_ref,
-        c.email_subject, c.email_from, ...(c.tags ?? []),
-      ].filter(Boolean).join(' ').toLowerCase();
+        c.name,
+        c.summary,
+        c.description,
+        c.source,
+        c.source_ref,
+        c.email_subject,
+        c.email_from,
+        ...(c.tags ?? []),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
       return haystack.includes(q);
     });
   }, [base, search]);
@@ -275,17 +353,43 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1.25 }}>
-          <Typography sx={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>Inbox</Typography>
-          <Chip label={`${pending.length}`} size="small" sx={{ height: 20, fontSize: '0.64rem', bgcolor: 'var(--bg-secondary)', border: '1px solid rgba(var(--color-text-base), 0.1)' }} />
+          <Typography sx={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            Inbox
+          </Typography>
+          <Chip
+            label={`${pending.length}`}
+            size="small"
+            sx={{
+              height: 20,
+              fontSize: '0.64rem',
+              bgcolor: 'var(--bg-secondary)',
+              border: '1px solid rgba(var(--color-text-base), 0.1)',
+            }}
+          />
           <Box sx={{ flex: 1 }} />
           {/* the two ways to read the same cards */}
-          <Box sx={{ display: 'flex', borderRadius: 1, overflow: 'hidden', border: '1px solid rgba(var(--color-text-base), 0.12)', flexShrink: 0 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              borderRadius: 1,
+              overflow: 'hidden',
+              border: '1px solid rgba(var(--color-text-base), 0.12)',
+              flexShrink: 0,
+            }}
+          >
             {(['recent', 'tags'] as const).map((m) => (
               <Box
                 key={m}
-                onClick={() => { setViewMode(m); onNav?.({ mode: m }); }}
+                onClick={() => {
+                  setViewMode(m);
+                  onNav?.({ mode: m });
+                }}
                 sx={{
-                  px: 1, py: 0.35, cursor: 'pointer', fontSize: '0.7rem', fontWeight: viewMode === m ? 700 : 500,
+                  px: 1,
+                  py: 0.35,
+                  cursor: 'pointer',
+                  fontSize: '0.7rem',
+                  fontWeight: viewMode === m ? 700 : 500,
                   bgcolor: viewMode === m ? 'var(--accent-soft)' : 'transparent',
                   color: viewMode === m ? 'var(--text-primary)' : 'var(--text-secondary)',
                 }}
@@ -295,7 +399,15 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
             ))}
           </Box>
           <Tooltip title="Refresh">
-            <IconButton size="small" onClick={() => { void load(); if (viewMode === 'tags') void loadTags(); }}><RefreshIcon sx={{ fontSize: 17 }} /></IconButton>
+            <IconButton
+              size="small"
+              onClick={() => {
+                void load();
+                if (viewMode === 'tags') void loadTags();
+              }}
+            >
+              <RefreshIcon sx={{ fontSize: 17 }} />
+            </IconButton>
           </Tooltip>
         </Box>
 
@@ -322,34 +434,76 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
           />
           {search && (
             <IconButton size="small" onClick={() => setSearch('')} sx={{ p: 0.25 }}>
-              <Typography sx={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1 }}>×</Typography>
+              <Typography
+                sx={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1 }}
+              >
+                ×
+              </Typography>
             </IconButton>
           )}
         </Box>
 
         {viewMode === 'recent' ? (
-          <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth" sx={{ minHeight: 36, borderBottom: '1px solid rgba(var(--color-text-base), 0.06)', '& .MuiTabs-indicator': { backgroundColor: SCROLL_BRAND } }}>
-            <Tab value="pending" label="Pending" sx={{ minHeight: 36, textTransform: 'none', fontSize: '0.78rem' }} />
-            <Tab value="done" label="Done" sx={{ minHeight: 36, textTransform: 'none', fontSize: '0.78rem' }} />
-            <Tab value="stats" label="Stats" sx={{ minHeight: 36, textTransform: 'none', fontSize: '0.78rem' }} />
+          <Tabs
+            value={tab}
+            onChange={(_, v) => setTab(v)}
+            variant="fullWidth"
+            sx={{
+              minHeight: 36,
+              borderBottom: '1px solid rgba(var(--color-text-base), 0.06)',
+              '& .MuiTabs-indicator': { backgroundColor: SCROLL_BRAND },
+            }}
+          >
+            <Tab
+              value="pending"
+              label="Pending"
+              sx={{ minHeight: 36, textTransform: 'none', fontSize: '0.78rem' }}
+            />
+            <Tab
+              value="done"
+              label="Done"
+              sx={{ minHeight: 36, textTransform: 'none', fontSize: '0.78rem' }}
+            />
+            <Tab
+              value="stats"
+              label="Stats"
+              sx={{ minHeight: 36, textTransform: 'none', fontSize: '0.78rem' }}
+            />
           </Tabs>
         ) : (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, px: 1.5, py: 1, borderBottom: '1px solid rgba(var(--color-text-base), 0.06)' }}>
+          <Box
+            sx={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 0.5,
+              px: 1.5,
+              py: 1,
+              borderBottom: '1px solid rgba(var(--color-text-base), 0.06)',
+            }}
+          >
             {tagGroups.length === 0 ? (
               <Typography sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                {teamLaui ? 'No tags yet — add tags to cards in Recent view.' : 'Select a team to browse tags.'}
+                {teamLaui
+                  ? 'No tags yet — add tags to cards in Recent view.'
+                  : 'Select a team to browse tags.'}
               </Typography>
             ) : (
               tagGroups.map((g) => {
-                const on = (activeGroup?.laui) === g.laui;
+                const on = activeGroup?.laui === g.laui;
                 return (
                   <Chip
                     key={g.laui}
                     label={`${g.name} ${g.cards.length}`}
                     size="small"
-                    onClick={() => { setActiveTag(g.laui); onNav?.({ tag: g.name }); }}
+                    onClick={() => {
+                      setActiveTag(g.laui);
+                      onNav?.({ tag: g.name });
+                    }}
                     sx={{
-                      height: 22, fontSize: '0.66rem', fontWeight: on ? 700 : 600, cursor: 'pointer',
+                      height: 22,
+                      fontSize: '0.66rem',
+                      fontWeight: on ? 700 : 600,
+                      cursor: 'pointer',
                       bgcolor: tagStyle(g.name).bg,
                       color: tagStyle(g.name).fg,
                       outline: on ? `1.5px solid ${tagStyle(g.name).fg}` : 'none',
@@ -363,7 +517,9 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
 
         <Box sx={{ flex: 1, overflow: 'auto', px: 1.5, pt: 1, pb: 2 }}>
           {loading || (viewMode === 'tags' && tagsLoading) ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}><CircularProgress size={20} /></Box>
+            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+              <CircularProgress size={20} />
+            </Box>
           ) : viewMode === 'recent' && tab === 'stats' ? (
             <StatsView pending={pending} done={done} all={cards} />
           ) : shown.length === 0 ? (
@@ -371,15 +527,17 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
               {search.trim()
                 ? `No results for "${search.trim()}".`
                 : viewMode === 'tags'
-                ? 'No cards under this tag.'
-                : tab === 'done' ? 'Nothing completed yet.' : 'No pending items. Add a document or seed a request.'}
+                  ? 'No cards under this tag.'
+                  : tab === 'done'
+                    ? 'Nothing completed yet.'
+                    : 'No pending items. Add a document or seed a request.'}
             </Typography>
           ) : (
             shown.map((c) => {
               const active = c.laui === cardLaui;
               const turn = whoseTurn(c.status);
               // source shown on the right, e.g. "gmail:jane@x.com" · "jira:KAN-1".
-              const srcRef = isEmailSource(c.source) ? (c.email_from || c.source_ref) : c.source_ref;
+              const srcRef = isEmailSource(c.source) ? c.email_from || c.source_ref : c.source_ref;
               const srcLabel = c.source ? (srcRef ? `${c.source}:${srcRef}` : c.source) : '';
               return (
                 <Box
@@ -393,7 +551,9 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
                     borderRadius: 2,
                     cursor: 'pointer',
                     bgcolor: active ? 'var(--bg-secondary)' : 'transparent',
-                    border: active ? `1px solid ${SCROLL_BRAND}` : '1px solid rgba(var(--color-text-base), 0.08)',
+                    border: active
+                      ? `1px solid ${SCROLL_BRAND}`
+                      : '1px solid rgba(var(--color-text-base), 0.08)',
                     boxShadow: active ? '0 2px 10px rgba(242,107,74,0.12)' : 'none',
                     transition: 'all 0.12s',
                     '&:hover': { borderColor: SCROLL_BRAND, bgcolor: 'var(--bg-secondary)' },
@@ -402,20 +562,47 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
                   <Box sx={{ color: SCROLL_BRAND, mt: 0.25 }}>{sourceIcon(c.source)}</Box>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                      <Typography sx={{ fontSize: '0.85rem', fontWeight: active ? 700 : 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <Typography
+                        sx={{
+                          fontSize: '0.85rem',
+                          fontWeight: active ? 700 : 600,
+                          color: 'var(--text-primary)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
                         {c.name}
                       </Typography>
                       <Box sx={{ flex: 1 }} />
-                      <Typography sx={{ fontSize: '0.62rem', color: 'var(--text-secondary)' }}>{timeAgo(c.created_at)}</Typography>
+                      <Typography sx={{ fontSize: '0.62rem', color: 'var(--text-secondary)' }}>
+                        {timeAgo(c.created_at)}
+                      </Typography>
                     </Box>
-                    <Typography sx={{ fontSize: '0.68rem', color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <Typography
+                      sx={{
+                        fontSize: '0.68rem',
+                        color: 'var(--text-secondary)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
                       {isEmailSource(c.source)
                         ? [c.email_from, emailSnippet(c.summary)].filter(Boolean).join(' — ')
                         : c.source_ref || c.summary || ''}
                     </Typography>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25 }}>
-                      <Typography sx={{ fontSize: '0.64rem', color: c.status === 'in_progress' ? '#f59e0b' : 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                        {activity[c.laui] ? `🔧 ${activity[c.laui].slice(0, 28)}…` : `${turn.icon} ${turn.label}`}
+                      <Typography
+                        sx={{
+                          fontSize: '0.64rem',
+                          color: c.status === 'in_progress' ? '#f59e0b' : 'var(--text-secondary)',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {activity[c.laui]
+                          ? `🔧 ${activity[c.laui].slice(0, 28)}…`
+                          : `${turn.icon} ${turn.label}`}
                       </Typography>
                       <Box sx={{ flex: 1 }} />
                       {/* center: the card's real tags — click to filter to that tag */}
@@ -425,14 +612,36 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
                           label={t}
                           size="small"
                           clickable
-                          onClick={(e) => { e.stopPropagation(); setViewMode('tags'); setPendingTag(t); onNav?.({ mode: 'tags', tag: t }); }}
-                          sx={{ height: 16, fontSize: '0.56rem', fontWeight: 700, bgcolor: tagStyle(t).bg, color: tagStyle(t).fg, cursor: 'pointer' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setViewMode('tags');
+                            setPendingTag(t);
+                            onNav?.({ mode: 'tags', tag: t });
+                          }}
+                          sx={{
+                            height: 16,
+                            fontSize: '0.56rem',
+                            fontWeight: 700,
+                            bgcolor: tagStyle(t).bg,
+                            color: tagStyle(t).fg,
+                            cursor: 'pointer',
+                          }}
                         />
                       ))}
                       <Box sx={{ flex: 1 }} />
                       {/* right: the source (gmail:jane@x · jira:KAN-1 · …) */}
                       {srcLabel && (
-                        <Typography title={srcLabel} sx={{ fontSize: '0.6rem', color: 'var(--text-secondary)', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <Typography
+                          title={srcLabel}
+                          sx={{
+                            fontSize: '0.6rem',
+                            color: 'var(--text-secondary)',
+                            maxWidth: 150,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
                           {srcLabel}
                         </Typography>
                       )}
@@ -449,7 +658,10 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
       <DocWikiDetailPanel
         card={selected}
         agents={agents}
-        onChanged={() => { void load(); if (viewMode === 'tags') void loadTags(); }}
+        onChanged={() => {
+          void load();
+          if (viewMode === 'tags') void loadTags();
+        }}
         tab={docTab}
         onTabChange={(t) => onNav?.({ tab: t })}
         teamLaui={teamLaui}
@@ -458,7 +670,15 @@ export default function ScrollFeed({ agents, teams, teamLaui = '', cardLaui, doc
   );
 }
 
-function StatsView({ pending, done, all }: { pending: DocWikiCard[]; done: DocWikiCard[]; all: DocWikiCard[] }) {
+function StatsView({
+  pending,
+  done,
+  all,
+}: {
+  pending: DocWikiCard[];
+  done: DocWikiCard[];
+  all: DocWikiCard[];
+}) {
   const byKind = useMemo(() => {
     const m = new Map<string, number>();
     for (const c of all) m.set(c.kind ?? 'knowledge', (m.get(c.kind ?? 'knowledge') ?? 0) + 1);
@@ -467,7 +687,9 @@ function StatsView({ pending, done, all }: { pending: DocWikiCard[]; done: DocWi
   const row = (label: string, value: number | string) => (
     <Box key={label} sx={{ display: 'flex', justifyContent: 'space-between', px: 2, py: 0.75 }}>
       <Typography sx={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{label}</Typography>
-      <Typography sx={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>{value}</Typography>
+      <Typography sx={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+        {value}
+      </Typography>
     </Box>
   );
   return (
@@ -476,7 +698,19 @@ function StatsView({ pending, done, all }: { pending: DocWikiCard[]; done: DocWi
       {row('Done', done.length)}
       {row('Total', all.length)}
       <Box sx={{ my: 1, borderTop: '1px solid rgba(var(--color-text-base), 0.08)' }} />
-      <Typography sx={{ px: 2, fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 0.5 }}>By kind</Typography>
+      <Typography
+        sx={{
+          px: 2,
+          fontSize: '0.66rem',
+          fontWeight: 700,
+          color: 'var(--text-secondary)',
+          textTransform: 'uppercase',
+          letterSpacing: '0.06em',
+          mb: 0.5,
+        }}
+      >
+        By kind
+      </Typography>
       {byKind.map(([k, n]) => row(k, n))}
     </Box>
   );

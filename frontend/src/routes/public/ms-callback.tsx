@@ -49,7 +49,7 @@ function RouteComponent() {
       return;
     }
 
-    (async () => {
+    void (async () => {
       try {
         const tokens = await exchangeMicrosoftCode(code, `${window.location.origin}/public/ms-callback`);
         post({ ok: true, tokens, state });

@@ -111,6 +111,13 @@ class ResourceLockedError(LAException):
         super().__init__(423, message, detail)
 
 
+class ActionTimeoutError(LAException):
+    """Raised when an action run directly in the API does not finish in time"""
+
+    def __init__(self, message: str | None = None, detail: Any | None = None):
+        super().__init__(504, message, detail)
+
+
 class UnsupportedMediaTypeError(LAException):
     """Raised when the file format requested is not supported for streaming operations"""
 

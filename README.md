@@ -162,6 +162,10 @@ bundles a **dbt** runner and a **`postgres-demo`** database and seeds a demo wor
 **starts running on its own within ~3 minutes**, so there's a working pipeline to watch
 immediately.
 
+To see Git commits followed through beta and prod, open the project **`sample_project_preview`** and its **Git** tab:
+real dbt runs and validations every hour. One validation fails on purpose; the
+[demo guide](docs/08-cicd/03-dbt-staging-demo.md) shows how to fix and release it.
+
 **Configuration** lives in one file, `.env` in the repo root (copy [.env.example](.env.example)):
 the Anthropic API key for the AI chat and the agents, the root login, and more. Everything works
 without it except the AI.
@@ -216,11 +220,12 @@ It reads the same `.env` as the Compose path. See [deploy/README.md](deploy/READ
 
 ## Documentation
 
-All product documentation lives in [`docs/`](docs/). Start here:
+All product documentation lives in [`docs/`](docs/). For contributors, [`decisions/`](decisions/) records why the code is the way it is. Start here:
 
 - [Getting Started](docs/01-getting-started/02-quickstart.md) — core concepts, your first task in under 20 minutes
 - [Concepts](docs/04-concepts/) — connections, operators, actions, config, workflows, CI/CD, monitoring
 - [Building pipelines](docs/05-building-pipelines/) — real patterns: operators, actions, dependencies, monitoring, backfill
+- [Project staging page](docs/08-cicd/02-project-staging-page.md) — follow each Git commit through beta and prod, with validations after every pipeline run
 - [Data Desk](docs/06-ai/07-data-desk.md) — (Experimental Preview) agent teams: plan mode with step approval, the approval queue, connectors, Skill Master and the Book
 - [Data Inspector](docs/10-reference/api/12-query.md) — (Experimental Preview) `inspect_data` MCP tool + REST endpoint for read-only queries across any catalog connection; primary use is AI-driven post-task verification; UI at `/query` is a debug surface for engineers
 - [Production deployment](deploy/README.md) — local blue-green zero-downtime deploys via `./blue-green-run.sh`: two-slot (blue/green) swap from Docker Hub images or local source, automatic rollback on failed health, graceful worker draining

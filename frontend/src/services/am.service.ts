@@ -5,6 +5,7 @@
  * marked EE, the LeastAction Enterprise Edition License (see LICENSE_EE.md).
  * Use of this file outside those terms is not permitted.
  */
+import type { ClarifyItem } from '@/components/am/ClarifyQuestionsCard';
 import { CORE_BACKEND_URL } from '@/config/urls';
 
 import { httpJson } from './api';
@@ -82,7 +83,7 @@ export interface TranscriptTurnMeta {
   /** clarify: points the agent wasn't confident enough to decide on its own —
    *  rendered as a `ClarifyQuestionsCard`. `title` overrides the card's default
    *  heading. */
-  questions?: import('@/components/am/ClarifyQuestionsCard').ClarifyItem[];
+  questions?: ClarifyItem[];
   title?: string;
 }
 
@@ -337,7 +338,10 @@ export async function approveWikiStep(
   stepId: string,
   opts: { thread_laui?: string; all?: boolean } = {},
 ): Promise<{ steps: WikiStep[]; thread_laui: string }> {
-  return httpJson(`${AM_URL}/wiki/${wikiLaui}/steps/${stepId}/approve`, { method: 'POST', body: opts });
+  return httpJson(`${AM_URL}/wiki/${wikiLaui}/steps/${stepId}/approve`, {
+    method: 'POST',
+    body: opts,
+  });
 }
 
 /** Create (idempotent on source+source_ref) a request card in a team's Inbox. */
@@ -399,7 +403,7 @@ export interface Connector {
   target: string; // requests | knowledge
   default_cron: string;
   fields: ConnectorField[];
-  individual: boolean
+  individual: boolean;
 }
 
 /** Connector operators + their forms (rendered from each operator's connection). */
@@ -425,12 +429,23 @@ export async function connectTool(
   agentRules?: AgentRule[],
   agentRuleMode?: string,
   individual?: boolean,
-): Promise<{ connection_laui?: string; task_laui?: string; task_error?: string; session_id?: string }> {
+): Promise<{
+  connection_laui?: string;
+  task_laui?: string;
+  task_error?: string;
+  session_id?: string;
+}> {
   return httpJson(`${AM_URL}/connectors/connect`, {
     method: 'POST',
     body: {
-      operator_laui: operatorLaui, content, team_laui: teamLaui, name, frequency, tags,
-      agent_rules: agentRules, agent_rule_mode: agentRuleMode,
+      operator_laui: operatorLaui,
+      content,
+      team_laui: teamLaui,
+      name,
+      frequency,
+      tags,
+      agent_rules: agentRules,
+      agent_rule_mode: agentRuleMode,
       individual,
     },
   });
@@ -440,14 +455,23 @@ export async function connectTool(
 export async function runConnector(
   connectionLaui: string,
 ): Promise<{ task_laui?: string; session_id?: string }> {
-  return httpJson(`${AM_URL}/connectors/run`, { method: 'POST', body: { connection_laui: connectionLaui } });
+  return httpJson(`${AM_URL}/connectors/run`, {
+    method: 'POST',
+    body: { connection_laui: connectionLaui },
+  });
 }
 
 /** The connection's sync-task state + last run output (the "Sync now" feedback). */
-export async function getConnectorStatus(
-  connectionLaui: string,
-): Promise<{ task_laui?: string; state?: string; last_run_output?: unknown; last_run_date?: string }> {
-  return httpJson(`${AM_URL}/connectors/status?connection_laui=${encodeURIComponent(connectionLaui)}`, { method: 'GET' });
+export async function getConnectorStatus(connectionLaui: string): Promise<{
+  task_laui?: string;
+  state?: string;
+  last_run_output?: unknown;
+  last_run_date?: string;
+}> {
+  return httpJson(
+    `${AM_URL}/connectors/status?connection_laui=${encodeURIComponent(connectionLaui)}`,
+    { method: 'GET' },
+  );
 }
 
 /** Tokens the Connect dialog stores (as a JSON blob) under an OAuth field. */
@@ -684,7 +708,9 @@ export interface WikiThread {
 /** All conversations on a doc_wiki card, across agents (newest first). */
 export async function listWikiThreads(wikiLaui: string): Promise<{ threads: WikiThread[] }> {
   const q = new URLSearchParams({ wiki_laui: wikiLaui });
-  return httpJson<{ threads: WikiThread[] }>(`${AM_URL}/threads?${q.toString()}`, { method: 'GET' });
+  return httpJson<{ threads: WikiThread[] }>(`${AM_URL}/threads?${q.toString()}`, {
+    method: 'GET',
+  });
 }
 
 export interface ThreadSummary {
@@ -697,10 +723,9 @@ export interface ThreadSummary {
 
 export async function listThreads(agentTaskLaui: string): Promise<ThreadSummary[]> {
   const q = new URLSearchParams({ agent_task_laui: agentTaskLaui });
-  const r = await httpJson<{ threads: ThreadSummary[] }>(
-    `${AM_URL}/threads?${q.toString()}`,
-    { method: 'GET' },
-  );
+  const r = await httpJson<{ threads: ThreadSummary[] }>(`${AM_URL}/threads?${q.toString()}`, {
+    method: 'GET',
+  });
   return r.threads ?? [];
 }
 
@@ -821,7 +846,7 @@ export interface AgentTaskConfig {
 }
 
 export async function getAgentTaskConfig(agentTaskLaui: string): Promise<AgentTaskConfig> {
-  return await getCatalogItemById(agentTaskLaui) as AgentTaskConfig
+  return (await getCatalogItemById(agentTaskLaui)) as AgentTaskConfig;
 }
 
 export async function updateAgentTaskConfig(
@@ -845,15 +870,19 @@ export async function updateAgentTaskConfig(
     >
   >,
 ): Promise<{ agent_task_laui: string; updated: string[] }> {
-  const agentTask = await getCatalogItemById(agentTaskLaui)
-  await createCatalogItem({...agentTask, ...body})
-  return {agent_task_laui: agentTaskLaui, updated: Object.keys(body)}
+  const agentTask = await getCatalogItemById(agentTaskLaui);
+  await createCatalogItem({ ...agentTask, ...body });
+  return { agent_task_laui: agentTaskLaui, updated: Object.keys(body) };
 }
 
 /** Agent_task items available to pick as a subagent (searches by item_type). */
 export async function listAgentTasks(): Promise<{ laui: string; name: string }[]> {
-  const res = await searchCatalogItems('agent_task', false, { perPage: 200, projection: ['name'] })
-  const rows = (res?.items ?? []) as { item?: { laui?: string; name?: string }; laui?: string; name?: string }[];
+  const res = await searchCatalogItems('agent_task', false, { perPage: 200, projection: ['name'] });
+  const rows = (res?.items ?? []) as {
+    item?: { laui?: string; name?: string };
+    laui?: string;
+    name?: string;
+  }[];
   return rows
     .map((r) => r?.item ?? r)
     .filter((it): it is { laui: string; name: string } => !!it?.laui && !!it?.name)
@@ -868,7 +897,11 @@ export async function listSubagents(): Promise<{ laui: string; name: string }[]>
   // ({item: {...}}) depending on the endpoint — read both, same as the
   // backend's own helper (`it.get("item", it)` in src/am/catalog.py).
   // Assuming only the wrapped shape silently emptied the delegate picker.
-  const rows = (res?.items ?? []) as { item?: { laui?: string; name?: string }; laui?: string; name?: string }[];
+  const rows = (res?.items ?? []) as {
+    item?: { laui?: string; name?: string };
+    laui?: string;
+    name?: string;
+  }[];
   return rows
     .map((r) => r?.item ?? r)
     .filter((it): it is { laui: string; name: string } => !!it?.laui && !!it?.name)
@@ -890,7 +923,9 @@ export interface CreateSubagentBody {
 
 /** Create a new `subagent` catalog item via the generic catalog API. Returns
  *  its laui + name so the caller can attach it to an agent's `subagents`. */
-export async function createSubagent(body: CreateSubagentBody): Promise<{ laui: string; name: string }> {
+export async function createSubagent(
+  body: CreateSubagentBody,
+): Promise<{ laui: string; name: string }> {
   const res = await createCatalogItem({
     item_type: 'subagent',
     name: body.name,
@@ -1007,13 +1042,7 @@ export async function uploadReferenceFile(
     }
     throw new Error(detail);
   }
-  const {
-    storage_ref,
-    size_bytes,
-    body,
-    content_type,
-    note,
-  } = (await res.json()) as {
+  const { storage_ref, size_bytes, body, content_type, note } = (await res.json()) as {
     storage_ref: Record<string, unknown> | null;
     size_bytes: number;
     /** base64 of the file (or of its extracted text) when nothing is connected. */

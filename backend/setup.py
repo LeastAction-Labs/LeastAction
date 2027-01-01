@@ -18,6 +18,7 @@ from pathlib import Path
 
 import requests
 from bson import ObjectId
+from setup_staging_demo import seed_staging_demo
 
 from src.common.context_vars.catalog_context import catalog_context
 from src.common.secrets import get_secret
@@ -526,8 +527,11 @@ def build_action_item(
         "bashblock": getattr(module, "bashblock", {}),
         "action_variables": getattr(module, "action_variables", {}),
         "connection": getattr(module, "connection", {}),
+        "sync": getattr(module, "sync", False),
         "parent_laui": parent_laui,
     }
+    if getattr(module, "output_format", None):
+        item["output_format"] = module.output_format
     if project_laui:
         item["project_laui"] = project_laui
     if account_laui:
@@ -791,7 +795,9 @@ async def _keep_existing_connection_values(db, item_body: dict) -> dict:
         response.raise_for_status()
         current = response.json().get("content") or {}
     except (requests.RequestException, ValueError) as e:
-        print(f"[setup] Could not read connection '{item_body['name']}' ({e}); leaving its content as it is.")
+        print(
+            f"[setup] Could not read connection '{item_body['name']}' ({e}); leaving its content as it is."
+        )
         # An existing item is updated with only the fields sent, so leaving content
         # out keeps what is stored.
         return {k: v for k, v in item_body.items() if k != "content"}
@@ -959,7 +965,9 @@ def selected_packs() -> list[str]:
     """Optional packs to load: ONBOARDING_PACKS is a comma list of folder names
     under onboarding_setup/packs/, or "all"; empty loads none."""
     packs_dir = ONBOARDING_DIR / "packs"
-    available = sorted(d.name for d in packs_dir.iterdir() if d.is_dir()) if packs_dir.is_dir() else []
+    available = (
+        sorted(d.name for d in packs_dir.iterdir() if d.is_dir()) if packs_dir.is_dir() else []
+    )
     wanted = [p.strip() for p in os.getenv("ONBOARDING_PACKS", "").split(",") if p.strip()]
     if "all" in wanted:
         return available
@@ -1694,6 +1702,9 @@ DATA_DESK_TOOLS = [
     "list_session_log_files",
     "read_log_file",
     "inspect_data",
+    "get_git_staging_status",
+    "get_git_staging_validations",
+    "get_git_staging_jobs",
     "search_marketplace",
     "get_marketplace_item",
     "search_wiki",
@@ -1776,7 +1787,9 @@ def _book_chapters(root: Path) -> list[dict]:
         chapters.append(
             {
                 "file": f.name,
-                "number": str(meta.get("chapter") or number).zfill(2) if number.isdigit() else number,
+                "number": str(meta.get("chapter") or number).zfill(2)
+                if number.isdigit()
+                else number,
                 "domain": meta.get("domain") or domain or stem,
                 "title": meta.get("title") or title or stem,
                 "status": meta.get("status") or "written",
@@ -1865,7 +1878,9 @@ def _ingest_book_search(team_laui: str, documents: list[dict]) -> str | None:
     if data.get("error"):
         print(f"[setup] Book search index failed: {data['error']}")
         return None
-    print(f"[setup] Book search index: {data.get('chunk_count')} chunks in '{BOOK_SEARCH_COLLECTION}'")
+    print(
+        f"[setup] Book search index: {data.get('chunk_count')} chunks in '{BOOK_SEARCH_COLLECTION}'"
+    )
     return data.get("wiki_laui")
 
 
@@ -1966,29 +1981,37 @@ async def seed_book(team_laui: str, knowledge_laui: str, base: dict) -> str | No
         f"`get_catalog_item(<laui>)`; never read a whole chapter. {search_line}\n"
         "Chapter 14 (TMP) holds the templates. A chapter marked draft is unfinished: do not cite it as settled.\n\n"
         f"Imported from {source} on {datetime.now(UTC).date().isoformat()}; "
-        f"{len(chapters)} chapters, {len(search_docs)} sections.\n{partial}" + "\n".join(index_parts) + "\n"
+        f"{len(chapters)} chapters, {len(search_docs)} sections.\n{partial}"
+        + "\n".join(index_parts)
+        + "\n"
         f"\n---\n{BOOK_COPYRIGHT}\n"
     )
-    index_doc["summary"] = f"Index of the Book: {len(chapters)} chapters, {len(search_docs)} sections."
+    index_doc["summary"] = (
+        f"Index of the Book: {len(chapters)} chapters, {len(search_docs)} sections."
+    )
     index_laui = (await create_item(index_doc)).get("item_laui")
     print(f"[setup] Book imported from {source}: {len(search_docs)} sections, index {index_laui}")
     return index_laui
 
 
-async def seed_data_desk(active_db, ai_folder_laui: str, skill_items: dict, project_laui: str, account_laui: str):
+async def seed_data_desk(
+    active_db, ai_folder_laui: str, skill_items: dict, project_laui: str, account_laui: str
+):
     """The Data Desk team: Skill Master, which turns new source data into an
     approved design and writes skills, and Data Engineer, the agent that owns the
     pipelines and receives those skills. Plus the Book in the team's Knowledge
     folder. Skill text lives in onboarding_setup/ai/skills/skills/DataDesk/."""
     base = {"project_laui": project_laui, "account_laui": account_laui}
 
-    def skill(name: str) -> str:
-        laui = skill_items.get(f"skills/DataDesk/{name}.md")
+    def skill(name: str, folder: str = "DataDesk") -> str:
+        laui = skill_items.get(f"skills/{folder}/{name}.md")
         if not laui:
-            raise RuntimeError(f"skill DataDesk/{name}.md was not registered")
+            raise RuntimeError(f"skill {folder}/{name}.md was not registered")
         return laui
 
-    connection = await find_item(active_db, {"item_type": "connection.anthropic", "name": "ClaudeApi"})
+    connection = await find_item(
+        active_db, {"item_type": "connection.anthropic", "name": "ClaudeApi"}
+    )
     if not connection:
         raise RuntimeError("no ClaudeApi connection to run the agents on")
 
@@ -2022,7 +2045,9 @@ async def seed_data_desk(active_db, ai_folder_laui: str, skill_items: dict, proj
         traceback.print_exc()
 
     # The run_model both agents use: the bundled Claude agent_task template.
-    template = load_module_from_file(ONBOARDING_DIR / "ai" / "agent_task" / "Anthropic" / "ClaudeAgent.py")
+    template = load_module_from_file(
+        ONBOARDING_DIR / "ai" / "agent_task" / "Anthropic" / "ClaudeAgent.py"
+    )
     agent = {
         "item_type": "agent_task",
         "parent_laui": team,
@@ -2070,6 +2095,7 @@ async def seed_data_desk(active_db, ai_folder_laui: str, skill_items: dict, proj
                 skill("connections_and_access"),
                 skill("naming_and_conventions"),
                 skill("domain_and_measures"),
+                skill("git_staging", "LeastAction"),
             ],
             "max_turns": 50,
             "max_tool_calls": 100,
@@ -2091,7 +2117,9 @@ async def seed_data_desk(active_db, ai_folder_laui: str, skill_items: dict, proj
             "tags": ["data-desk", "skill-master"],
         }
     )
-    print(f"[setup] Data Desk team {team}: Data Engineer {data_engineer}, Skill Master {skill_master}")
+    print(
+        f"[setup] Data Desk team {team}: Data Engineer {data_engineer}, Skill Master {skill_master}"
+    )
     return team
 
 
@@ -2135,7 +2163,9 @@ async def setup():
     await get_or_create_trash_folder(active_db, account_laui)
     users_folder_laui = await get_or_create_users_folder(active_db, account_laui)
     await get_or_create_user_folder(active_db, users_folder_laui, "System", account_laui)
-    await get_or_create_user_folder(active_db, users_folder_laui, get_secret("ROOT_USERNAME"), account_laui, root_user_laui)
+    await get_or_create_user_folder(
+        active_db, users_folder_laui, get_secret("ROOT_USERNAME"), account_laui, root_user_laui
+    )
     project_laui = await get_or_create_project_folder(active_db, account_laui)
     folders = await get_or_create_organizational_folders(active_db, project_laui, account_laui)
 
@@ -2288,6 +2318,21 @@ async def setup():
     except Exception as e:
         SEED_FAILURES.append(("agent_team", DATA_DESK_TEAM, f"{type(e).__name__}: {e}"))
         print(f"[setup] ERROR: Data Desk seeding failed: {e}")
+        traceback.print_exc()
+
+    print("\n--- dbt staging demo ---")
+    try:
+        await seed_staging_demo(
+            active_db,
+            {"project_laui": project_laui, "account_laui": account_laui},
+            folders["workflow"],
+            all_items,
+            create_item,
+            ACCESS_TOKEN,
+        )
+    except Exception as e:
+        SEED_FAILURES.append(("demo", "dbt staging demo", f"{type(e).__name__}: {e}"))
+        print(f"[setup] ERROR: dbt staging demo failed: {e}")
         traceback.print_exc()
 
     print("\n" + "=" * 60)

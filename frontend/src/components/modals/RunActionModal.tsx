@@ -13,10 +13,37 @@ import { Box, Button, Typography } from '@mui/material';
 import type { RunActionModalDataType } from '@/contexts/ActionContext';
 import { RunActionModalMode, useActionContext } from '@/contexts/ActionContext';
 import { useGlobal } from '@/contexts/GlobalContext';
-import { runAction } from '@/services/index';
+import { getCatalogItemById, runAction } from '@/services/index';
+import type { TaskRunResponse } from '@/services/task.service';
 
 import SessionDetailView from '../logs/SessionDetailView';
-import { AutocompleteCom, BaseModal, ModalForm, QuickSearch, StyledTextField } from '../ui';
+import {
+  AutocompleteCom,
+  BaseModal,
+  ModalForm,
+  QuickSearch,
+  StyledTextField,
+  SyncChip,
+} from '../ui';
+
+interface Outcome {
+  ok: boolean;
+  error?: string;
+  /** What a sync action returned. A worker only reports whether the action worked. */
+  data?: string;
+}
+
+const MAX_RESULT_CHARS = 100_000;
+
+async function getOutcome(run: Promise<TaskRunResponse>): Promise<Outcome> {
+  try {
+    const { sync, result } = await run;
+    const data = sync ? (JSON.stringify(result, null, 2) ?? 'null') : undefined;
+    return { ok: result !== false, data: data?.slice(0, MAX_RESULT_CHARS) };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'The action could not be run' };
+  }
+}
 
 interface ActionVariablesModalProps {
   open: boolean;
@@ -51,6 +78,41 @@ export default function RunActionModal({
 
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessionDate, setSessionDate] = useState<string>('');
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+
+  const [isSync, setIsSync] = useState(false);
+
+  const actionLaui = runActionModalData?.actionLaui;
+  useEffect(() => {
+    setIsSync(false);
+    if (!open || !actionLaui) return;
+    let shown = true;
+    getCatalogItemById(actionLaui)
+      .then((action) => {
+        if (shown) setIsSync(action.sync === true);
+      })
+      .catch(() => {
+        /* Only the label is missing. Running the action reports the problem. */
+      });
+    return () => {
+      shown = false;
+    };
+  }, [open, actionLaui]);
+
+  const started = runActionModalData?.started;
+  useEffect(() => {
+    if (!started) return;
+    let shown = true;
+    setOutcome(null);
+    setSessionId(started.sessionId);
+    setSessionDate(new Date().toISOString().split('T')[0]);
+    void getOutcome(started.run).then((result) => {
+      if (shown) setOutcome(result);
+    });
+    return () => {
+      shown = false;
+    };
+  }, [started]);
 
   useEffect(() => {
     if (runActionModalData?.actionVariables) {
@@ -69,6 +131,7 @@ export default function RunActionModal({
     setError(null);
     setSessionId(null);
     setSessionDate('');
+    setOutcome(null);
     setName('');
     setDescription('');
     setSelectedWorkflow('');
@@ -76,6 +139,7 @@ export default function RunActionModal({
     setRunActionModalData({
       ...runActionModalData,
       isOpen: false,
+      started: undefined,
     } as RunActionModalDataType);
   };
 
@@ -88,12 +152,13 @@ export default function RunActionModal({
       }
     }
     setSubmitting(true);
+    setOutcome(null);
     const preSessionId = crypto.randomUUID();
     setSessionId(preSessionId);
     setSessionDate(new Date().toISOString().split('T')[0]);
-    try {
+    const run = async (): Promise<TaskRunResponse> => {
       if (runActionModalData.mode === RunActionModalMode.RUN) {
-        await runAction(
+        return await runAction(
           {
             item_laui: runActionModalData.actionLaui,
             action_variables: actionVariablesFormValues,
@@ -112,7 +177,7 @@ export default function RunActionModal({
           account_laui: accountLaui || localStorage.getItem('la_account_laui'),
           action_variables: actionVariablesFormValues,
         });
-        await runAction(
+        return await runAction(
           {
             item_laui: item_laui,
             action_variables: actionVariablesFormValues,
@@ -121,11 +186,9 @@ export default function RunActionModal({
           preSessionId,
         );
       }
-    } catch {
-      /* ignore */
-    } finally {
-      setSubmitting(false);
-    }
+    };
+    setOutcome(await getOutcome(run()));
+    setSubmitting(false);
   };
 
   const loading = submitting || dataLoading;
@@ -211,10 +274,55 @@ export default function RunActionModal({
       loadingText={submitting ? 'Running action...' : 'Loading data...'}
       maxWidth={sessionId ? 'md' : 'sm'}
     >
-      {sessionId ? (
-        <Box sx={{ height: '500px', overflow: 'hidden' }}>
-          <SessionDetailView sessionId={sessionId} sessionDate={sessionDate} pollUntilStable />
+      {isSync && (
+        <Box sx={{ mb: 1 }}>
+          <SyncChip />
         </Box>
+      )}
+      {sessionId ? (
+        <>
+          <Typography
+            role="status"
+            sx={{
+              mb: 1,
+              fontWeight: 600,
+              overflowWrap: 'anywhere',
+              color: !outcome ? 'var(--text-secondary)' : outcome.ok ? '#16a34a' : '#dc2626',
+            }}
+          >
+            {!outcome ? 'Running…' : outcome.ok ? 'Finished' : 'Failed'}
+            {outcome?.error && `: ${outcome.error}`}
+          </Typography>
+          {outcome?.data !== undefined && (
+            <Box
+              component="pre"
+              aria-label="Result"
+              sx={{
+                m: 0,
+                mb: 1,
+                p: 1,
+                maxHeight: '220px',
+                overflow: 'auto',
+                fontSize: '12px',
+                border: '1px solid var(--border)',
+                borderRadius: 1,
+                bgcolor: 'var(--bg-tertiary)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              {outcome.data}
+            </Box>
+          )}
+          <Box sx={{ height: '500px', overflow: 'hidden' }}>
+            {/* The new key loads the logs again when the run has finished. */}
+            <SessionDetailView
+              key={outcome ? 'finished' : 'running'}
+              sessionId={sessionId}
+              sessionDate={sessionDate}
+              pollUntilStable
+            />
+          </Box>
+        </>
       ) : (
         <Box sx={{ marginTop: '20px' }}>
           {runActionModalData.mode === RunActionModalMode.CREATE && (

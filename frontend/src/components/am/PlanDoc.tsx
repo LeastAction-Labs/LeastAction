@@ -5,7 +5,15 @@
  * marked EE, the LeastAction Enterprise Edition License (see LICENSE_EE.md).
  * Use of this file outside those terms is not permitted.
  */
-import { isValidElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  type ReactNode,
+  isValidElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import CloseIcon from '@mui/icons-material/Close';
 import FastForwardIcon from '@mui/icons-material/FastForward';
@@ -13,14 +21,21 @@ import LaunchIcon from '@mui/icons-material/Launch';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined';
 import ReplayIcon from '@mui/icons-material/Replay';
-import { Box, Button, Chip, CircularProgress, IconButton, TextField, Typography } from '@mui/material';
+import {
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  IconButton,
+  TextField,
+  Typography,
+} from '@mui/material';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+import MarkdownRenderer, { MarkdownPre } from '@/components/browse/MarkdownRenderer';
 import type { CR, TranscriptTurn, WikiStep } from '@/services/am.service';
 import { getCatalogItemById, getChildCatalogNodesByType } from '@/services/catalog.service';
-
-import MarkdownRenderer, { MarkdownPre } from '@/components/browse/MarkdownRenderer';
 
 import { ToolCallRow } from './SubagentDetail';
 
@@ -56,9 +71,16 @@ export const STEP_CHIP: Record<WikiStep['status'], { label: string; color: strin
 };
 
 /** The prompt that sends reviewer change-requests back to the drafting agent. */
-export function revisePrompt(wikiLaui: string, crs: Pick<CR, 'laui' | 'anchor' | 'instruction'>[], hasSteps: boolean) {
+export function revisePrompt(
+  wikiLaui: string,
+  crs: Pick<CR, 'laui' | 'anchor' | 'instruction'>[],
+  hasSteps: boolean,
+) {
   const lines = crs
-    .map((c, i) => `${i + 1}. On "${(c.anchor || '').slice(0, 100)}": ${c.instruction} [cr_laui=${c.laui}]`)
+    .map(
+      (c, i) =>
+        `${i + 1}. On "${(c.anchor || '').slice(0, 100)}": ${c.instruction} [cr_laui=${c.laui}]`,
+    )
     .join('\n');
   return (
     `The reviewer left ${crs.length} change request(s) on this document (doc_wiki ${wikiLaui}):\n` +
@@ -74,7 +96,13 @@ export function revisePrompt(wikiLaui: string, crs: Pick<CR, 'laui' | 'anchor' |
 const ago = (iso?: string) => {
   if (!iso) return '';
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
+  return m < 1
+    ? 'just now'
+    : m < 60
+      ? `${m}m ago`
+      : m < 1440
+        ? `${Math.round(m / 60)}h ago`
+        : `${Math.round(m / 1440)}d ago`;
 };
 
 /** What every step surface needs: the step list and what the reviewer can do with it. */
@@ -91,7 +119,17 @@ export interface StepActions {
 }
 
 /** One step's status + actions. `withTitle` for lists (the rail), where no heading sits above it. */
-export function StepBar({ step: s, steps, canAct, revising, onApprove, onReject, onViewRun, agentName, withTitle }: StepActions & { step: WikiStep; withTitle?: boolean }) {
+export function StepBar({
+  step: s,
+  steps,
+  canAct,
+  revising,
+  onApprove,
+  onReject,
+  onViewRun,
+  agentName,
+  withTitle,
+}: StepActions & { step: WikiStep; withTitle?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [text, setText] = useState('');
@@ -117,14 +155,31 @@ export function StepBar({ step: s, steps, canAct, revising, onApprove, onReject,
   const blocker = steps.slice(0, idx).find((p) => p.status !== 'done');
   const inFlight = steps.some((p) => p.status === 'running' || p.status === 'approved');
   const isRevising = revising.has(normTitle(s.title));
-  const actionable = canAct && !inFlight && !blocker && !isRevising && (s.status === 'pending' || s.status === 'failed');
+  const actionable =
+    canAct &&
+    !inFlight &&
+    !blocker &&
+    !isRevising &&
+    (s.status === 'pending' || s.status === 'failed');
   const remaining = steps.slice(idx).filter((p) => p.status !== 'done').length;
   const chip = STEP_CHIP[s.status] ?? STEP_CHIP.pending;
 
   return (
-    <Box sx={{ my: 1, p: 1.25, borderRadius: 1.5, border: `1px solid ${chip.color}40`, bgcolor: `${chip.color}0d` }}>
+    <Box
+      sx={{
+        my: 1,
+        p: 1.25,
+        borderRadius: 1.5,
+        border: `1px solid ${chip.color}40`,
+        bgcolor: `${chip.color}0d`,
+      }}
+    >
       {withTitle && (
-        <Typography sx={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', mb: 0.5 }}>{s.title}</Typography>
+        <Typography
+          sx={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)', mb: 0.5 }}
+        >
+          {s.title}
+        </Typography>
       )}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
         <Typography sx={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
@@ -133,27 +188,53 @@ export function StepBar({ step: s, steps, canAct, revising, onApprove, onReject,
         <Chip
           label={chip.label}
           size="small"
-          icon={s.status === 'running' ? <CircularProgress size={10} sx={{ color: '#fff !important' }} /> : undefined}
+          icon={
+            s.status === 'running' ? (
+              <CircularProgress size={10} sx={{ color: '#fff !important' }} />
+            ) : undefined
+          }
           sx={{ height: 18, fontSize: '0.6rem', bgcolor: chip.color, color: '#fff' }}
         />
         {s.status === 'pending' && blocker && (
-          <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>🔒 waiting on “{blocker.title}”</Typography>
+          <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+            🔒 waiting on “{blocker.title}”
+          </Typography>
         )}
-        {isRevising && <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>✎ revision requested</Typography>}
+        {isRevising && (
+          <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+            ✎ revision requested
+          </Typography>
+        )}
         <Box sx={{ flex: 1 }} />
         {s.thread_laui && onViewRun && s.status !== 'pending' && (
-          <Button size="small" startIcon={<LaunchIcon sx={{ fontSize: 14 }} />} onClick={() => onViewRun(s)} sx={{ textTransform: 'none', fontSize: '0.72rem' }}>
+          <Button
+            size="small"
+            startIcon={<LaunchIcon sx={{ fontSize: 14 }} />}
+            onClick={() => onViewRun(s)}
+            sx={{ textTransform: 'none', fontSize: '0.72rem' }}
+          >
             View run
           </Button>
         )}
       </Box>
       {actionable && (
-        <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', justifyContent: 'flex-end', mt: 0.75 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            gap: 0.75,
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end',
+            mt: 0.75,
+          }}
+        >
           <Button
             size="small"
             disabled={busy}
             startIcon={<RateReviewOutlinedIcon sx={{ fontSize: 14 }} />}
-            onClick={() => { setRejecting((v) => !v); setText(''); }}
+            onClick={() => {
+              setRejecting((v) => !v);
+              setText('');
+            }}
             sx={{ textTransform: 'none', color: 'var(--text-secondary)', fontSize: '0.72rem' }}
           >
             Reject with feedback
@@ -165,7 +246,12 @@ export function StepBar({ step: s, steps, canAct, revising, onApprove, onReject,
               disabled={busy}
               startIcon={<FastForwardIcon sx={{ fontSize: 14 }} />}
               onClick={() => void run(() => onApprove(s, true))}
-              sx={{ textTransform: 'none', fontSize: '0.72rem', color: 'var(--text-primary)', borderColor: 'var(--border)' }}
+              sx={{
+                textTransform: 'none',
+                fontSize: '0.72rem',
+                color: 'var(--text-primary)',
+                borderColor: 'var(--border)',
+              }}
             >
               Approve remaining ({remaining})
             </Button>
@@ -174,7 +260,15 @@ export function StepBar({ step: s, steps, canAct, revising, onApprove, onReject,
             variant="contained"
             size="small"
             disabled={busy}
-            startIcon={busy ? <CircularProgress size={12} /> : s.status === 'failed' ? <ReplayIcon sx={{ fontSize: 14 }} /> : <PlayArrowIcon sx={{ fontSize: 14 }} />}
+            startIcon={
+              busy ? (
+                <CircularProgress size={12} />
+              ) : s.status === 'failed' ? (
+                <ReplayIcon sx={{ fontSize: 14 }} />
+              ) : (
+                <PlayArrowIcon sx={{ fontSize: 14 }} />
+              )
+            }
             onClick={() => void run(() => onApprove(s, false))}
             sx={{ textTransform: 'none', fontSize: '0.72rem' }}
           >
@@ -185,8 +279,18 @@ export function StepBar({ step: s, steps, canAct, revising, onApprove, onReject,
       {s.result && (
         <Typography
           sx={{
-            fontSize: '0.78rem', mt: 0.75, whiteSpace: 'pre-wrap', color: 'var(--text-primary)',
-            ...(withTitle ? { display: '-webkit-box', WebkitLineClamp: 6, WebkitBoxOrient: 'vertical', overflow: 'hidden' } : {}),
+            fontSize: '0.78rem',
+            mt: 0.75,
+            whiteSpace: 'pre-wrap',
+            color: 'var(--text-primary)',
+            ...(withTitle
+              ? {
+                  display: '-webkit-box',
+                  WebkitLineClamp: 6,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                }
+              : {}),
           }}
         >
           {s.result}
@@ -194,7 +298,8 @@ export function StepBar({ step: s, steps, canAct, revising, onApprove, onReject,
       )}
       {s.approved_at && (
         <Typography sx={{ fontSize: '0.62rem', mt: 0.5, color: 'var(--text-secondary)' }}>
-          approved {ago(s.approved_at)}{s.approved_revision ? ` on v${s.approved_revision}` : ''}
+          approved {ago(s.approved_at)}
+          {s.approved_revision ? ` on v${s.approved_revision}` : ''}
           {s.agent_laui && agentName ? ` · run by ${agentName(s.agent_laui)}` : ''}
           {s.finished_at ? ` · finished ${ago(s.finished_at)}` : ''}
         </Typography>
@@ -208,7 +313,9 @@ export function StepBar({ step: s, steps, canAct, revising, onApprove, onReject,
             placeholder="What should change in this step?"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && text.trim()) reject(); }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && text.trim()) reject();
+            }}
           />
           <Button
             variant="contained"
@@ -220,7 +327,9 @@ export function StepBar({ step: s, steps, canAct, revising, onApprove, onReject,
           >
             Revise
           </Button>
-          <IconButton size="small" onClick={() => setRejecting(false)}><CloseIcon sx={{ fontSize: 16 }} /></IconButton>
+          <IconButton size="small" onClick={() => setRejecting(false)}>
+            <CloseIcon sx={{ fontSize: 16 }} />
+          </IconButton>
         </Box>
       )}
     </Box>
@@ -228,9 +337,15 @@ export function StepBar({ step: s, steps, canAct, revising, onApprove, onReject,
 }
 
 /** The plan document: markdown (+ mermaid) with a StepBar under each step's heading. */
-export default function PlanDoc({ body, note, ...actions }: StepActions & { body: string; note?: string }) {
+export default function PlanDoc({
+  body,
+  note,
+  ...actions
+}: StepActions & { body: string; note?: string }) {
   const { steps } = actions;
-  const headings = new Set([...body.matchAll(/^#{1,2}\s+(.+?)\s*#*\s*$/gm)].map((m) => normTitle(m[1])));
+  const headings = new Set(
+    [...body.matchAll(/^#{1,2}\s+(.+?)\s*#*\s*$/gm)].map((m) => normTitle(m[1])),
+  );
   const unplaced = steps.filter((s) => !headings.has(normTitle(s.title)));
   const doneCount = steps.filter((s) => s.status === 'done').length;
 
@@ -243,7 +358,15 @@ export default function PlanDoc({ body, note, ...actions }: StepActions & { body
   };
   const components = useMemo(
     () => ({
-      h2: ({ node: _node, children, ...props }: { node?: unknown; children?: ReactNode; [k: string]: any }) => (
+      h2: ({
+        node: _node,
+        children,
+        ...props
+      }: {
+        node?: unknown;
+        children?: ReactNode;
+        [k: string]: any;
+      }) => (
         <>
           <h2 {...props}>{children}</h2>
           {barRef.current(textOf(children))}
@@ -257,11 +380,21 @@ export default function PlanDoc({ body, note, ...actions }: StepActions & { body
     <Box>
       {steps.length > 0 && (
         <Box sx={{ mb: 1, px: 2 }}>
-          <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+          <Typography
+            sx={{
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              color: 'var(--text-secondary)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+            }}
+          >
             Plan · {doneCount} of {steps.length} steps done{note ? ` · ${note}` : ''}
           </Typography>
           {/* a declared step whose heading isn't in this version still gets its bar */}
-          {unplaced.map((s) => <StepBar key={s.id} step={s} withTitle {...actions} />)}
+          {unplaced.map((s) => (
+            <StepBar key={s.id} step={s} withTitle {...actions} />
+          ))}
         </Box>
       )}
       <MarkdownRenderer content={body} showToc={false} components={components} />
@@ -284,7 +417,11 @@ export function usePlanSteps(wikiLaui: string | undefined, refreshKey: number) {
       ]);
       setSteps(Array.isArray(card?.steps) ? card.steps : []);
       setRevising(
-        new Set(((crs?.items ?? []) as { item: CR }[]).filter((n) => n.item.status === 'open').map((n) => normTitle(n.item.anchor))),
+        new Set(
+          ((crs?.items ?? []) as { item: CR }[])
+            .filter((n) => n.item.status === 'open')
+            .map((n) => normTitle(n.item.anchor)),
+        ),
       );
     } catch {
       /* keep the last known state */
@@ -306,11 +443,36 @@ export function usePlanSteps(wikiLaui: string | undefined, refreshKey: number) {
 }
 
 /** The plan inline in agent chat (plan mode). */
-export function ChatPlanCard({ body, note, ...actions }: StepActions & { body: string; note?: string }) {
+export function ChatPlanCard({
+  body,
+  note,
+  ...actions
+}: StepActions & { body: string; note?: string }) {
   return (
-    <Box sx={{ border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.12))', borderRadius: 2, overflow: 'hidden', mb: 3 }}>
-      <Box sx={{ px: 2, py: 1, bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.03))', borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))' }}>
-        <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.06em', color: 'var(--accent, #7c3aed)' }}>
+    <Box
+      sx={{
+        border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.12))',
+        borderRadius: 2,
+        overflow: 'hidden',
+        mb: 3,
+      }}
+    >
+      <Box
+        sx={{
+          px: 2,
+          py: 1,
+          bgcolor: 'var(--bg-secondary, rgba(var(--color-text-base), 0.03))',
+          borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
+        }}
+      >
+        <Typography
+          sx={{
+            fontSize: '0.72rem',
+            fontWeight: 700,
+            letterSpacing: '0.06em',
+            color: 'var(--accent, #7c3aed)',
+          }}
+        >
           PLAN — review each step, then approve it to run
         </Typography>
       </Box>
@@ -334,17 +496,33 @@ export function PlanStepsRail({
   return (
     <Box sx={{ p: 1.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', mb: 0.5 }}>
-        <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-secondary)', flex: 1 }}>
+        <Typography
+          sx={{
+            fontSize: '0.7rem',
+            fontWeight: 700,
+            letterSpacing: '0.06em',
+            color: 'var(--text-secondary)',
+            flex: 1,
+          }}
+        >
           PLAN STEPS · {done}/{steps.length} DONE
         </Typography>
-        <Button size="small" onClick={onShowPlan} sx={{ textTransform: 'none', fontSize: '0.7rem', minWidth: 0 }}>
+        <Button
+          size="small"
+          onClick={onShowPlan}
+          sx={{ textTransform: 'none', fontSize: '0.7rem', minWidth: 0 }}
+        >
           View plan
         </Button>
       </Box>
       {steps.length === 0 && (
-        <Typography sx={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>No steps declared yet.</Typography>
+        <Typography sx={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+          No steps declared yet.
+        </Typography>
       )}
-      {steps.map((s) => <StepBar key={s.id} step={s} withTitle {...actions} />)}
+      {steps.map((s) => (
+        <StepBar key={s.id} step={s} withTitle {...actions} />
+      ))}
       <Button
         size="small"
         component="a"
@@ -362,7 +540,8 @@ export function PlanStepsRail({
 }
 
 /** The step titles an approval prompt asked to run (backend manage._step_prompt). */
-export const approvedTitles = (prompt: string) => [...prompt.matchAll(/STEP \d+ of \d+: "([^"]+)"/g)].map((m) => m[1]);
+export const approvedTitles = (prompt: string) =>
+  [...prompt.matchAll(/STEP \d+ of \d+: "([^"]+)"/g)].map((m) => m[1]);
 export const isApprovalPrompt = (content: string) => content.startsWith('You are executing ');
 
 // A message typed in a run's tab is tagged with that run, so it (and the agent's
@@ -398,7 +577,9 @@ export function runArtifacts(turns: TranscriptTurn[]) {
     const m = turns[i].meta;
     if (m?.kind !== 'tool_call' || !m.tool) continue;
     const a = (m.args ?? {}) as Record<string, any>;
-    const res = turns.slice(i + 1, i + 4).find((t) => t.meta?.kind === 'tool_result' && t.meta.tool === m.tool);
+    const res = turns
+      .slice(i + 1, i + 4)
+      .find((t) => t.meta?.kind === 'tool_result' && t.meta.tool === m.tool);
     let r: Record<string, any> = {};
     try {
       r = JSON.parse(res?.meta?.result ?? '{}') ?? {};
@@ -408,7 +589,9 @@ export function runArtifacts(turns: TranscriptTurn[]) {
     if (r.error || r.status === 'error') continue;
     if (['create_task', 'create_catalog_item', 'create_action'].includes(m.tool)) {
       const spec = a.task_data ?? a;
-      const type = spec.item_type ?? (m.tool === 'create_task' ? 'task' : m.tool === 'create_action' ? 'action' : 'item');
+      const type =
+        spec.item_type ??
+        (m.tool === 'create_task' ? 'task' : m.tool === 'create_action' ? 'action' : 'item');
       add(r.item_laui ?? r.laui ?? r.task_laui ?? r.item?.laui, spec.name, type, 'created');
     } else if (m.tool === 'run_task' && a.task_laui) {
       add(a.task_laui, undefined, 'task', 'ran');
@@ -417,7 +600,8 @@ export function runArtifacts(turns: TranscriptTurn[]) {
     } else if (m.tool === 'get_children' && Array.isArray(r.items)) {
       // only tasks — a folder listing of anything else is noise
       for (const n of r.items as { item?: Record<string, any> }[]) {
-        if (String(n.item?.item_type ?? '').startsWith('task')) add(n.item?.laui, n.item?.name, n.item?.item_type);
+        if (String(n.item?.item_type ?? '').startsWith('task'))
+          add(n.item?.laui, n.item?.name, n.item?.item_type);
       }
     }
   }
@@ -438,7 +622,17 @@ export function RunItemChips({ items, label }: { items: RunItem[]; label: string
   if (!items.length) return null;
   return (
     <Box>
-      <Typography sx={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary)', mt: 1, mb: 0.5 }}>{label}</Typography>
+      <Typography
+        sx={{
+          fontSize: '0.66rem',
+          fontWeight: 700,
+          color: 'var(--text-secondary)',
+          mt: 1,
+          mb: 0.5,
+        }}
+      >
+        {label}
+      </Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
         {items.map((x) => (
           <Chip
@@ -474,8 +668,24 @@ const runBubbleSx = {
 /** One step's run (its approval, any retries and follow-up messages), in its own
  *  chat tab: the steps it covers (live status + result) and everything that
  *  happened for them — approvals, your messages, tool calls with results, replies. */
-export function StepRunView({ titles, turns, steps, running, queued = [] }: { titles: string[]; turns: TranscriptTurn[]; steps: WikiStep[]; running: boolean; queued?: string[] }) {
-  const covered = titles.map((t) => steps.find((s) => normTitle(s.title) === normTitle(t)) ?? ({ id: t, title: t, status: 'running' } as WikiStep));
+export function StepRunView({
+  titles,
+  turns,
+  steps,
+  running,
+  queued = [],
+}: {
+  titles: string[];
+  turns: TranscriptTurn[];
+  steps: WikiStep[];
+  running: boolean;
+  queued?: string[];
+}) {
+  const covered = titles.map(
+    (t) =>
+      steps.find((s) => normTitle(s.title) === normTitle(t)) ??
+      ({ id: t, title: t, status: 'running' } as WikiStep),
+  );
   const artifacts = runArtifacts(turns);
   const rows: ReactNode[] = [];
   let approvals = 0;
@@ -485,21 +695,44 @@ export function StepRunView({ titles, turns, steps, running, queued = [] }: { ti
     if (t.role === 'user') {
       if (isApprovalPrompt(t.content)) {
         rows.push(
-          <Typography key={key} sx={{ fontSize: '0.72rem', fontWeight: 600, color: approvals ? '#d97706' : '#16a34a', mt: approvals ? 1.5 : 0 }}>
+          <Typography
+            key={key}
+            sx={{
+              fontSize: '0.72rem',
+              fontWeight: 600,
+              color: approvals ? '#d97706' : '#16a34a',
+              mt: approvals ? 1.5 : 0,
+            }}
+          >
             {approvals ? '↻ Retried' : '✓ Approved'} — run {approvedTitles(t.content).join(' → ')}
           </Typography>,
         );
         approvals += 1;
       } else {
-        rows.push(<Box key={key} sx={runBubbleSx}>{untagRun(t.content)}</Box>);
+        rows.push(
+          <Box key={key} sx={runBubbleSx}>
+            {untagRun(t.content)}
+          </Box>,
+        );
       }
     } else if (t.meta?.kind === 'tool_call') {
       const next = turns[i + 1];
-      rows.push(<ToolCallRow key={key} call={t} result={next?.meta?.kind === 'tool_result' ? next : undefined} />);
+      rows.push(
+        <ToolCallRow
+          key={key}
+          call={t}
+          result={next?.meta?.kind === 'tool_result' ? next : undefined}
+        />,
+      );
     } else if (t.role === 'assistant' && t.content) {
       rows.push(
-        <Box key={key} sx={{ fontSize: '0.85rem', color: 'var(--text-primary)', '& p': { my: 0.5 } }}>
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ pre: MarkdownPre }}>{t.content}</ReactMarkdown>
+        <Box
+          key={key}
+          sx={{ fontSize: '0.85rem', color: 'var(--text-primary)', '& p': { my: 0.5 } }}
+        >
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ pre: MarkdownPre }}>
+            {t.content}
+          </ReactMarkdown>
         </Box>,
       );
     }
@@ -509,29 +742,68 @@ export function StepRunView({ titles, turns, steps, running, queued = [] }: { ti
       {covered.map((s) => {
         const chip = STEP_CHIP[s.status] ?? STEP_CHIP.pending;
         return (
-          <Box key={s.id} sx={{ p: 1.25, borderRadius: 1.5, border: `1px solid ${chip.color}40`, bgcolor: `${chip.color}0d` }}>
+          <Box
+            key={s.id}
+            sx={{
+              p: 1.25,
+              borderRadius: 1.5,
+              border: `1px solid ${chip.color}40`,
+              bgcolor: `${chip.color}0d`,
+            }}
+          >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Typography sx={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', flex: 1 }}>{s.title}</Typography>
-              <Chip label={chip.label} size="small" sx={{ height: 18, fontSize: '0.6rem', bgcolor: chip.color, color: '#fff' }} />
+              <Typography
+                sx={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)', flex: 1 }}
+              >
+                {s.title}
+              </Typography>
+              <Chip
+                label={chip.label}
+                size="small"
+                sx={{ height: 18, fontSize: '0.6rem', bgcolor: chip.color, color: '#fff' }}
+              />
             </Box>
             {s.result && (
-              <Typography sx={{ fontSize: '0.8rem', mt: 0.75, whiteSpace: 'pre-wrap', color: 'var(--text-primary)' }}>{s.result}</Typography>
+              <Typography
+                sx={{
+                  fontSize: '0.8rem',
+                  mt: 0.75,
+                  whiteSpace: 'pre-wrap',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                {s.result}
+              </Typography>
             )}
           </Box>
         );
       })}
       <RunItemChips items={artifacts} label="ITEMS THIS RUN CREATED, RAN OR USED" />
-      <Typography sx={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary)', mt: 1 }}>ACTIVITY</Typography>
-      {rows.length ? rows : (
-        <Typography sx={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{running ? 'Starting…' : 'No activity recorded.'}</Typography>
+      <Typography
+        sx={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-secondary)', mt: 1 }}
+      >
+        ACTIVITY
+      </Typography>
+      {rows.length ? (
+        rows
+      ) : (
+        <Typography sx={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+          {running ? 'Starting…' : 'No activity recorded.'}
+        </Typography>
       )}
       {queued.map((c, i) => (
-        <Box key={`q-${i}`} sx={{ ...runBubbleSx, opacity: 0.6 }}>{untagRun(c)}</Box>
+        <Box key={`q-${i}`} sx={{ ...runBubbleSx, opacity: 0.6 }}>
+          {untagRun(c)}
+        </Box>
       ))}
       {running && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
           <CircularProgress size={12} thickness={6} sx={{ color: '#2563eb' }} />
-          <Typography sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>working…</Typography>
+          <Typography
+            sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}
+          >
+            working…
+          </Typography>
         </Box>
       )}
     </Box>

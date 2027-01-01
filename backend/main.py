@@ -67,7 +67,9 @@ from src.core.ee.license.repo import LicenseRepository
 from src.core.ee.license.service import LicenseService
 from src.core.email.service import EmailService
 from src.core.encrypt.service import EncryptionService
+from src.core.task.action.job_copies import JobCopies
 from src.core.task.action.pre_action_manager import PreActionManager
+from src.core.task.action.sync_action_service import SyncActionService
 from src.core.task.celery_orchestrator import CeleryOrchestrator
 from src.core.task.config.config_manager import ConfigManager
 from src.core.task.connection.connection_manager import ConnectionManager
@@ -156,7 +158,9 @@ async def lifespan(app: FastAPI):
         app.state.celery_orchestrator, app.state.catalog_manager
     )
 
-    app.state.connection_queue_repo = ConnectionQueueRepository(db=active_db, encryption_service=app.state.encryption_service)
+    app.state.connection_queue_repo = ConnectionQueueRepository(
+        db=active_db, encryption_service=app.state.encryption_service
+    )
     app.state.connection_queue_manager = ConnectionQueueManager(
         connection_queue_repo=app.state.connection_queue_repo
     )
@@ -169,6 +173,13 @@ async def lifespan(app: FastAPI):
         app.state.catalog_manager,
         app.state.config_manager,
         connection_manager=app.state.connection_manager,
+    )
+    app.state.job_copies = JobCopies(active_db)
+    await app.state.job_copies.create_indexes()
+    app.state.sync_action_service = SyncActionService(
+        catalog_service=app.state.catalog_manager,
+        access_reader=app.state.access_reader,
+        job_copies=app.state.job_copies,
     )
     app.state.codeblock_validator = CodeblockValidator()
     app.state.cron_manager = CronManager(
@@ -184,7 +195,9 @@ async def lifespan(app: FastAPI):
         app.state.version_manager,
     )
     app.state.admin_service = AdminService(
-        license_service=app.state.license_service, user_service=app.state.user_service, item_orchestrator=app.state.item_orchestrator
+        license_service=app.state.license_service,
+        user_service=app.state.user_service,
+        item_orchestrator=app.state.item_orchestrator,
     )
     app.state.auth_service = AuthService(
         user_service=app.state.user_service,
@@ -193,25 +206,28 @@ async def lifespan(app: FastAPI):
         auth_code_dict=app.state.auth_code_dict,
         admin_service=app.state.admin_service,
     )
-    app.state.connector_service = ConnectorService(
-        item_orchestrator=app.state.item_orchestrator
-    )
+    app.state.connector_service = ConnectorService(item_orchestrator=app.state.item_orchestrator)
     app.state.connector_oauth_service = ConnectorOAuthService()
     app.state.skill_refinement_repo = SkillRefinementRepository(active_db)
     app.state.skill_refinement_service = SkillRefinementService(
         item_orchestrator=app.state.item_orchestrator,
-        skill_refinement_repo=app.state.skill_refinement_repo
+        skill_refinement_repo=app.state.skill_refinement_repo,
     )
     app.state.wiki_service = WikiService(item_orchestrator=app.state.item_orchestrator)
     app.state.storage_service = StorageService(
         item_orchestrator=app.state.item_orchestrator,
         wiki_service=app.state.wiki_service,
-        connector_oauth_service=app.state.connector_oauth_service
+        connector_oauth_service=app.state.connector_oauth_service,
     )
     app.state.thread_repo = ThreadRepository(active_db, app.state.encryption_service)
     app.state.transcript_repo = TranscriptRepository(active_db)
     app.state.thread_service = ThreadService(app.state.thread_repo, app.state.transcript_repo)
-    app.state.agent_manager = AgentManager(app.state.thread_service, app.state.wiki_service, app.state.item_orchestrator, app.state.celery_orchestrator)
+    app.state.agent_manager = AgentManager(
+        app.state.thread_service,
+        app.state.wiki_service,
+        app.state.item_orchestrator,
+        app.state.celery_orchestrator,
+    )
 
     from src.core.dataplane.mcp_proxy import McpProxyManager
     from src.core.mcp.server import create_mcp_server
@@ -314,4 +330,5 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(app, host="0.0.0.0", port=8000)

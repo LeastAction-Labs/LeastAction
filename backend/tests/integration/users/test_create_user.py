@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic_mongo import PydanticObjectId
 
+from src.common.exceptions import NotFoundError
 from src.core.db.types import MongoDatabase
 from src.core.ee.iam.session.service import SessionService
 from src.core.ee.iam.user.repo import UserRepository
@@ -276,9 +277,7 @@ async def verify(unauthenticated_client: TestClient, email: str, code: str):
     arriving without an `oauth_flow` cookie, so following it landed on a bodyless 403
     AFTER the account had been created.
     """
-    return unauthenticated_client.post(
-        "/api/v1/signup/verify", json={"email": email, "code": code}
-    )
+    return unauthenticated_client.post("/api/v1/signup/verify", json={"email": email, "code": code})
 
 
 async def test_signup_is_refused_unless_the_instance_opted_in(
@@ -299,7 +298,7 @@ async def test_signup_is_refused_unless_the_instance_opted_in(
     assert response.status_code == 400
     assert response.json()["message"] == "signup is not enabled on this instance"
 
-    with pytest.raises(Exception):
+    with pytest.raises(NotFoundError):
         await user_service.get_user_by_email(email)
 
 
@@ -360,7 +359,7 @@ async def test_signup_verify_creates_a_licensed_user_and_signs_them_in(
     )
 
     # Nothing exists yet: an unverified address costs a redis key, not a row.
-    with pytest.raises(Exception):
+    with pytest.raises(NotFoundError):
         await user_service.get_user_by_email(email)
 
     response = await verify(unauthenticated_client, email, mailbox.code_for(email))
@@ -460,14 +459,14 @@ async def test_signup_verify_refuses_a_wrong_code_and_gives_up_after_five(
         response = await verify(unauthenticated_client, email, "000000")
         assert response.status_code == 401
         assert response.json()["message"] == "verification code is invalid or has expired"
-        with pytest.raises(Exception):
+        with pytest.raises(NotFoundError):
             await user_service.get_user_by_email(email)
 
     # The fifth wrong guess threw the pending signup away, so the code that was
     # actually mailed is worth nothing either.
     response = await verify(unauthenticated_client, email, real_code)
     assert response.status_code == 401
-    with pytest.raises(Exception):
+    with pytest.raises(NotFoundError):
         await user_service.get_user_by_email(email)
 
 
@@ -512,7 +511,10 @@ async def test_signup_does_not_reveal_that_an_email_is_taken(
     assert (await verify(unauthenticated_client, email, mailbox.code_for(email))).status_code == 200
 
     fresh = await signup(
-        unauthenticated_client, username="fresh_name", email="not_here_yet@gmail.com", password="a-password"
+        unauthenticated_client,
+        username="fresh_name",
+        email="not_here_yet@gmail.com",
+        password="a-password",
     )
     taken = await signup(
         unauthenticated_client, username="another_name", email=email, password="second-time"

@@ -27,12 +27,12 @@ import {
   Typography,
 } from '@mui/material';
 
+import EmptyState from '@/components/ui/EmptyState';
 import {
   createCatalogItem,
   getCatalogItemById,
   getChildCatalogNodesByType,
 } from '@/services/catalog.service';
-import EmptyState from '@/components/ui/EmptyState';
 
 interface Refinement {
   laui: string;
@@ -52,7 +52,9 @@ function applyDiff(content: string, ref: Refinement, override?: string): string 
   const from = ref.section_from || '';
   const to = (override ?? ref.section_to) || '';
   if (!from) return `${content.replace(/\s*$/, '')}\n${to}`;
-  return content.includes(from) ? content.replace(from, to) : `${content.replace(/\s*$/, '')}\n${to}`;
+  return content.includes(from)
+    ? content.replace(from, to)
+    : `${content.replace(/\s*$/, '')}\n${to}`;
 }
 function reverseDiff(content: string, ref: Refinement): string {
   const from = ref.section_from || '';
@@ -110,14 +112,15 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
       for (const sl of (a?.skill_lauis ?? []) as string[]) {
         if (sl && !lauis.includes(String(sl))) lauis.push(String(sl));
       }
-      const items = await Promise.all(
-        lauis.map((l) => getCatalogItemById(l).catch(() => null)),
-      );
+      const items = await Promise.all(lauis.map((l) => getCatalogItemById(l).catch(() => null)));
       const got = items.filter(Boolean) as any[];
       setSkills(got);
       setDrafts(
         Object.fromEntries(
-          got.map((s) => [s.laui, { content: s.content ?? '', mode: s.learning_mode ?? 'suggest' }]),
+          got.map((s) => [
+            s.laui,
+            { content: s.content ?? '', mode: s.learning_mode ?? 'suggest' },
+          ]),
         ),
       );
     } finally {
@@ -129,13 +132,23 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
     if (open) void load();
   }, [open, load]);
 
-  const isPrimary = (laui: string) => agent?.skill_laui && String(agent.skill_laui) === String(laui);
+  const isPrimary = (laui: string) =>
+    agent?.skill_laui && String(agent.skill_laui) === String(laui);
 
   const loadRefs = useCallback(async (skillLaui: string) => {
     try {
-      const res = await getChildCatalogNodesByType(skillLaui, 'skill_refinement', 'view', false, 1, 50);
+      const res = await getChildCatalogNodesByType(
+        skillLaui,
+        'skill_refinement',
+        'view',
+        false,
+        1,
+        50,
+      );
       const lauis = (res.items ?? []).map((n: any) => n.item.laui);
-      const full = await Promise.all(lauis.map((l: string) => getCatalogItemById(l).catch(() => null)));
+      const full = await Promise.all(
+        lauis.map((l: string) => getCatalogItemById(l).catch(() => null)),
+      );
       setRefs((p) => ({ ...p, [skillLaui]: full.filter(Boolean) as Refinement[] }));
     } catch {
       setRefs((p) => ({ ...p, [skillLaui]: [] }));
@@ -160,7 +173,9 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
   const removeSkill = useCallback(
     async (skillLaui: string) => {
       if (!agent) return;
-      const next = ((agent.skill_lauis ?? []) as string[]).filter((l) => String(l) !== String(skillLaui));
+      const next = ((agent.skill_lauis ?? []) as string[]).filter(
+        (l) => String(l) !== String(skillLaui),
+      );
       await createCatalogItem({ ...agent, skill_lauis: next });
       await load();
     },
@@ -232,8 +247,21 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
   );
 
   return (
-    <Drawer anchor="right" open={open} onClose={onClose} slotProps={{ paper: { sx: { width: 520, maxWidth: '92vw' } } }}>
-      <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 1, borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))' }}>
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={onClose}
+      slotProps={{ paper: { sx: { width: 520, maxWidth: '92vw' } } }}
+    >
+      <Box
+        sx={{
+          p: 2,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
+        }}
+      >
         <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', flex: 1 }}>
           Skills · {agentName ?? 'Agent'}
         </Typography>
@@ -248,7 +276,14 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
       </Box>
 
       {adding && (
-        <Box sx={{ p: 2, display: 'flex', gap: 1, borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))' }}>
+        <Box
+          sx={{
+            p: 2,
+            display: 'flex',
+            gap: 1,
+            borderBottom: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
+          }}
+        >
           <TextField
             size="small"
             fullWidth
@@ -270,10 +305,16 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
             <CircularProgress size={22} />
           </Box>
         ) : skills.length === 0 ? (
-          <EmptyState message="No skills yet" hint="Add the agent's role, team, infra, and project docs." />
+          <EmptyState
+            message="No skills yet"
+            hint="Add the agent's role, team, infra, and project docs."
+          />
         ) : (
           skills.map((skill) => {
-            const draft = drafts[skill.laui] ?? { content: skill.content ?? '', mode: skill.learning_mode ?? 'suggest' };
+            const draft = drafts[skill.laui] ?? {
+              content: skill.content ?? '',
+              mode: skill.learning_mode ?? 'suggest',
+            };
             const allRefs = refs[skill.laui] ?? [];
             const pending = allRefs.filter((r) => (r.state ?? 'pending') === 'pending');
             const applied = allRefs.filter((r) => r.state === 'applied');
@@ -282,7 +323,12 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
                 key={skill.laui}
                 disableGutters
                 onChange={(_, expanded) => expanded && void loadRefs(skill.laui)}
-                sx={{ mb: 1, '&:before': { display: 'none' }, border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))', borderRadius: 1 }}
+                sx={{
+                  mb: 1,
+                  '&:before': { display: 'none' },
+                  border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
+                  borderRadius: 1,
+                }}
               >
                 <AccordionSummary expandIcon={<ExpandMoreIcon />}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%', pr: 1 }}>
@@ -292,10 +338,20 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
                     <Chip
                       label={draft.mode}
                       size="small"
-                      sx={{ height: 18, fontSize: '0.62rem', color: '#fff', bgcolor: MODE_COLOR[draft.mode] ?? '#6b7280' }}
+                      sx={{
+                        height: 18,
+                        fontSize: '0.62rem',
+                        color: '#fff',
+                        bgcolor: MODE_COLOR[draft.mode] ?? '#6b7280',
+                      }}
                     />
                     {pending.length > 0 && (
-                      <Chip label={`${pending.length} proposed`} size="small" color="warning" sx={{ height: 18, fontSize: '0.62rem' }} />
+                      <Chip
+                        label={`${pending.length} proposed`}
+                        size="small"
+                        color="warning"
+                        sx={{ height: 18, fontSize: '0.62rem' }}
+                      />
                     )}
                   </Box>
                 </AccordionSummary>
@@ -305,7 +361,9 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
                     size="small"
                     label="How this skill evolves"
                     value={draft.mode}
-                    onChange={(e) => setDrafts((p) => ({ ...p, [skill.laui]: { ...draft, mode: e.target.value } }))}
+                    onChange={(e) =>
+                      setDrafts((p) => ({ ...p, [skill.laui]: { ...draft, mode: e.target.value } }))
+                    }
                     sx={{ mb: 1.5, minWidth: 240 }}
                   >
                     {MODES.map((m) => (
@@ -320,8 +378,18 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
                     maxRows={20}
                     fullWidth
                     value={draft.content}
-                    onChange={(e) => setDrafts((p) => ({ ...p, [skill.laui]: { ...draft, content: e.target.value } }))}
-                    sx={{ '& .MuiInputBase-input': { fontSize: '0.82rem', fontFamily: 'var(--font-mono)' } }}
+                    onChange={(e) =>
+                      setDrafts((p) => ({
+                        ...p,
+                        [skill.laui]: { ...draft, content: e.target.value },
+                      }))
+                    }
+                    sx={{
+                      '& .MuiInputBase-input': {
+                        fontSize: '0.82rem',
+                        fontFamily: 'var(--font-mono)',
+                      },
+                    }}
                   />
                   <Box sx={{ display: 'flex', gap: 1, mt: 1.5, alignItems: 'center' }}>
                     <Button
@@ -335,7 +403,11 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
                     <Box sx={{ flex: 1 }} />
                     {!isPrimary(skill.laui) && (
                       <Tooltip title="Remove from agent">
-                        <IconButton size="small" onClick={() => void removeSkill(skill.laui)} sx={{ color: '#dc2626' }}>
+                        <IconButton
+                          size="small"
+                          onClick={() => void removeSkill(skill.laui)}
+                          sx={{ color: '#dc2626' }}
+                        >
                           <DeleteOutlineIcon sx={{ fontSize: 18 }} />
                         </IconButton>
                       </Tooltip>
@@ -344,19 +416,47 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
 
                   {pending.length > 0 && (
                     <Box sx={{ mt: 2 }}>
-                      <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', mb: 0.75 }}>
+                      <Typography
+                        sx={{
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          color: 'var(--text-secondary)',
+                          textTransform: 'uppercase',
+                          mb: 0.75,
+                        }}
+                      >
                         Proposed updates ({pending.length})
                       </Typography>
                       {pending.map((r) => (
-                        <Box key={r.laui} sx={{ p: 1.25, mb: 1, borderRadius: 1, border: '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))' }}>
-                          <Typography sx={{ fontSize: '0.82rem', fontWeight: 600, mb: 0.5 }}>{r.diff_summary || r.name}</Typography>
+                        <Box
+                          key={r.laui}
+                          sx={{
+                            p: 1.25,
+                            mb: 1,
+                            borderRadius: 1,
+                            border:
+                              '1px solid var(--border-color, rgba(var(--color-text-base), 0.08))',
+                          }}
+                        >
+                          <Typography sx={{ fontSize: '0.82rem', fontWeight: 600, mb: 0.5 }}>
+                            {r.diff_summary || r.name}
+                          </Typography>
                           {/* What this changes: struck-through red is removed,
                               green is added. Editing swaps the added half for a
                               field, so the reviewer fixes the wording here
                               rather than approving something not-quite-right and
                               correcting the skill afterwards. */}
                           {r.section_from && (
-                            <Box sx={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#b91c1c', textDecoration: 'line-through', whiteSpace: 'pre-wrap', mb: 0.5 }}>
+                            <Box
+                              sx={{
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: '0.72rem',
+                                color: '#b91c1c',
+                                textDecoration: 'line-through',
+                                whiteSpace: 'pre-wrap',
+                                mb: 0.5,
+                              }}
+                            >
                               − {r.section_from}
                             </Box>
                           )}
@@ -367,16 +467,39 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
                               multiline
                               maxRows={8}
                               value={edits[r.laui]}
-                              onChange={(e) => setEdits((p) => ({ ...p, [r.laui]: e.target.value }))}
-                              sx={{ mb: 0.5, '& .MuiInputBase-input': { fontFamily: 'var(--font-mono)', fontSize: '0.72rem' } }}
+                              onChange={(e) =>
+                                setEdits((p) => ({ ...p, [r.laui]: e.target.value }))
+                              }
+                              sx={{
+                                mb: 0.5,
+                                '& .MuiInputBase-input': {
+                                  fontFamily: 'var(--font-mono)',
+                                  fontSize: '0.72rem',
+                                },
+                              }}
                             />
                           ) : (
-                            <Box sx={{ color: '#15803d', fontFamily: 'var(--font-mono)', fontSize: '0.72rem', whiteSpace: 'pre-wrap', mb: 0.5 }}>
+                            <Box
+                              sx={{
+                                color: '#15803d',
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: '0.72rem',
+                                whiteSpace: 'pre-wrap',
+                                mb: 0.5,
+                              }}
+                            >
                               + {r.section_to}
                             </Box>
                           )}
                           {r.rationale && (
-                            <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)', mb: 0.75, fontStyle: 'italic' }}>
+                            <Typography
+                              sx={{
+                                fontSize: '0.7rem',
+                                color: 'var(--text-secondary)',
+                                mb: 0.75,
+                                fontStyle: 'italic',
+                              }}
+                            >
                               “{(r.rationale || '').slice(0, 140)}”
                             </Typography>
                           )}
@@ -405,7 +528,12 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
                             >
                               {edits[r.laui] !== undefined ? 'Cancel edit' : 'Edit'}
                             </Button>
-                            <Button size="small" variant="outlined" color="inherit" onClick={() => void onReject(skill.laui, r)}>
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              color="inherit"
+                              onClick={() => void onReject(skill.laui, r)}
+                            >
                               Reject
                             </Button>
                           </Box>
@@ -415,15 +543,39 @@ export default function SkillsPanel({ open, agentTaskLaui, agentName, onClose }:
                   )}
                   {applied.length > 0 && (
                     <Box sx={{ mt: 1.5 }}>
-                      <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', mb: 0.75 }}>
+                      <Typography
+                        sx={{
+                          fontSize: '0.72rem',
+                          fontWeight: 700,
+                          color: 'var(--text-secondary)',
+                          textTransform: 'uppercase',
+                          mb: 0.75,
+                        }}
+                      >
                         Applied ({applied.length})
                       </Typography>
                       {applied.map((r) => (
-                        <Box key={r.laui} sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.75, mb: 0.5, borderRadius: 1, bgcolor: 'var(--bg-secondary, #f3f4f6)' }}>
+                        <Box
+                          key={r.laui}
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1,
+                            p: 0.75,
+                            mb: 0.5,
+                            borderRadius: 1,
+                            bgcolor: 'var(--bg-secondary, #f3f4f6)',
+                          }}
+                        >
                           <Typography sx={{ fontSize: '0.78rem', flex: 1 }} noWrap>
                             ✓ {r.diff_summary || r.name}
                           </Typography>
-                          <Button size="small" variant="text" color="inherit" onClick={() => void onRollback(skill, r)}>
+                          <Button
+                            size="small"
+                            variant="text"
+                            color="inherit"
+                            onClick={() => void onRollback(skill, r)}
+                          >
                             Roll back
                           </Button>
                         </Box>

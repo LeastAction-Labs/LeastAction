@@ -74,7 +74,12 @@ def declared_runtime_packages(bashblock: dict[str, str] | None) -> set[str]:
                 arg = arg.strip("'\"")
                 if not arg or arg.startswith("-"):
                     continue
-                name = re.split(r"[\[<>=!~;@ ]", arg, maxsplit=1)[0].lower().replace("-", "_").replace(".", "_")
+                name = (
+                    re.split(r"[\[<>=!~;@ ]", arg, maxsplit=1)[0]
+                    .lower()
+                    .replace("-", "_")
+                    .replace(".", "_")
+                )
                 if name:
                     modules.add(_DIST_MODULE_ALIASES.get(name, name))
     return modules
@@ -97,10 +102,15 @@ class CodeblockValidator:
         return names
 
     def validate(
-        self, codeblock: dict[str, str], item_type: str, bashblock: dict[str, str] | None = None
+        self,
+        codeblock: dict[str, str],
+        item_type: str,
+        bashblock: dict[str, str] | None = None,
+        sync: bool = False,
     ) -> ValidationResult:
         """``bashblock`` is the item's install script: packages it pip-installs are
-        accepted as imports even though the platform does not have them."""
+        accepted as imports even though the platform does not have them.
+        A ``sync`` action returns data to a page, so its run() may return any value."""
         preset = self._preset
         declared = declared_runtime_packages(bashblock)
         base_type = (item_type or "").split(".")[0]
@@ -164,7 +174,8 @@ class CodeblockValidator:
 
         if "main.py" in trees:
             errors += self._check_interface(trees["main.py"], base_type)
-            errors += self._check_return_types(trees["main.py"], base_type)
+            if not (sync and base_type == "action"):
+                errors += self._check_return_types(trees["main.py"], base_type)
 
         return ValidationResult(valid=len(errors) == 0, errors=errors, warnings=warnings)
 
@@ -717,7 +728,9 @@ class CodeblockValidator:
                 n = stack.pop()
                 if isinstance(n, ast.Return):
                     out.append(n)
-                elif not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                elif not isinstance(
+                    n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+                ):
                     stack.extend(ast.iter_child_nodes(n))
             return out
 

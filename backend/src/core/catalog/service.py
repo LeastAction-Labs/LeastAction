@@ -156,7 +156,8 @@ class CatalogService:
         if item.item_type == "folder.user":
             item.inherit = False
         parent_item_projection: ItemProjection = await self.item_repo.get_item_projection(
-            item_laui=item.parent_laui, projections={"item_type": 1, "inherit": 1, "chain_broken": 1}
+            item_laui=item.parent_laui,
+            projections={"item_type": 1, "inherit": 1, "chain_broken": 1},
         )
         parent_item_type = parent_item_projection.item_type
         await self._ensure_parent_supports_item_type(
@@ -438,7 +439,9 @@ class CatalogService:
                 parent_or_child=request.parent_or_child,
             )
             filtered_nodes = [
-                (item_laui, permission) for item_laui, permission in permission_map.items() if permission
+                (item_laui, permission)
+                for item_laui, permission in permission_map.items()
+                if permission
             ]
             has_next = await self.link_repo.check_next_page_exists(
                 filter=link_filters, offset=offset, limit=limit
@@ -539,7 +542,7 @@ class CatalogService:
         items = await self.find_multiple_items_by_laui(
             item_lauis=list(item_lauis),
             projections={"chain_broken": 1, "item_type": 1},
-            include_deleted=True
+            include_deleted=True,
         )
         lauis_to_remove: set[PydanticObjectId] = set()
         for item in items:
@@ -670,7 +673,9 @@ class CatalogService:
                 item = CreateItem(**item.model_dump())
                 item.access_patch.add.owners = {f"U{get_user_laui()}": ""}
                 item.updated_by = get_user_laui()
-                await self.item_repo.update_item(UpdateItem(**item.model_dump()), versioning_required=False)
+                await self.item_repo.update_item(
+                    UpdateItem(**item.model_dump()), versioning_required=False
+                )
             hard_links = await self.link_repo.children_links_lookup(
                 link_laui=ObjectId(link.laui), true_parent=True
             )
@@ -691,7 +696,7 @@ class CatalogService:
                     true_parent=True,
                     child_type=link.child_type,
                     parent_type="folder.trash",
-                    inherit=link.inherit
+                    inherit=link.inherit,
                 )
             )
             return
@@ -726,7 +731,7 @@ class CatalogService:
                 true_parent=True,
                 child_type=item.item_type,
                 parent_type=parent_item.item_type,
-                inherit=link.inherit
+                inherit=link.inherit,
             )
         )
 
@@ -861,7 +866,7 @@ class CatalogService:
                     parent_type=parent_type,
                     child_type=child_type,
                     true_parent=False,
-                    inherit=inherit
+                    inherit=inherit,
                 )
             )
             return link_laui
@@ -874,17 +879,23 @@ class CatalogService:
         # Link assiciated items
         if item.operator_laui:
             link_operator_laui = await self.create_link(
-                CreateLinkRequest(parent_laui=item.operator_laui, child_laui=item_laui, inherit=item.inherit)
+                CreateLinkRequest(
+                    parent_laui=item.operator_laui, child_laui=item_laui, inherit=item.inherit
+                )
             )
             item.link_operator_laui = link_operator_laui
         if item.connection_laui:
             link_connection_laui = await self.create_link(
-                CreateLinkRequest(parent_laui=item.connection_laui, child_laui=item_laui, inherit=item.inherit)
+                CreateLinkRequest(
+                    parent_laui=item.connection_laui, child_laui=item_laui, inherit=item.inherit
+                )
             )
             item.link_connection_laui = link_connection_laui
         if item.payload_laui:
             link_payload_laui = await self.create_link(
-                CreateLinkRequest(parent_laui=item.payload_laui, child_laui=item_laui, inherit=item.inherit)
+                CreateLinkRequest(
+                    parent_laui=item.payload_laui, child_laui=item_laui, inherit=item.inherit
+                )
             )
             item.link_payload_laui = link_payload_laui
         if item.attached_config_lauis:
@@ -892,7 +903,9 @@ class CatalogService:
                 item.link_config_lauis = []
             for config_laui in item.attached_config_lauis:
                 link_config_laui = await self.create_link(
-                    CreateLinkRequest(parent_laui=config_laui, child_laui=item_laui, inherit=item.inherit)
+                    CreateLinkRequest(
+                        parent_laui=config_laui, child_laui=item_laui, inherit=item.inherit
+                    )
                 )
                 item.link_config_lauis.append(link_config_laui)
 

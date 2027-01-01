@@ -167,7 +167,11 @@ export function useEditorHandlers() {
       // Pre-save codeblock validation for operators and actions
       const base = (filterType || '').split('.')[0];
       if ((base === 'operator' || base === 'action') && processedData.codeblock) {
-        const result = await validateCodeblock(processedData.codeblock, filterType);
+        const result = await validateCodeblock(
+          processedData.codeblock,
+          filterType,
+          !!processedData.sync,
+        );
         if (!result.valid) {
           return;
         }

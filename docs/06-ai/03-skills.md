@@ -95,6 +95,12 @@ Published skills can be imported by other LeastAction users. This is how built-i
 
 ---
 
+## Skills Added by Setup
+
+Setup adds skills to the `ai` folder of `sample_project_preview`. One of them, `git_staging.md`, teaches an agent to read and explain a project's [Git tab](../08-cicd/02-project-staging-page.md), add validations and start a stage. The Data Engineer agent of a new installation has it. For an agent that exists already, add the skill and the three `get_git_staging_…` tools to it yourself.
+
+---
+
 ## Built-in Skills
 
 The following skills are available from the LeastAction official marketplace:

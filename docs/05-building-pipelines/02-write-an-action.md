@@ -395,7 +395,7 @@ Provide example values that demonstrate the expected format:
 
 ## Return Values
 
-The `run` method must return a boolean indicating success or failure.
+The `run` method must return a boolean indicating success or failure. The exception is a [sync action](#sync-actions).
 
 ### Return Types:
 
@@ -450,6 +450,22 @@ def run(least_action_action_object, operation_type):
 2. **Log Before Return**: Log the outcome before returning
 3. **Clear Meaning**: True = definite success, False = definite failure
 4. **No Other Values**: Never return None, strings, or other types
+
+### Sync Actions
+
+A page or another program can call an action and use its result directly, through [`POST /api/v1/action/sync`](../10-reference/api/04-action.md). Set `sync` to `true` on the action. Its `run` method may then return any JSON value instead of a boolean.
+
+```python
+def run(least_action_action_object, limit=10, **kwargs):
+    return {"runs": read_latest_runs(least_action_action_object["connection"], int(limit))}
+```
+
+- It runs in the API process, and the caller gets an error after 20 seconds. Keep it short and set a timeout on every request.
+- To report a problem, raise an exception. Its message is shown to the user, so never put a secret in it.
+- `bashblock` is not run. Use only packages that are part of the backend image.
+- A pre-action still has to return `True` or `False`.
+
+**Output format.** Set `output_format` to `run_status` (the latest runs of a pipeline) or `run_details` (the jobs of one run) to promise that format. The API then refuses every result that does not match and names the wrong field. The page can rely on it whichever service the action asks. See [Connect another service](../08-cicd/02-project-staging-page.md#connect-another-service).
 
 ---
 

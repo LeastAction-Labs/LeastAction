@@ -12,7 +12,7 @@ import { getDocsTree, isDocItem } from '@/utils/docsTree';
 import type { CatalogItem, CatalogNode } from '../../../components/browse/types';
 import { CatalogMode, useCatalog } from '../../../contexts/CatalogContext';
 import { useCatalogActions, useCatalogTree } from '../hooks';
-import { flattenBreadcrumbChain } from '../utils';
+import { addPathToTree, flattenBreadcrumbChain } from '../utils';
 import { useEditorHandlers } from './editorHandlers';
 import { useNavigationHandlers } from './navigationHandlers';
 
@@ -52,6 +52,7 @@ export function useSidebarHandlers() {
   const {
     expandedItems,
     setExpandedItems,
+    setItems,
     setSelectedItem,
     setFilteredItemsByType,
     setActiveFilterType,
@@ -197,7 +198,8 @@ export function useSidebarHandlers() {
         const breadcrumbData = await getBreadcrumbs(itemId);
         if (breadcrumbData?.items?.length) {
           const chain = flattenBreadcrumbChain(breadcrumbData.items);
-          const knownPath = chain.map((n: CatalogNode) => n.item);
+          // The server returns the folders above the item, without the item.
+          const knownPath = [...chain.map((n: CatalogNode) => n.item), item];
           setDeepLinkBreadcrumbPath(knownPath);
 
           // Expand all ancestors in sidebar
@@ -207,21 +209,13 @@ export function useSidebarHandlers() {
             return next;
           });
 
-          // Force-reload the clicked folder's parent so the folder appears in the sidebar
-          // tree (it may have been skipped due to pagination or loadedChildren cache).
-          // Also reload the clicked folder's own children so it can be expanded.
-          // Use permission from the live tree item (has correct value) or fall back to 'view'.
-          const clickedFolderNode = knownPath[knownPath.length - 1];
-          const parentOfClicked = knownPath.length >= 2 ? knownPath[knownPath.length - 2] : null;
-          if (parentOfClicked) {
-            const treeParent = findItem(parentOfClicked.laui);
-            const parentPerm = treeParent?.permission ?? parentOfClicked.permission ?? 'view';
-            await loadChildren(parentOfClicked.laui, parentPerm, true);
-          }
-          if (clickedFolderNode) {
-            const treeNode = findItem(clickedFolderNode.laui);
-            const nodePerm = treeNode?.permission ?? clickedFolderNode.permission ?? 'view';
-            await loadChildren(clickedFolderNode.laui, nodePerm, true);
+          // The sidebar loads the children of a folder page by page, so the item and the folders
+          // above it may be missing in its tree. Add each one before its children are loaded.
+          const folders = knownPath.filter((a) => a.item_type?.startsWith('folder'));
+          for (const [index, folder] of folders.entries()) {
+            setItems((prev) => addPathToTree(prev, folders.slice(0, index + 1)));
+            const permission = findItem(folder.laui)?.permission ?? folder.permission ?? 'view';
+            await loadChildren(folder.laui, permission);
           }
         }
       } catch {

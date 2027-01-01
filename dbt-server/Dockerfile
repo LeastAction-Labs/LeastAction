@@ -1,5 +1,9 @@
 FROM python:3.11-slim
 
+# git: to run a branch of a repository (DBT_GIT_REPO_URL).
+RUN apt-get update && apt-get install -y --no-install-recommends git && \
+    rm -rf /var/lib/apt/lists/*
+
 RUN pip install --upgrade pip && \
     pip install --no-cache-dir --retries 5 --timeout 60 dbt-postgres==1.9.0
 

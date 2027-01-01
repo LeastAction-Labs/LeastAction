@@ -24,7 +24,9 @@ class ThreadRepository:
         try:
             session = session_context.get()
             thread.calling_user_laui = ObjectId(get_user_laui())
-            db_thread = await self.db[self.collection_name].insert_one(thread.model_dump(), session=session)
+            db_thread = await self.db[self.collection_name].insert_one(
+                thread.model_dump(), session=session
+            )
             return db_thread.inserted_id
         except Exception as e:
             log_error("API", "thread_repository", "create_thread", str(e))
@@ -32,30 +34,26 @@ class ThreadRepository:
 
     @overload
     async def get_thread(
-        self,
-        thread_laui: PydanticObjectId,
-        projections: Literal[None] = None
+        self, thread_laui: PydanticObjectId, projections: Literal[None] = None
     ) -> Thread:
         pass
 
     @overload
     async def get_thread(
-        self,
-        thread_laui: PydanticObjectId,
-        projections: list[str]
+        self, thread_laui: PydanticObjectId, projections: list[str]
     ) -> ThreadProjection:
         pass
 
     async def get_thread(
-        self,
-        thread_laui: PydanticObjectId,
-        projections: list[str] | None = None
+        self, thread_laui: PydanticObjectId, projections: list[str] | None = None
     ) -> Thread | ThreadProjection:
         try:
             if not projections:
                 projections = []
             session = session_context.get()
-            thread = await self.db[self.collection_name].find_one({"_id": thread_laui}, projections, session=session)
+            thread = await self.db[self.collection_name].find_one(
+                {"_id": thread_laui}, projections, session=session
+            )
             if not thread:
                 raise NotFoundError(f"thread not found with thread_laui: {thread_laui}")
             return ThreadProjection(**thread) if projections else Thread(**thread)
@@ -77,7 +75,9 @@ class ThreadRepository:
         return_document: Literal[True],
     ) -> Thread: ...
 
-    async def update_thread(self, thread: UpdateThread, return_document: bool = False) -> PydanticObjectId | Thread:
+    async def update_thread(
+        self, thread: UpdateThread, return_document: bool = False
+    ) -> PydanticObjectId | Thread:
         try:
             session = session_context.get()
 
@@ -86,26 +86,26 @@ class ThreadRepository:
                 if key == "source_wiki_lauis":
                     update_dict["$addToSet"] = {key: {"$each": value}}
                     continue
-                if key in ["limit_extra_runs", "limit_extra_tool_calls", "turn_index", "total_cost_usd"]:
+                if key in [
+                    "limit_extra_runs",
+                    "limit_extra_tool_calls",
+                    "turn_index",
+                    "total_cost_usd",
+                ]:
                     update_dict.setdefault("$inc", {})[key] = value
                     continue
                 update_dict["$set"][key] = value
 
             if return_document:
                 db_result = await self.db[self.collection_name].find_one_and_update(
-                    {"_id": thread.laui},
-                    update_dict,
-                    return_document=True,
-                    session=session
+                    {"_id": thread.laui}, update_dict, return_document=True, session=session
                 )
                 if not db_result:
                     raise NotFoundError(f"Thread not found with laui: {thread.laui}")
                 return Thread(**db_result)
 
             db_result = await self.db[self.collection_name].update_one(
-                {"_id": thread.laui},
-                update_dict,
-                session=session
+                {"_id": thread.laui}, update_dict, session=session
             )
 
             if db_result.matched_count == 0:
@@ -134,10 +134,7 @@ class ThreadRepository:
             filter_dict: dict[str, Any] = {}
             for key, value in filter.model_dump(exclude_unset=True).items():
                 if key == "source_wiki_laui":
-                    filter_dict["$or"] = [
-                        {"source_wiki_laui": value},
-                        {"source_wiki_lauis": value}
-                    ]
+                    filter_dict["$or"] = [{"source_wiki_laui": value}, {"source_wiki_lauis": value}]
                     continue
                 filter_dict[key] = value
             threads = (
@@ -156,7 +153,9 @@ class ThreadRepository:
     async def delete_thread(self, thread_laui: PydanticObjectId):
         try:
             session = session_context.get()
-            delete_result = await self.db[self.collection_name].delete_one({"_id": thread_laui}, session=session)
+            delete_result = await self.db[self.collection_name].delete_one(
+                {"_id": thread_laui}, session=session
+            )
             if not delete_result.deleted_count:
                 raise NotFoundError(f"Thread not found with thread laui:{thread_laui}")
         except Exception as e:

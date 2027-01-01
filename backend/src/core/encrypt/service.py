@@ -41,7 +41,9 @@ class EncryptionService:
             self.master_key, b"db-encryption:k_rand:aes-256-gcm:v1", 32
         )
         self.key_det_bytes: bytes = self._derive_key(
-            self.master_key, b"db-encryption:k_det:aes-256-siv:v1", 64  # AES-256-SIV needs 64 bytes
+            self.master_key,
+            b"db-encryption:k_det:aes-256-siv:v1",
+            64,  # AES-256-SIV needs 64 bytes
         )
         self.key_secret_bytes: bytes = self._derive_key(
             self.master_key, b"db-encryption:k_secret:aes-256-gcm:v1", 32
@@ -64,9 +66,11 @@ class EncryptionService:
         )
         return hkdf.derive(ikm)
 
-    def encrypt(self, value: Any, encryption_type: EncryptionType, auth_data: list[bytes] | None) -> bytes:
+    def encrypt(
+        self, value: Any, encryption_type: EncryptionType, auth_data: list[bytes] | None
+    ) -> bytes:
         value = convert_objectid_to_str(value)
-        bytes = json.dumps( value).encode("utf-8")
+        bytes = json.dumps(value).encode("utf-8")
 
         if encryption_type == EncryptionType.DETERMINISTIC:
             ciphertext = self.aes_siv_det.encrypt(bytes, auth_data)
@@ -96,8 +100,16 @@ class EncryptionService:
             return json.loads(self.aes_siv_det.decrypt(envelope.ciphertext, auth_data))
         auth_data_flattened = b"".join(auth_data) if auth_data else None
         if encryption_type == EncryptionType.SECRET:
-            return json.loads(self.aes_gcm_secret.decrypt(envelope.nonce, envelope.ciphertext, auth_data_flattened).decode("utf-8"))
-        return json.loads(self.aes_gcm_rand.decrypt(envelope.nonce, envelope.ciphertext, auth_data_flattened).decode("utf-8"))
+            return json.loads(
+                self.aes_gcm_secret.decrypt(
+                    envelope.nonce, envelope.ciphertext, auth_data_flattened
+                ).decode("utf-8")
+            )
+        return json.loads(
+            self.aes_gcm_rand.decrypt(
+                envelope.nonce, envelope.ciphertext, auth_data_flattened
+            ).decode("utf-8")
+        )
 
     def encrypt_item(self, input: dict[str, Any]) -> dict[str, Any]:
         item_type: str = input.get("item_type", "folder").split(".")[0]
@@ -106,7 +118,10 @@ class EncryptionService:
             if encryption_config := item_encryption_dict.get(field):
                 auth_data = None
                 if encryption_config.auth_tag_keys:
-                    auth_data = [f"key:{input.get(key, "")}".encode() for key in encryption_config.auth_tag_keys]
+                    auth_data = [
+                        f"key:{input.get(key, '')}".encode()
+                        for key in encryption_config.auth_tag_keys
+                    ]
                 input[field] = self.encrypt(value, encryption_config.type, auth_data)
         return input
 
@@ -118,6 +133,9 @@ class EncryptionService:
                 auth_data = None
                 if encryption_config := item_encryption_dict.get(field):
                     if encryption_config.auth_tag_keys:
-                        auth_data = [f"key:{input.get(key, "")}".encode() for key in encryption_config.auth_tag_keys]
+                        auth_data = [
+                            f"key:{input.get(key, '')}".encode()
+                            for key in encryption_config.auth_tag_keys
+                        ]
                 input[field] = self.decrypt(value, auth_data)
         return input

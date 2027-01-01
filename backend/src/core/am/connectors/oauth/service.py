@@ -60,7 +60,9 @@ class ConnectorOAuthService:
         seconds = int(tok.get("expires_in", 3600))
         return (datetime.now(UTC) + timedelta(seconds=seconds)).isoformat()
 
-    async def _post_token(self, p: OAuthProvider, data: dict, what: str, token_url: str | None = None) -> dict:
+    async def _post_token(
+        self, p: OAuthProvider, data: dict, what: str, token_url: str | None = None
+    ) -> dict:
         async with httpx.AsyncClient(timeout=20) as c:
             resp = await c.post(token_url or p.token_url, data=data)
         if resp.status_code != 200:
@@ -69,7 +71,9 @@ class ConnectorOAuthService:
             )
         return resp.json()
 
-    async def exchange_code(self, p: OAuthProvider, code: str, fallback_redirect_uri: str = "") -> dict:
+    async def exchange_code(
+        self, p: OAuthProvider, code: str, fallback_redirect_uri: str = ""
+    ) -> dict:
         """Trade an auth ``code`` for ``{access_token, refresh_token, token_expiry, email}``."""
         tok = await self._post_token(
             p,
@@ -102,7 +106,12 @@ class ConnectorOAuthService:
         }
 
     async def refresh_tokens(
-        self, p: OAuthProvider, refresh_token: str, *, resource: str | None = None, personal: bool = False,
+        self,
+        p: OAuthProvider,
+        refresh_token: str,
+        *,
+        resource: str | None = None,
+        personal: bool = False,
     ) -> dict:
         """Mint a fresh access token from a stored ``refresh_token``.
 
@@ -128,7 +137,9 @@ class ConnectorOAuthService:
                 scope = "OneDrive.ReadOnly"
             else:
                 resource = resource.rstrip("/") if resource else "https://graph.microsoft.com"
-                scope = f"{resource}/.default" if resource != "https://graph.microsoft.com" else scope
+                scope = (
+                    f"{resource}/.default" if resource != "https://graph.microsoft.com" else scope
+                )
         data = {
             "client_id": self.client_id(p),
             "client_secret": self.client_secret(p),
@@ -174,7 +185,7 @@ class ConnectorOAuthService:
             raise HTTPException(
                 status_code=503,
                 detail="Google Picker is not configured on this install (set GOOGLE_PICKER_API_KEY "
-                       "to a GCP API key with the Picker API enabled).",
+                "to a GCP API key with the Picker API enabled).",
             )
         return picker_key
 

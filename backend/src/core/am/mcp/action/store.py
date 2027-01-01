@@ -150,7 +150,9 @@ class AgentActionStore:
             conn_laui = args.get("connection_laui")
             action_name = None
             if args.get("action_laui"):
-                act = (await self.api_client.get_item(token, str(args["action_laui"]))).model_dump() or {}
+                act = (
+                    await self.api_client.get_item(token, str(args["action_laui"]))
+                ).model_dump() or {}
                 action_name = act.get("name")
                 conn_laui = conn_laui or act.get("connection_laui")
             service = None
@@ -161,7 +163,9 @@ class AgentActionStore:
             service = service or "External"
             verb = f"Run {action_name}" if action_name else "Run action"
             return service, verb
-        if tool_name == "create_catalog_item" and str(args.get("item_type", "")).startswith("skill"):
+        if tool_name == "create_catalog_item" and str(args.get("item_type", "")).startswith(
+            "skill"
+        ):
             # A skill an agent proposed for another agent (AMMCPClient._propose_skill).
             return "LeastAction", f"Create skill {args.get('name') or ''}".strip()
         return None
@@ -169,14 +173,21 @@ class AgentActionStore:
     async def _actions_folder(self, token: str, ac: ActionContext) -> str | None:
         parent = ac.agent_parent_laui
         if not parent:
-            agent = (await self.api_client.get_item(token, str(ac.agent_task_laui))).model_dump() or {}
+            agent = (
+                await self.api_client.get_item(token, str(ac.agent_task_laui))
+            ).model_dump() or {}
             parent = agent.get("parent_laui")
         if not parent:
             return None
         return await self.api_client.ensure_subfolder(token, str(parent), _ACTIONS_FOLDER)
 
     async def _open(
-        self, token: str, ac: ActionContext, tool_name: str, args: dict, status: str,
+        self,
+        token: str,
+        ac: ActionContext,
+        tool_name: str,
+        args: dict,
+        status: str,
         note: str | None = None,
     ) -> dict | None:
         spec = await self._classify(token, tool_name, args or {})
@@ -218,7 +229,12 @@ class AgentActionStore:
             return None
 
     async def open_pending(
-        self, token: str, ac: ActionContext, tool_name: str, args: dict, note: str | None = None,
+        self,
+        token: str,
+        ac: ActionContext,
+        tool_name: str,
+        args: dict,
+        note: str | None = None,
     ) -> dict | None:
         """Queue an external action for human approval instead of running it — a
         pending_approval agent_action carrying the full call_args for later replay.
@@ -259,7 +275,9 @@ class AgentActionStore:
             no_changes = not result_failed and status == "no_changes"
             payload["status"] = "failed" if result_failed else ("skipped" if no_changes else "done")
             payload["result_summary"] = (result or "")[:_RESULT_MAX] or None
-            summary, url = _summarize(payload.get("tool_name", ""), payload.get("summary", ""), data, result_failed)
+            summary, url = _summarize(
+                payload.get("tool_name", ""), payload.get("summary", ""), data, result_failed
+            )
             payload["summary"] = summary
             url = url or _extract_url(result or "")
             payload["external_url"] = url[:_URL_MAX] if url else None

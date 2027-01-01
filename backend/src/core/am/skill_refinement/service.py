@@ -6,10 +6,22 @@ from pydantic_mongo import PydanticObjectId
 from src.common.context_vars.user_context import get_user_laui
 from src.common.exceptions import InvalidArgumentError, NotFoundError
 from src.common.logger.logger import log_info
-from src.core.am.skill_refinement.api_request import RefineSkillRequest, UpdateSkillRefinementRequest
+from src.core.am.skill_refinement.api_request import (
+    RefineSkillRequest,
+    UpdateSkillRefinementRequest,
+)
 from src.core.am.skill_refinement.repo import SkillRefinementRepository
-from src.core.am.skill_refinement.schema import SkillRefinement, SkillRefinementFilter, UpdateSkillRefinement
-from src.core.catalog.api_request import BaseCreateItemRequest, CreateLinkRequest, SearchItemsFilter, SearchRequest
+from src.core.am.skill_refinement.schema import (
+    SkillRefinement,
+    SkillRefinementFilter,
+    UpdateSkillRefinement,
+)
+from src.core.catalog.api_request import (
+    BaseCreateItemRequest,
+    CreateLinkRequest,
+    SearchItemsFilter,
+    SearchRequest,
+)
 from src.core.catalog.item.schema import CreateItem
 from src.core.catalog.orchestrator import ItemOrchestrator
 
@@ -33,7 +45,10 @@ class SkillRefinementService:
     if the same change is already pending/applied on the skill it is a no-op, so the
     agent and the net can both call it safely.
     """
-    def __init__(self, item_orchestrator: ItemOrchestrator, skill_refinement_repo: SkillRefinementRepository) -> None:
+
+    def __init__(
+        self, item_orchestrator: ItemOrchestrator, skill_refinement_repo: SkillRefinementRepository
+    ) -> None:
         self.item_orchestrator = item_orchestrator
         self.skill_refinement_repo = skill_refinement_repo
 
@@ -84,9 +99,11 @@ class SkillRefinementService:
                 name=_REFINEMENTS_FOLDER,
                 parent_laui=skill_folder,
                 account_laui=account_laui,
-                project_laui=project_laui
+                project_laui=project_laui,
             )
-            rf_folder = await self.item_orchestrator.ensure_item_exists(BaseCreateItemRequest(**rf_folder_item.model_dump()))
+            rf_folder = await self.item_orchestrator.ensure_item_exists(
+                BaseCreateItemRequest(**rf_folder_item.model_dump())
+            )
 
             # idempotency: a matching change already recorded for THIS skill is a no-op
             # (covers the agent calling refine_skill in-turn AND the end-of-turn net).
@@ -97,11 +114,14 @@ class SkillRefinementService:
                         item_filter=SearchItemsFilter(
                             parent_laui=rf_folder,
                             item_type="skill_refinement",
-                            **{"target_skill_laui": skill_laui, "section_to": block}
+                            **{"target_skill_laui": skill_laui, "section_to": block},
                         )
                     )
                 )
-                if (state := getattr(skill_refinement_item, "state", None)) in ["pending", "applied"]:
+                if (state := getattr(skill_refinement_item, "state", None)) in [
+                    "pending",
+                    "applied",
+                ]:
                     return {
                         "status": "duplicate",
                         "mode": mode,
@@ -115,8 +135,7 @@ class SkillRefinementService:
         applied = mode in _APPLY_MODES
         if applied:
             new_content = self._apply_to_content(
-                getattr(skill, "content", ""), request.section_from,
-                block, block
+                getattr(skill, "content", ""), request.section_from, block, block
             )
             await self.item_orchestrator.create_item(
                 BaseCreateItemRequest(
@@ -137,32 +156,29 @@ class SkillRefinementService:
             state = "pending" if mode == "suggest" else "applied"
             ref = await self.item_orchestrator.create_item(
                 BaseCreateItemRequest(
-                **{
-                    "item_type": "skill_refinement",
-                    "name": (summary[:72] + " · " + uuid.uuid4().hex[:4]),
-                    # live in the skill_refinements folder (folder-parent rule); associate to
-                    # the skill via target_skill_laui + a soft-link so the SkillsPanel /
-                    # get_children(skill) review queue shows it.
-                    "parent_laui": rf_folder,
-                    "project_laui": project_laui,
-                    "account_laui": account_laui,
-                    "target_skill_laui": skill_laui,
-                    "section_from": request.section_from,
-                    "section_to": block,
-                    "diff_summary": summary,
-                    "rationale": request.reason,
-                    "state": state,
-                    "source_session_id": request.source_session_id,
-                    "source_agent_task_laui": request.source_agent_task_laui,
-                }
+                    **{
+                        "item_type": "skill_refinement",
+                        "name": (summary[:72] + " · " + uuid.uuid4().hex[:4]),
+                        # live in the skill_refinements folder (folder-parent rule); associate to
+                        # the skill via target_skill_laui + a soft-link so the SkillsPanel /
+                        # get_children(skill) review queue shows it.
+                        "parent_laui": rf_folder,
+                        "project_laui": project_laui,
+                        "account_laui": account_laui,
+                        "target_skill_laui": skill_laui,
+                        "section_from": request.section_from,
+                        "section_to": block,
+                        "diff_summary": summary,
+                        "rationale": request.reason,
+                        "state": state,
+                        "source_session_id": request.source_session_id,
+                        "source_agent_task_laui": request.source_agent_task_laui,
+                    }
                 )
             )
             refinement_laui = ref.item_laui
             await self.item_orchestrator.create_link(
-               CreateLinkRequest(
-                   parent_laui=skill_laui,
-                   child_laui=ObjectId(refinement_laui)
-               )
+                CreateLinkRequest(parent_laui=skill_laui, child_laui=ObjectId(refinement_laui))
             )
 
         log_info(
@@ -188,7 +204,9 @@ class SkillRefinementService:
             "message": message,
         }
 
-    def _apply_to_content(self, content: str, section_from: str, section_to: str, block: str) -> str:
+    def _apply_to_content(
+        self, content: str, section_from: str, section_to: str, block: str
+    ) -> str:
         """Replace ``section_from`` with ``section_to`` if it is present; otherwise
         append ``block`` as a new line."""
         if section_from and section_from.strip() and section_from in content:
@@ -202,16 +220,13 @@ class SkillRefinementService:
             UpdateSkillRefinement(
                 laui=request.skill_refinement_laui,
                 state=request.state,
-                reviewed_by=ObjectId(get_user_laui())
+                reviewed_by=ObjectId(get_user_laui()),
             )
         )
 
     async def get_skill_refinements(self, skill_laui: PydanticObjectId):
         return await self.skill_refinement_repo.find_skill_refinements(
-            filter=SkillRefinementFilter(
-              target_skill_laui=skill_laui
-            ),
-            limit=100
+            filter=SkillRefinementFilter(target_skill_laui=skill_laui), limit=100
         )
 
 

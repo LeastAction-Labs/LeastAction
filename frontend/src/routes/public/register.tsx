@@ -32,7 +32,6 @@ export const Route = createFileRoute("/public/register")({
   component: RouteComponent,
 });
 
-
 function RouteComponent() {
 
   const {showError, showSuccess} = useNotification()

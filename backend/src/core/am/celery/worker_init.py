@@ -73,7 +73,9 @@ def get_lg_checkpointer() -> MongoDBSaver:
     for ``DeepAgentEngine`` runs, separate from AM's own thread/transcript
     Mongo collections (which stay the UI source of truth either way)."""
     if _lg_checkpointer is None:
-        raise RuntimeError("LangGraph checkpointer not initialized — run inside a Celery worker process.")
+        raise RuntimeError(
+            "LangGraph checkpointer not initialized — run inside a Celery worker process."
+        )
     return _lg_checkpointer
 
 

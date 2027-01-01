@@ -20,10 +20,16 @@ import {
   MenuItem,
   TextField,
   Typography,
-  useAutocomplete,
 } from '@mui/material';
 
+import { useAuth } from '@/contexts/AuthContext';
+import { runTask } from '@/services';
 import {
+  type AgentRule,
+  type Connector,
+  type ConnectorField,
+  type GoogleTokens,
+  type MicrosoftTokens,
   connectTool,
   getConnectorStatus,
   getGooglePickerConfig,
@@ -31,21 +37,14 @@ import {
   runConnector,
   startGoogleOAuth,
   startMicrosoftOAuth,
-  type AgentRule,
-  type Connector,
-  type ConnectorField,
-  type GoogleTokens,
-  type MicrosoftTokens,
 } from '@/services/am.service';
 import { getCatalogItemById, searchCatalogItems } from '@/services/catalog.service';
 
+import { type FullItemData } from '../browse';
+import ConnectionConfigDialog from './ConnectionConfigDialog';
 import GoogleDrivePickerButton from './GoogleDrivePickerButton';
 import OneDriveFilePickerButton from './OneDriveFilePickerButton';
 import TagsInput from './TagsInput';
-import { type FullItemData } from '../browse';
-import ConnectionConfigDialog from './ConnectionConfigDialog';
-import { runTask } from '@/services';
-import { useAuth } from '@/contexts/AuthContext';
 
 const BRAND = 'var(--accent)';
 
@@ -54,7 +53,11 @@ const BRAND = 'var(--accent)';
 // back to `google` (the original, provider-less shape every existing connector still uses).
 const OAUTH_PROVIDERS: Record<
   string,
-  { label: string; source: string; start: (scopes: string[], state: string) => Promise<{ auth_url: string; state: string }> }
+  {
+    label: string;
+    source: string;
+    start: (scopes: string[], state: string) => Promise<{ auth_url: string; state: string }>;
+  }
 > = {
   google: { label: 'Google', source: 'google-oauth', start: startGoogleOAuth },
   microsoft: { label: 'Microsoft', source: 'microsoft-oauth', start: startMicrosoftOAuth },
@@ -74,19 +77,20 @@ const TERMINAL = ['success', 'error', 'failed', 'cancelled', 'cost_halted'];
 // LeastActionInvokeAgent matches against the card's name + tags (all parts must match).
 type FileRule = AgentRule & { ftype?: string; change?: string; name?: string };
 const FILE_TYPES: [string, string][] = [
-  ['', 'Any'], ['type-doc', 'Doc'], ['type-sheet', 'Sheet'], ['type-slides', 'Slides'],
-  ['type-pdf', 'PDF'], ['type-word', 'Word'],
+  ['', 'Any'],
+  ['type-doc', 'Doc'],
+  ['type-sheet', 'Sheet'],
+  ['type-slides', 'Slides'],
+  ['type-pdf', 'PDF'],
+  ['type-word', 'Word'],
 ];
 const FILE_CHANGES: [string, string][] = [
-  ['', 'New or changed'], ['drive-new', 'New'], ['drive-changed', 'Changed'],
+  ['', 'New or changed'],
+  ['drive-new', 'New'],
+  ['drive-changed', 'Changed'],
 ];
 const fileRuleText = (r: FileRule) =>
   [r.ftype, r.change, r.name?.trim().toLowerCase()].filter(Boolean).join(' + ') || '*';
-
-interface Opt {
-  laui: string;
-  name: string;
-}
 
 interface Props {
   open: boolean;
@@ -116,39 +120,49 @@ function summarizeRun(state: string | undefined, out: unknown): string {
  * the task's run log is the feedback.
  */
 export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected }: Props) {
-
   const [connectors, setConnectors] = useState<Connector[]>([]);
   const [opLaui, setOpLaui] = useState('');
   const [freq, setFreq] = useState('0 * * * *');
   const [tags, setTags] = useState<string[]>([]);
-  const [team, setTeam] = useState<FullItemData|null>(null);
+  const [team, setTeam] = useState<FullItemData | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
-  const [existing, setExisting] = useState<{
-    laui: string;
-    name: string;
-    subtype: string;
-    individual?: boolean;
-    task_laui?: string;
-  }[]>([]);
-  const [reusableIndividualConnections, setReusableIndividualConnections] = useState<Record<string, { laui: string; name: string }>>({});
+  const [existing, setExisting] = useState<
+    {
+      laui: string;
+      name: string;
+      subtype: string;
+      individual?: boolean;
+      task_laui?: string;
+    }[]
+  >([]);
+  const [reusableIndividualConnections, setReusableIndividualConnections] = useState<
+    Record<string, { laui: string; name: string }>
+  >({});
   const [syncing, setSyncing] = useState('');
   const [syncMsg, setSyncMsg] = useState<Record<string, string>>({});
   const [oauthInfo, setOauthInfo] = useState<Record<string, string>>({}); // field key -> connected email
   const [oauthBusy, setOauthBusy] = useState('');
   const [pickerApiKey, setPickerApiKey] = useState('');
   const [pickerError, setPickerError] = useState('');
-    // after-sync agent routing (requests connectors only)
+  // after-sync agent routing (requests connectors only)
   const [agents, setAgents] = useState<{ laui: string; name: string; parent_laui?: string }[]>([]);
   const [agentRules, setAgentRules] = useState<FileRule[]>([]);
   const [agentRuleMode, setAgentRuleMode] = useState('per_email');
 
-  const selected = useMemo(() => connectors.find((c) => c.operator_laui === opLaui), [connectors, opLaui]);
-  const selectedSubtype = selected ? selected.item_type.split('.').slice(1).join('.').toLowerCase() : '';
+  const selected = useMemo(
+    () => connectors.find((c) => c.operator_laui === opLaui),
+    [connectors, opLaui],
+  );
+  const selectedSubtype = selected
+    ? selected.item_type.split('.').slice(1).join('.').toLowerCase()
+    : '';
   const reusableIndividualConnection =
-    selected?.individual && selectedSubtype ? reusableIndividualConnections[selectedSubtype] : undefined;
+    selected?.individual && selectedSubtype
+      ? reusableIndividualConnections[selectedSubtype]
+      : undefined;
 
   // Agents live under the selected team; only show agents belonging to this team.
   const teamAgents = useMemo(
@@ -159,8 +173,8 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
   const setRule = (i: number, patch: Partial<FileRule>) =>
     setAgentRules((rs) => rs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
-  const { authState } = useAuth()
-  const username = authState.user?.username
+  const { authState } = useAuth();
+  const username = authState.user?.username;
   useEffect(() => {
     if (!open) return;
     setOpLaui('');
@@ -175,29 +189,42 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
     setReusableIndividualConnections({});
     getGooglePickerConfig()
       .then((r) => setPickerApiKey(r.api_key || ''))
-      .catch((e) => setPickerError(e instanceof Error ? e.message : 'Google Picker is not configured.'));
+      .catch((e) =>
+        setPickerError(e instanceof Error ? e.message : 'Google Picker is not configured.'),
+      );
 
-
-    (async () => {
+    void (async () => {
       try {
-        const user_folder_laui = (await searchCatalogItems('folder.user', false, { filters: { name: username }})).items[0].laui;
-        const user_connection_folder_laui = (await searchCatalogItems('folder.connection', false, {
-          filters: { parent_laui: user_folder_laui },
-        })).items[0]?.laui;
+        const user_folder_laui = (
+          await searchCatalogItems('folder.user', false, { filters: { name: username } })
+        ).items[0].laui;
+        const user_connection_folder_laui = (
+          await searchCatalogItems('folder.connection', false, {
+            filters: { parent_laui: user_folder_laui },
+          })
+        ).items[0]?.laui;
         const [connRes, teamRes, individualConnectionsRes, connsRes, agentRes] = await Promise.all([
           listConnectors(),
           getCatalogItemById(teamLaui),
           user_connection_folder_laui
-              ? searchCatalogItems('connection', false, {
-                  filters: { parent_laui: user_connection_folder_laui },
-                  perPage: 200,
-                  projection: ['name', 'item_type'],
-                })
-              : { items: [] },
-          searchCatalogItems('connection', false, { filters: { team_laui: teamLaui }, perPage: 200, projection: ['name', 'item_type'] }),
-          searchCatalogItems('agent_task', false, { filters: { parent_laui: teamLaui }, perPage: 200, projection: ['name', 'parent_laui'] }),
+            ? searchCatalogItems('connection', false, {
+                filters: { parent_laui: user_connection_folder_laui },
+                perPage: 200,
+                projection: ['name', 'item_type'],
+              })
+            : { items: [] },
+          searchCatalogItems('connection', false, {
+            filters: { team_laui: teamLaui },
+            perPage: 200,
+            projection: ['name', 'item_type'],
+          }),
+          searchCatalogItems('agent_task', false, {
+            filters: { parent_laui: teamLaui },
+            perPage: 200,
+            projection: ['name', 'parent_laui'],
+          }),
         ]);
-        setTeam(teamRes)
+        setTeam(teamRes);
         const list = connRes.connectors ?? [];
         const getSubtype = (itemType?: string) => {
           if (!itemType || !itemType.includes('.')) return '';
@@ -230,17 +257,15 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
         }>;
 
         const teamConnectionSubtypes = new Set(
-          teamConnections
-            .map((connection) => getSubtype(connection.item_type))
-            .filter(Boolean),
+          teamConnections.map((connection) => getSubtype(connection.item_type)).filter(Boolean),
         );
 
         const individualBySubtype = new Map(
           individualConnectionTasks
-            .map(({ connection, task }) => [
-              getSubtype(connection.item_type),
-              { connection, task },
-            ] as const)
+            .map(
+              ({ connection, task }) =>
+                [getSubtype(connection.item_type), { connection, task }] as const,
+            )
             .filter(([subtype]) => Boolean(subtype)),
         );
 
@@ -277,7 +302,9 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
           ),
         );
 
-        setAgents((agentRes?.items ?? []) as { laui: string; name: string; parent_laui?: string }[]);
+        setAgents(
+          (agentRes?.items ?? []) as { laui: string; name: string; parent_laui?: string }[],
+        );
         // Existing connections shown in the Connected section are:
         // 1) normal/team connections, and
         // 2) individual connections that already have a task in this team.
@@ -292,7 +319,10 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
           }));
 
         const existingIndividualConnections = individualConnectionTasks
-          .filter(({ connection, task }) => task && connectorSubtypes.has(getSubtype(connection.item_type)))
+          .filter(
+            ({ connection, task }) =>
+              task && connectorSubtypes.has(getSubtype(connection.item_type)),
+          )
           .map(({ connection, task }) => ({
             laui: connection.laui,
             name: connection.name,
@@ -336,21 +366,24 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
     return 'running… (see the task log)';
   }, []);
 
-  const syncNow = useCallback(async (laui: string, taskLaui?: string) => {
-    setSyncing(laui);
-    setSyncMsg((m) => ({ ...m, [laui]: 'syncing…' }));
-    try {
-      if(taskLaui) await runTask({'item_laui': taskLaui, 'item_type': 'task'})
-      else await runConnector(laui);
-      const msg = await pollStatus(laui);
-      setSyncMsg((m) => ({ ...m, [laui]: msg }));
-      onConnected?.();
-    } catch (e) {
-      setSyncMsg((m) => ({ ...m, [laui]: e instanceof Error ? e.message : 'sync failed' }));
-    } finally {
-      setSyncing('');
-    }
-  }, [onConnected, pollStatus]);
+  const syncNow = useCallback(
+    async (laui: string, taskLaui?: string) => {
+      setSyncing(laui);
+      setSyncMsg((m) => ({ ...m, [laui]: 'syncing…' }));
+      try {
+        if (taskLaui) await runTask({ item_laui: taskLaui, item_type: 'task' });
+        else await runConnector(laui);
+        const msg = await pollStatus(laui);
+        setSyncMsg((m) => ({ ...m, [laui]: msg }));
+        onConnected?.();
+      } catch (e) {
+        setSyncMsg((m) => ({ ...m, [laui]: e instanceof Error ? e.message : 'sync failed' }));
+      } finally {
+        setSyncing('');
+      }
+    },
+    [onConnected, pollStatus],
+  );
 
   const setField = (k: string, v: string) => setValues((p) => ({ ...p, [k]: v }));
   const missingRequired = !!selected?.fields.some((f) => {
@@ -413,7 +446,10 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
           agent_laui: r.agent_laui,
         }))
         .filter((r) => r.subtext.trim() && r.agent_laui);
-      const processedValues: { connection: Record<string, string>; payload: Record<string, string> } = {
+      const processedValues: {
+        connection: Record<string, string>;
+        payload: Record<string, string>;
+      } = {
         connection: {},
         payload: {},
       };
@@ -435,10 +471,11 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
       // Special individual flow: the user-level connection already exists, but this team
       // does not have a task for it yet. Create only the task, then run that task.
       if (selected.individual && reusableIndividualConnection) {
-
-        const workflow_laui = (await searchCatalogItems('folder.workflow', false, {
-          filters: { parent_laui: team.laui},
-        })).items[0].laui;
+        const workflow_laui = (
+          await searchCatalogItems('folder.workflow', false, {
+            filters: { parent_laui: team.laui },
+          })
+        ).items[0].laui;
         const taskRes = await runTask({
           operator_laui: selected.operator_laui,
           connection_laui: reusableIndividualConnection.laui,
@@ -453,7 +490,7 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
           project_laui: team.project_laui,
           parent_laui: workflow_laui,
           name: selected.display_name + ' ' + username,
-          item_type: 'task'
+          item_type: 'task',
         });
 
         if (!taskRes?.item_laui) {
@@ -462,7 +499,8 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
         }
 
         await runTask({
-          item_laui: taskRes.item_laui, item_type: 'task'
+          item_laui: taskRes.item_laui,
+          item_type: 'task',
         });
 
         const cadence = SCHEDULES.find((x) => x.cron === freq)?.label ?? 'scheduled';
@@ -494,346 +532,493 @@ export default function ConnectToolDialog({ open, onClose, teamLaui, onConnected
       }
       const cadence = SCHEDULES.find((x) => x.cron === freq)?.label ?? 'scheduled';
       const when = freq === 'ADHOC' ? 'manual only' : `auto-syncs ${cadence.toLowerCase()}`;
-      setDone(`Connected ${selected.display_name} (${when}). First sync: ${await pollStatus(res.connection_laui)}.`);
+      setDone(
+        `Connected ${selected.display_name} (${when}). First sync: ${await pollStatus(res.connection_laui)}.`,
+      );
       onConnected?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Connect failed.');
     } finally {
       setBusy(false);
     }
-  }, [selected, team, values, freq, tags, agentRules, agentRuleMode, reusableIndividualConnection, onConnected, pollStatus]);
+  }, [
+    selected,
+    team,
+    values,
+    freq,
+    tags,
+    agentRules,
+    agentRuleMode,
+    reusableIndividualConnection,
+    onConnected,
+    pollStatus,
+  ]);
 
-
-  const [connectionConfigDialogState, setConnectonConfigDialogState] = useState<any>({ open: false })
-  const configureConnectionFolder = async (connection_type: string) => {
+  const [connectionConfigDialogState, setConnectonConfigDialogState] = useState<any>({
+    open: false,
+  });
+  const configureConnectionFolder = (connection_type: string) => {
     const name = connection_type.charAt(0).toUpperCase() + connection_type.slice(1);
-    setConnectonConfigDialogState({subtype: name, open: true})
-  }
-
+    setConnectonConfigDialogState({ subtype: name, open: true });
+  };
 
   return (
     <>
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <HubOutlinedIcon sx={{ fontSize: 20, color: BRAND }} />
-        Connect a tool to {team?.name} agent team
-      </DialogTitle>
-      <DialogContent>
-        <Typography sx={{ fontSize: '0.8rem', color: 'var(--text-secondary)', mb: 2 }}>
-          Pick a tool, fill in your details, and connect. New items flow into your team Inbox on a
-          schedule you choose — no developer setup.
-        </Typography>
+      <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <HubOutlinedIcon sx={{ fontSize: 20, color: BRAND }} />
+          Connect a tool to {team?.name} agent team
+        </DialogTitle>
+        <DialogContent>
+          <Typography sx={{ fontSize: '0.8rem', color: 'var(--text-secondary)', mb: 2 }}>
+            Pick a tool, fill in your details, and connect. New items flow into your team Inbox on a
+            schedule you choose — no developer setup.
+          </Typography>
 
-        {existing.length > 0 && (
-          <Box sx={{ mb: 2 }}>
-            <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', mb: 0.5 }}>
-              Connected
-            </Typography>
-            {existing.map((c) => (
-              <Box key={c.laui} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5, borderBottom: '1px solid rgba(var(--color-text-base), 0.05)' }}>
-                <Typography sx={{ fontSize: '0.82rem', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</Typography>
-                {syncMsg[c.laui] && (
-                  <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{syncMsg[c.laui]}</Typography>
-                )}
-                <Button
-                  size="small"
-                  disabled={syncing === c.laui}
-                  startIcon={syncing === c.laui ? <CircularProgress size={12} /> : undefined}
-                  onClick={  c.individual ? () => void syncNow(c.laui, c.task_laui) : () => void syncNow(c.laui)}
-                  sx={{ textTransform: 'none', color: BRAND, fontSize: '0.72rem', minWidth: 0 }}
+          {existing.length > 0 && (
+            <Box sx={{ mb: 2 }}>
+              <Typography
+                sx={{
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  color: 'var(--text-secondary)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  mb: 0.5,
+                }}
+              >
+                Connected
+              </Typography>
+              {existing.map((c) => (
+                <Box
+                  key={c.laui}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1,
+                    py: 0.5,
+                    borderBottom: '1px solid rgba(var(--color-text-base), 0.05)',
+                  }}
                 >
-                  Sync now
-                </Button>
-                {
-                  !c.individual &&
+                  <Typography
+                    sx={{
+                      fontSize: '0.82rem',
+                      flex: 1,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {c.name}
+                  </Typography>
+                  {syncMsg[c.laui] && (
+                    <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                      {syncMsg[c.laui]}
+                    </Typography>
+                  )}
                   <Button
                     size="small"
                     disabled={syncing === c.laui}
                     startIcon={syncing === c.laui ? <CircularProgress size={12} /> : undefined}
-                    onClick={() => configureConnectionFolder(c.subtype)}
+                    onClick={
+                      c.individual
+                        ? () => void syncNow(c.laui, c.task_laui)
+                        : () => void syncNow(c.laui)
+                    }
                     sx={{ textTransform: 'none', color: BRAND, fontSize: '0.72rem', minWidth: 0 }}
                   >
-                    Configure
+                    Sync now
                   </Button>
-                }
-              </Box>
-            ))}
-          </Box>
-        )}
-
-        <TextField
-          select
-          label="Tool"
-          size="small"
-          fullWidth
-          value={opLaui}
-          onChange={(e) => setOpLaui(e.target.value)}
-          sx={{ mb: 2 }}
-        >
-          {connectors.map((c) => (
-            <MenuItem key={c.operator_laui} value={c.operator_laui}>{c.display_name}</MenuItem>
-          ))}
-          {connectors.length === 0 && <MenuItem value="" disabled>No connectors available</MenuItem>}
-        </TextField>
-
-        {selected && (
-          <>
-            <TextField
-              select
-              label="How often?"
-              size="small"
-              fullWidth
-              value={freq}
-              onChange={(e) => setFreq(e.target.value)}
-              sx={{ mb: 2 }}
-              helperText="How often we pull new items into the Inbox"
-            >
-              {SCHEDULES.map((s) => (
-                <MenuItem key={s.cron} value={s.cron}>{s.label}</MenuItem>
-              ))}
-            </TextField>
-
-            <Box sx={{ mb: 2 }}>
-              <TagsInput
-                value={tags}
-                onChange={setTags}
-                label="Tags"
-                helperText="Type a tag and press Enter to add it — applied to every item this tool syncs in, browse them under the Document/Inbox Tags view."
-              />
-            </Box>
-
-            {(selected.target === 'requests' || selected.target === 'knowledge') && (
-              <Box sx={{ mb: 2, p: 1.5, border: '1px solid rgba(var(--color-text-base), 0.08)', borderRadius: 1 }}>
-                <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, mb: 0.25 }}>
-                  After each sync (optional)
-                </Typography>
-                <Typography sx={{ fontSize: '0.68rem', color: 'var(--text-secondary)', mb: 1 }}>
-                  {selected.target === 'knowledge'
-                    ? 'Send new or changed files to an agent. Leave a field on Any / blank to not filter on it. The first sync only records what is there — rules fire from the next one. The first matching rule wins.'
-                    : 'Route newly-synced items to an agent when their subject, body, or sender contains a phrase. The first matching rule wins.'}
-                </Typography>
-
-                {agentRules.map((r, i) => (
-                  <Box key={i} sx={{ display: 'flex', gap: 1, mb: 1, alignItems: 'center' }}>
-                    {selected.target === 'knowledge' ? (
-                      <>
-                        <TextField
-                          select size="small" label="File type" SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }} value={r.ftype ?? ''}
-                          onChange={(e) => setRule(i, { ftype: e.target.value })}
-                          sx={{ minWidth: 110 }}
-                        >
-                          {FILE_TYPES.map(([v, l]) => <MenuItem key={v} value={v}>{l}</MenuItem>)}
-                        </TextField>
-                        <TextField
-                          select size="small" label="When" SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }} value={r.change ?? ''}
-                          onChange={(e) => setRule(i, { change: e.target.value })}
-                          sx={{ minWidth: 130 }}
-                        >
-                          {FILE_CHANGES.map(([v, l]) => <MenuItem key={v} value={v}>{l}</MenuItem>)}
-                        </TextField>
-                        <TextField
-                          size="small" label="Name contains" placeholder="Any name" InputLabelProps={{ shrink: true }}
-                          value={r.name ?? ''}
-                          onChange={(e) => setRule(i, { name: e.target.value })}
-                          sx={{ flex: 1 }}
-                        />
-                      </>
-                    ) : (
-                      <TextField
-                        size="small"
-                        label="If it contains…"
-                        placeholder="invoice"
-                        value={r.subtext}
-                        onChange={(e) => setRule(i, { subtext: e.target.value })}
-                        sx={{ flex: 1 }}
-                      />
-                    )}
-                    <TextField
-                      select
-                      size="small"
-                      label="Send to agent"
-                      value={r.agent_laui}
-                      onChange={(e) => setRule(i, { agent_laui: e.target.value })}
-                      sx={{ flex: 1 }}
-                    >
-                      {teamAgents.map((a) => (
-                        <MenuItem key={a.laui} value={a.laui}>{a.name}</MenuItem>
-                      ))}
-                      {teamAgents.length === 0 && <MenuItem value="" disabled>No agents yet</MenuItem>}
-                    </TextField>
+                  {!c.individual && (
                     <Button
                       size="small"
-                      onClick={() => setAgentRules((rs) => rs.filter((_, j) => j !== i))}
-                      sx={{ textTransform: 'none', color: 'var(--text-secondary)', minWidth: 0 }}
+                      disabled={syncing === c.laui}
+                      startIcon={syncing === c.laui ? <CircularProgress size={12} /> : undefined}
+                      onClick={() => configureConnectionFolder(c.subtype)}
+                      sx={{ textTransform: 'none', color: BRAND, fontSize: '0.72rem', minWidth: 0 }}
                     >
-                      Remove
+                      Configure
                     </Button>
-                  </Box>
-                ))}
+                  )}
+                </Box>
+              ))}
+            </Box>
+          )}
 
-                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: 0.5 }}>
-                  <Button
-                    size="small"
-                    onClick={() => setAgentRules((rs) => [...rs, { subtext: '', agent_laui: '' }])}
-                    sx={{ textTransform: 'none', color: BRAND, minWidth: 0 }}
-                  >
-                    + Add rule
-                  </Button>
-                  {agentRules.length > 0 && (
-                    <TextField
-                      select
-                      size="small"
-                      label="How"
-                      value={agentRuleMode}
-                      onChange={(e) => setAgentRuleMode(e.target.value)}
-                      sx={{ ml: 'auto', minWidth: 200 }}
-                      helperText={
-                        agentRuleMode === 'batched'
-                          ? 'One chat per rule (all matching items together)'
-                          : 'One chat per item'
-                      }
-                    >
-                      <MenuItem value="per_email">One chat per item</MenuItem>
-                      <MenuItem value="batched">One chat per rule (batched)</MenuItem>
-                    </TextField>
-                  )}
-                </Box>
-              </Box>
-            )}
-            {selected.fields.filter((f)=>f.key !== "type").map((f) =>
-              f.type === 'oauth' ? (
-                <Box key={f.key} sx={{ mb: 2 }}>
-                  <Button
-                    variant={oauthInfo[f.key] ? 'outlined' : 'contained'}
-                    onClick={() => void startOAuth(f)}
-                    disabled={oauthBusy === f.key || Boolean(reusableIndividualConnection && f.destination === 'connection')}
-                    startIcon={oauthBusy === f.key ? <CircularProgress size={14} /> : undefined}
-                    sx={{
-                      textTransform: 'none',
-                      ...(oauthInfo[f.key]
-                        ? { color: BRAND, borderColor: BRAND }
-                        : {}),
-                    }}
-                  >
-                    {reusableIndividualConnection && f.destination === 'connection'
-                      ? `Connected: ${reusableIndividualConnection.name}`
-                      : oauthInfo[f.key]
-                      ? `Connected: ${oauthInfo[f.key]} · Reconnect`
-                      : `Connect with ${OAUTH_PROVIDERS[f.provider ?? 'google']?.label ?? f.label}${f.required ? ' *' : ''}`}
-                  </Button>
-                  {f.help && (
-                    <Typography sx={{ fontSize: '0.68rem', color: 'var(--text-secondary)', mt: 0.5, ml: 0.25 }}>
-                      {f.help}
-                    </Typography>
-                  )}
-                </Box>
-              ) : f.type === 'drive_picker' ? (
-                pickerError ? (
-                  <Typography key={f.key} sx={{ fontSize: '0.75rem', color: '#dc2626', mb: 2 }}>
-                    {pickerError}
-                  </Typography>
-                ) : (
-                  (() => {
-                    const authField = f.auth_field || 'google_auth';
-                    let accessToken = '';
-                    try {
-                      accessToken = (JSON.parse(values[authField] || '{}') as GoogleTokens).access_token || '';
-                    } catch { /* not connected yet */ }
-                    return (
-                      <GoogleDrivePickerButton
-                        key={f.key}
-                        accessToken={accessToken}
-                        apiKey={pickerApiKey}
-                        value={values[f.key] ?? ''}
-                        onChange={(v) => setField(f.key, v)}
-                        disabled={Boolean(reusableIndividualConnection && f.destination === 'connection') || !accessToken || !pickerApiKey}
-                        required={f.required}
-                      />
-                    );
-                  })()
-                )
-              ) : f.type === 'onedrive_picker' ? (
-                (() => {
-                  const authField = f.auth_field || 'microsoft_auth';
-                  let refreshToken = '';
-                  try {
-                    refreshToken = (JSON.parse(values[authField] || '{}') as MicrosoftTokens).refresh_token || '';
-                  } catch { /* not connected yet */ }
-                  return (
-                    <OneDriveFilePickerButton
-                      key={f.key}
-                      refreshToken={refreshToken}
-                      value={values[f.key] ?? ''}
-                      onChange={(v) => setField(f.key, v)}
-                      disabled={Boolean(reusableIndividualConnection && f.destination === 'connection') || !refreshToken}
-                      required={f.required}
-                    />
-                  );
-                })()
-              ) : f.type === 'select' ? (
-                <Box key={f.key} sx={{ mb: 2 }}>
-                  <TextField
-                    select
-                    label={f.label + (f.required ? ' *' : '')}
-                    size="small"
-                    fullWidth
-                    value={values[f.key] ?? ''}
-                    onChange={(e) => setField(f.key, e.target.value)}
-                  >
-                    {(f.options ?? []).map((o) => (
-                      <MenuItem key={o} value={o}>{o}</MenuItem>
-                    ))}
-                  </TextField>
-                </Box>
-              ) : (
-                <Box key={f.key} sx={{ mb: 2 }}>
-                  <TextField
-                    label={f.label + (f.required ? ' *' : '')}
-                    size="small"
-                    fullWidth
-                    type={f.type === 'password' ? 'password' : 'text'}
-                    placeholder={f.placeholder}
-                    value={reusableIndividualConnection && f.destination === 'connection' ? 'filled from connection' : values[f.key]}
-                    onChange={(e) => setField(f.key, e.target.value)}
-                    disabled={reusableIndividualConnection && f.destination === 'connection'}
-                  />
-                  {(f.help || f.help_url) && (
-                    <Typography sx={{ fontSize: '0.68rem', color: 'var(--text-secondary)', mt: 0.5, ml: 0.25 }}>
-                      {f.help}
-                      {f.help_url && (
-                        <> <Link href={f.help_url} target="_blank" rel="noopener" sx={{ color: BRAND }}>Get it here ↗</Link></>
-                      )}
-                    </Typography>
-                  )}
-                </Box>
-              ),
-            )}
-          </>
-        )}
-
-        {error && <Typography sx={{ fontSize: '0.8rem', color: '#dc2626', mt: 1 }}>{error}</Typography>}
-        {done && <Typography sx={{ fontSize: '0.8rem', color: '#16a34a', mt: 1 }}>{done}</Typography>}
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} sx={{ textTransform: 'none' }}>{done ? 'Close' : 'Cancel'}</Button>
-        {selected && !done && (
-          <Button
-            variant="contained"
-            onClick={() => void connect()}
-            disabled={busy || missingRequired || !team}
-            startIcon={busy ? <CircularProgress size={14} /> : undefined}
-            sx={{ textTransform: 'none' }}
+          <TextField
+            select
+            label="Tool"
+            size="small"
+            fullWidth
+            value={opLaui}
+            onChange={(e) => setOpLaui(e.target.value)}
+            sx={{ mb: 2 }}
           >
-            {busy ? 'Connecting…' : 'Connect'}
+            {connectors.map((c) => (
+              <MenuItem key={c.operator_laui} value={c.operator_laui}>
+                {c.display_name}
+              </MenuItem>
+            ))}
+            {connectors.length === 0 && (
+              <MenuItem value="" disabled>
+                No connectors available
+              </MenuItem>
+            )}
+          </TextField>
+
+          {selected && (
+            <>
+              <TextField
+                select
+                label="How often?"
+                size="small"
+                fullWidth
+                value={freq}
+                onChange={(e) => setFreq(e.target.value)}
+                sx={{ mb: 2 }}
+                helperText="How often we pull new items into the Inbox"
+              >
+                {SCHEDULES.map((s) => (
+                  <MenuItem key={s.cron} value={s.cron}>
+                    {s.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+
+              <Box sx={{ mb: 2 }}>
+                <TagsInput
+                  value={tags}
+                  onChange={setTags}
+                  label="Tags"
+                  helperText="Type a tag and press Enter to add it — applied to every item this tool syncs in, browse them under the Document/Inbox Tags view."
+                />
+              </Box>
+
+              {(selected.target === 'requests' || selected.target === 'knowledge') && (
+                <Box
+                  sx={{
+                    mb: 2,
+                    p: 1.5,
+                    border: '1px solid rgba(var(--color-text-base), 0.08)',
+                    borderRadius: 1,
+                  }}
+                >
+                  <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, mb: 0.25 }}>
+                    After each sync (optional)
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.68rem', color: 'var(--text-secondary)', mb: 1 }}>
+                    {selected.target === 'knowledge'
+                      ? 'Send new or changed files to an agent. Leave a field on Any / blank to not filter on it. The first sync only records what is there — rules fire from the next one. The first matching rule wins.'
+                      : 'Route newly-synced items to an agent when their subject, body, or sender contains a phrase. The first matching rule wins.'}
+                  </Typography>
+
+                  {agentRules.map((r, i) => (
+                    <Box key={i} sx={{ display: 'flex', gap: 1, mb: 1, alignItems: 'center' }}>
+                      {selected.target === 'knowledge' ? (
+                        <>
+                          <TextField
+                            select
+                            size="small"
+                            label="File type"
+                            SelectProps={{ displayEmpty: true }}
+                            InputLabelProps={{ shrink: true }}
+                            value={r.ftype ?? ''}
+                            onChange={(e) => setRule(i, { ftype: e.target.value })}
+                            sx={{ minWidth: 110 }}
+                          >
+                            {FILE_TYPES.map(([v, l]) => (
+                              <MenuItem key={v} value={v}>
+                                {l}
+                              </MenuItem>
+                            ))}
+                          </TextField>
+                          <TextField
+                            select
+                            size="small"
+                            label="When"
+                            SelectProps={{ displayEmpty: true }}
+                            InputLabelProps={{ shrink: true }}
+                            value={r.change ?? ''}
+                            onChange={(e) => setRule(i, { change: e.target.value })}
+                            sx={{ minWidth: 130 }}
+                          >
+                            {FILE_CHANGES.map(([v, l]) => (
+                              <MenuItem key={v} value={v}>
+                                {l}
+                              </MenuItem>
+                            ))}
+                          </TextField>
+                          <TextField
+                            size="small"
+                            label="Name contains"
+                            placeholder="Any name"
+                            InputLabelProps={{ shrink: true }}
+                            value={r.name ?? ''}
+                            onChange={(e) => setRule(i, { name: e.target.value })}
+                            sx={{ flex: 1 }}
+                          />
+                        </>
+                      ) : (
+                        <TextField
+                          size="small"
+                          label="If it contains…"
+                          placeholder="invoice"
+                          value={r.subtext}
+                          onChange={(e) => setRule(i, { subtext: e.target.value })}
+                          sx={{ flex: 1 }}
+                        />
+                      )}
+                      <TextField
+                        select
+                        size="small"
+                        label="Send to agent"
+                        value={r.agent_laui}
+                        onChange={(e) => setRule(i, { agent_laui: e.target.value })}
+                        sx={{ flex: 1 }}
+                      >
+                        {teamAgents.map((a) => (
+                          <MenuItem key={a.laui} value={a.laui}>
+                            {a.name}
+                          </MenuItem>
+                        ))}
+                        {teamAgents.length === 0 && (
+                          <MenuItem value="" disabled>
+                            No agents yet
+                          </MenuItem>
+                        )}
+                      </TextField>
+                      <Button
+                        size="small"
+                        onClick={() => setAgentRules((rs) => rs.filter((_, j) => j !== i))}
+                        sx={{ textTransform: 'none', color: 'var(--text-secondary)', minWidth: 0 }}
+                      >
+                        Remove
+                      </Button>
+                    </Box>
+                  ))}
+
+                  <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: 0.5 }}>
+                    <Button
+                      size="small"
+                      onClick={() =>
+                        setAgentRules((rs) => [...rs, { subtext: '', agent_laui: '' }])
+                      }
+                      sx={{ textTransform: 'none', color: BRAND, minWidth: 0 }}
+                    >
+                      + Add rule
+                    </Button>
+                    {agentRules.length > 0 && (
+                      <TextField
+                        select
+                        size="small"
+                        label="How"
+                        value={agentRuleMode}
+                        onChange={(e) => setAgentRuleMode(e.target.value)}
+                        sx={{ ml: 'auto', minWidth: 200 }}
+                        helperText={
+                          agentRuleMode === 'batched'
+                            ? 'One chat per rule (all matching items together)'
+                            : 'One chat per item'
+                        }
+                      >
+                        <MenuItem value="per_email">One chat per item</MenuItem>
+                        <MenuItem value="batched">One chat per rule (batched)</MenuItem>
+                      </TextField>
+                    )}
+                  </Box>
+                </Box>
+              )}
+              {selected.fields
+                .filter((f) => f.key !== 'type')
+                .map((f) =>
+                  f.type === 'oauth' ? (
+                    <Box key={f.key} sx={{ mb: 2 }}>
+                      <Button
+                        variant={oauthInfo[f.key] ? 'outlined' : 'contained'}
+                        onClick={() => void startOAuth(f)}
+                        disabled={
+                          oauthBusy === f.key ||
+                          Boolean(reusableIndividualConnection && f.destination === 'connection')
+                        }
+                        startIcon={oauthBusy === f.key ? <CircularProgress size={14} /> : undefined}
+                        sx={{
+                          textTransform: 'none',
+                          ...(oauthInfo[f.key] ? { color: BRAND, borderColor: BRAND } : {}),
+                        }}
+                      >
+                        {reusableIndividualConnection && f.destination === 'connection'
+                          ? `Connected: ${reusableIndividualConnection.name}`
+                          : oauthInfo[f.key]
+                            ? `Connected: ${oauthInfo[f.key]} · Reconnect`
+                            : `Connect with ${OAUTH_PROVIDERS[f.provider ?? 'google']?.label ?? f.label}${f.required ? ' *' : ''}`}
+                      </Button>
+                      {f.help && (
+                        <Typography
+                          sx={{
+                            fontSize: '0.68rem',
+                            color: 'var(--text-secondary)',
+                            mt: 0.5,
+                            ml: 0.25,
+                          }}
+                        >
+                          {f.help}
+                        </Typography>
+                      )}
+                    </Box>
+                  ) : f.type === 'drive_picker' ? (
+                    pickerError ? (
+                      <Typography key={f.key} sx={{ fontSize: '0.75rem', color: '#dc2626', mb: 2 }}>
+                        {pickerError}
+                      </Typography>
+                    ) : (
+                      (() => {
+                        const authField = f.auth_field || 'google_auth';
+                        let accessToken = '';
+                        try {
+                          accessToken =
+                            (JSON.parse(values[authField] || '{}') as GoogleTokens).access_token ||
+                            '';
+                        } catch {
+                          /* not connected yet */
+                        }
+                        return (
+                          <GoogleDrivePickerButton
+                            key={f.key}
+                            accessToken={accessToken}
+                            apiKey={pickerApiKey}
+                            value={values[f.key] ?? ''}
+                            onChange={(v) => setField(f.key, v)}
+                            disabled={
+                              Boolean(
+                                reusableIndividualConnection && f.destination === 'connection',
+                              ) ||
+                              !accessToken ||
+                              !pickerApiKey
+                            }
+                            required={f.required}
+                          />
+                        );
+                      })()
+                    )
+                  ) : f.type === 'onedrive_picker' ? (
+                    (() => {
+                      const authField = f.auth_field || 'microsoft_auth';
+                      let refreshToken = '';
+                      try {
+                        refreshToken =
+                          (JSON.parse(values[authField] || '{}') as MicrosoftTokens)
+                            .refresh_token || '';
+                      } catch {
+                        /* not connected yet */
+                      }
+                      return (
+                        <OneDriveFilePickerButton
+                          key={f.key}
+                          refreshToken={refreshToken}
+                          value={values[f.key] ?? ''}
+                          onChange={(v) => setField(f.key, v)}
+                          disabled={
+                            Boolean(
+                              reusableIndividualConnection && f.destination === 'connection',
+                            ) || !refreshToken
+                          }
+                          required={f.required}
+                        />
+                      );
+                    })()
+                  ) : f.type === 'select' ? (
+                    <Box key={f.key} sx={{ mb: 2 }}>
+                      <TextField
+                        select
+                        label={f.label + (f.required ? ' *' : '')}
+                        size="small"
+                        fullWidth
+                        value={values[f.key] ?? ''}
+                        onChange={(e) => setField(f.key, e.target.value)}
+                      >
+                        {(f.options ?? []).map((o) => (
+                          <MenuItem key={o} value={o}>
+                            {o}
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                    </Box>
+                  ) : (
+                    <Box key={f.key} sx={{ mb: 2 }}>
+                      <TextField
+                        label={f.label + (f.required ? ' *' : '')}
+                        size="small"
+                        fullWidth
+                        type={f.type === 'password' ? 'password' : 'text'}
+                        placeholder={f.placeholder}
+                        value={
+                          reusableIndividualConnection && f.destination === 'connection'
+                            ? 'filled from connection'
+                            : values[f.key]
+                        }
+                        onChange={(e) => setField(f.key, e.target.value)}
+                        disabled={reusableIndividualConnection && f.destination === 'connection'}
+                      />
+                      {(f.help || f.help_url) && (
+                        <Typography
+                          sx={{
+                            fontSize: '0.68rem',
+                            color: 'var(--text-secondary)',
+                            mt: 0.5,
+                            ml: 0.25,
+                          }}
+                        >
+                          {f.help}
+                          {f.help_url && (
+                            <>
+                              {' '}
+                              <Link
+                                href={f.help_url}
+                                target="_blank"
+                                rel="noopener"
+                                sx={{ color: BRAND }}
+                              >
+                                Get it here ↗
+                              </Link>
+                            </>
+                          )}
+                        </Typography>
+                      )}
+                    </Box>
+                  ),
+                )}
+            </>
+          )}
+
+          {error && (
+            <Typography sx={{ fontSize: '0.8rem', color: '#dc2626', mt: 1 }}>{error}</Typography>
+          )}
+          {done && (
+            <Typography sx={{ fontSize: '0.8rem', color: '#16a34a', mt: 1 }}>{done}</Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={onClose} sx={{ textTransform: 'none' }}>
+            {done ? 'Close' : 'Cancel'}
           </Button>
-        )}
-      </DialogActions>
+          {selected && !done && (
+            <Button
+              variant="contained"
+              onClick={() => void connect()}
+              disabled={busy || missingRequired || !team}
+              startIcon={busy ? <CircularProgress size={14} /> : undefined}
+              sx={{ textTransform: 'none' }}
+            >
+              {busy ? 'Connecting…' : 'Connect'}
+            </Button>
+          )}
+        </DialogActions>
       </Dialog>
       <ConnectionConfigDialog
-          open={connectionConfigDialogState.open}
-          onClose={() => setConnectonConfigDialogState({open: false})}
-          teamLaui={teamLaui}
-          connectionSubtype={connectionConfigDialogState.subtype}
+        open={connectionConfigDialogState.open}
+        onClose={() => setConnectonConfigDialogState({ open: false })}
+        teamLaui={teamLaui}
+        connectionSubtype={connectionConfigDialogState.subtype}
       />
     </>
   );

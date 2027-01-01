@@ -14,7 +14,7 @@ Execute an action. Can either execute an existing action by LAUI or create and e
 **Router-Level Authorization**: This endpoint validates access permissions **before** reaching the service layer using FastAPI dependencies.
 
 **Permission Checks**:
-- If `item_laui` is provided (running existing action): User must have **own** permission on the action
+- If `item_laui` is provided (running existing action): User must have **view** permission on the action, and on `connection_laui` (if provided)
 - If creating a new action:
   - User must have **edit** permission on `parent_laui`
   - User must have **view** permission on `connection_laui` (if provided)
@@ -146,6 +146,84 @@ The response shape depends on what the action's `run()` function returns.
 ```json
 {"detail": "Internal server error: Action execution timed out"}
 ```
+
+---
+
+## POST `/api/v1/action/sync`
+
+Run an action in the API process and return its result. No task and no worker is involved. Pages use it to load data.
+
+Only an action whose `sync` field is `true` can be run this way.
+
+### Access Control
+
+You need **view** permission on the action, and on `connection_laui` and `task_laui` if you send them. The action runs with your own access token, so it can only do what you may do.
+
+### Request Body
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `item_laui` | ObjectId | Yes | The action |
+| `connection_laui` | ObjectId | No | Connection to use |
+| `task_laui` | ObjectId | No | Task to pass to the action |
+| `action_variables` | object | No | Variables passed to the action |
+
+```json
+{
+  "item_laui": "507f1f77bcf86cd799439011",
+  "connection_laui": "60d5ecb54b24a67d8c8b4567",
+  "action_variables": { "limit": 10 }
+}
+```
+
+### Success Response
+
+**Status**: 200 OK. `result` is what the action's `run()` returned.
+
+```json
+{ "result": { "runs": [], "schedule": null, "released_commit": null } }
+```
+
+If the action's `output_format` is set, the API checks the result against that format first. The formats are `run_status` and `run_details`; see [Project staging page](../../08-cicd/02-project-staging-page.md#connect-another-service).
+
+### Jobs of a run
+
+An action with the format `run_details` lists the jobs of one pipeline run, which can be thousands. The API reads all pages from the action once, keeps a copy, and answers from the copy. Send `view` to choose what you get:
+
+| Field of `view` | Description |
+|-------|-------------|
+| `limit` | Jobs on one page, at most 100. `0` returns only the counts |
+| `page_token` | `next_page_token` of the last answer |
+| `states` | Only jobs in these states |
+| `search` | Only jobs whose name contains this text |
+
+```json
+{
+  "item_laui": "507f1f77bcf86cd799439011",
+  "connection_laui": "60d5ecb54b24a67d8c8b4567",
+  "action_variables": { "run_id": "1798465966" },
+  "view": { "limit": 50, "states": ["failed"] }
+}
+```
+
+### Error Responses
+
+| Status | When |
+|--------|------|
+| 403 | You may not view the action, the connection or the task |
+| 404 | An item does not exist |
+| 422 | The action is not marked `sync`, it failed, or its result does not match its `output_format` |
+
+If the action raises an exception, `message` is the text of that exception. `session_id` is the id under which the call was logged. To choose it yourself, send it in the header `X-Session-ID`.
+
+```json
+{
+  "message": "No connection named 'dataform_betta' that you can view",
+  "detail": "StartError in action 'LeastActionGitStagingStart'",
+  "session_id": "4eab052c-2a54-4e80-96f9-5fb1a1747028"
+}
+```
+| 504 | The action took longer than 20 seconds |
 
 ---
 

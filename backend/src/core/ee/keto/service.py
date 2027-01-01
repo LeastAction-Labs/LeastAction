@@ -47,9 +47,7 @@ class KetoClient:
         try:
             response = await self.client.get(
                 url=self.relationships_read_url,
-                params=relation_tuple.model_dump(
-                    mode="json", exclude_none=True, by_alias=True
-                ),
+                params=relation_tuple.model_dump(mode="json", exclude_none=True, by_alias=True),
                 follow_redirects=True,
             )
             response.raise_for_status()
@@ -62,9 +60,7 @@ class KetoClient:
         try:
             response = await self.client.get(
                 url=self.permission_check_url,
-                params=relation_tuple.model_dump(
-                    mode="json", exclude_none=True, by_alias=True
-                ),
+                params=relation_tuple.model_dump(mode="json", exclude_none=True, by_alias=True),
                 follow_redirects=True,
             )
             if response.status_code == 403:
@@ -74,14 +70,9 @@ class KetoClient:
             log_error("KETO", "keto_client", "check_permission", f"{str(e)}")
             raise
 
-    async def batch_check_permissions(
-        self, relation_tuples: list[RelationTuple]
-    ) -> list[bool]:
+    async def batch_check_permissions(self, relation_tuples: list[RelationTuple]) -> list[bool]:
         try:
-            batches = [
-                relation_tuples[i : i + 10]
-                for i in range(0, len(relation_tuples), 10)
-            ]
+            batches = [relation_tuples[i : i + 10] for i in range(0, len(relation_tuples), 10)]
 
             result = []
 
@@ -90,24 +81,18 @@ class KetoClient:
                     url=self.bacth_permission_check_url,
                     json={
                         "tuples": [
-                            relation_tuple.model_dump(
-                                mode="json", exclude_none=True, by_alias=True
-                            )
+                            relation_tuple.model_dump(mode="json", exclude_none=True, by_alias=True)
                             for relation_tuple in batch
                         ]
                     },
                     follow_redirects=True,
                 )
                 response.raise_for_status()
-                result.extend(
-                    [res["allowed"] for res in response.json()["results"]]
-                )
+                result.extend([res["allowed"] for res in response.json()["results"]])
 
             return result
         except Exception as e:
-            log_error(
-                "KETO", "keto_client", "batch_check_permissions", f"{str(e)}"
-            )
+            log_error("KETO", "keto_client", "batch_check_permissions", f"{str(e)}")
             raise
 
     async def create_relation(self, relation_tuple: RelationTuple):
@@ -139,9 +124,7 @@ class KetoClient:
             log_error("KETO", "keto_client", "delete_relation", f"{str(e)}")
             raise
 
-    async def patch_relations(
-        self, relation_tuples_with_action: list[RelationTupleWithAction]
-    ):
+    async def patch_relations(self, relation_tuples_with_action: list[RelationTupleWithAction]):
         try:
             response = await self.client.patch(
                 url=self.relationships_write_url,

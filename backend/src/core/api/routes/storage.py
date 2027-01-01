@@ -24,6 +24,7 @@ everything a caller needs. Persisting the resulting ``StorageRef`` on a
 catalog item (``storage_ref``) is the caller's job via the generic catalog API,
 same as any other field.
 """
+
 from bson.objectid import ObjectId
 from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel
@@ -44,7 +45,7 @@ async def upload_binary(
     team_laui: str = Form(...),
     purpose: str = Form("input"),
     allow_inline: bool = Form(True),
-    storage_service: StorageService = Depends(get_storage_service)
+    storage_service: StorageService = Depends(get_storage_service),
 ) -> dict:
     """Write a file for the team and return where it went, for the caller to
     persist on the owning catalog item (this endpoint doesn't touch catalog
@@ -90,7 +91,7 @@ async def fetch_binary(
     file_id: str,
     owner_team_laui: str,
     purpose: str = "input",
-    storage_service: StorageService = Depends(get_storage_service)
+    storage_service: StorageService = Depends(get_storage_service),
 ) -> Response:
     """Read a file back by its ``StorageRef``. ``purpose`` picks which of the
     team's connections to resolve through when more than one provider has
@@ -106,8 +107,9 @@ async def fetch_binary(
 
 @storage_router.get("/storage/destinations")
 async def list_destinations(
-    team_laui: PydanticObjectId, purpose: str = "output",
-    storage_service: StorageService = Depends(get_storage_service)
+    team_laui: PydanticObjectId,
+    purpose: str = "output",
+    storage_service: StorageService = Depends(get_storage_service),
 ) -> dict:
     conns = await storage_service.storage_connections(team_laui, purpose)
     out = []
@@ -116,12 +118,16 @@ async def list_destinations(
         if not provider:
             continue
         content = c.get("content") or {}
-        out.append({
-            "provider": provider,
-            "connection_laui": str(c.get("laui")),
-            "name": c.get("name"),
-            "default_folder_id": content.get("storage_folder_id") or content.get("folder_id") or "",
-        })
+        out.append(
+            {
+                "provider": provider,
+                "connection_laui": str(c.get("laui")),
+                "name": c.get("name"),
+                "default_folder_id": content.get("storage_folder_id")
+                or content.get("folder_id")
+                or "",
+            }
+        )
     return {"destinations": out, "session_id": get_session_id()}
 
 
@@ -137,7 +143,7 @@ class PickerTokenRequest(BaseModel):
 async def picker_token(
     body: PickerTokenRequest,
     storage_service: StorageService = Depends(get_storage_service),
-    connector_oauth_service: ConnectorOAuthService = Depends(get_connector_oauth_service)
+    connector_oauth_service: ConnectorOAuthService = Depends(get_connector_oauth_service),
 ) -> dict:
     conns = await storage_service.storage_connections(body.team_laui, body.purpose, body.provider)
     if not conns:
@@ -150,13 +156,18 @@ async def picker_token(
         raise HTTPException(
             status_code=409,
             detail="That storage connection is not authorized — reconnect it in "
-                   "Settings -> Connectors.",
+            "Settings -> Connectors.",
         )
     try:
-        p = connector_oauth_service.get_provider("google" if body.provider == "gdrive" else "microsoft")
+        p = connector_oauth_service.get_provider(
+            "google" if body.provider == "gdrive" else "microsoft"
+        )
         connector_oauth_service.require_app(p)
         tokens = await connector_oauth_service.refresh_tokens(
-            p, refresh, resource=body.resource, personal=body.personal,
+            p,
+            refresh,
+            resource=body.resource,
+            personal=body.personal,
         )
     except OAuthError as e:
         raise HTTPException(status_code=502, detail=str(e))

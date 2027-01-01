@@ -5,7 +5,7 @@
  * marked EE, the LeastAction Enterprise Edition License (see LICENSE_EE.md).
  * Use of this file outside those terms is not permitted.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { useNavigate } from '@tanstack/react-router';
 
@@ -23,6 +23,9 @@ import {
 } from '@/components/browse';
 import ChildItemsComponent from '@/components/browse/ChildItemsComponent/ChildItemsComponent';
 import WorkflowDiagram from '@/components/browse/Flows/WorkflowDiagram';
+import GitTab from '@/components/browse/GitTab/GitTab';
+import { NO_GIT_SEARCH, readGitSearch } from '@/components/browse/GitTab/link';
+import type { GitSearch } from '@/components/browse/GitTab/link';
 import GroupsView from '@/components/browse/Groups/GroupsView';
 import ItemTabBar from '@/components/browse/ItemTabBar/ItemTabBar';
 import ParentItemsComponent from '@/components/browse/ParentItems/ParentItemsComponent';
@@ -60,6 +63,8 @@ export interface BrowseDeepLinkProps {
   deepLinkSortBy?: string;
   deepLinkSortOrder?: 'asc' | 'desc';
   deepLinkTab?: string;
+  /** What the Git tab shows. */
+  git?: GitSearch;
 }
 
 export default function Browse(props?: BrowseDeepLinkProps) {
@@ -73,6 +78,7 @@ export default function Browse(props?: BrowseDeepLinkProps) {
     deepLinkSortBy: sortBy,
     deepLinkSortOrder: sortOrder,
     deepLinkTab,
+    git,
   } = props ?? {};
   const navigate = useNavigate();
   const {
@@ -94,6 +100,19 @@ export default function Browse(props?: BrowseDeepLinkProps) {
   const [activeTab, setActiveTab] = useState<string>(deepLinkTab ?? 'details');
   const [drillDownOpen, setDrillDownOpen] = useState(false);
   const isProjectItem = !!catalogState.selectedItem?.item_type?.includes('project');
+
+  // The address can belong to another project for a moment, while a new one is selected.
+  const gitSearch = useMemo(
+    () => (laui === catalogState.selectedItem?.laui ? readGitSearch({ ...git }) : {}),
+    [git, laui, catalogState.selectedItem?.laui],
+  );
+  const gitFullScreen =
+    !!git?.full &&
+    activeTab === 'git' &&
+    !catalogState.itemNotFound &&
+    (catalogState.selectedItem
+      ? isProjectItem && laui === catalogState.selectedItem.laui
+      : !catalogState.error);
 
   const {
     setError,
@@ -221,7 +240,11 @@ export default function Browse(props?: BrowseDeepLinkProps) {
     setActiveTab(newValue);
     void navigate({
       to: '.',
-      search: (prev) => ({ ...prev, tab: newValue === 'details' ? undefined : newValue }),
+      search: (prev) => ({
+        ...prev,
+        ...NO_GIT_SEARCH,
+        tab: newValue === 'details' ? undefined : newValue,
+      }),
       replace: true,
     });
     if (newValue === 'details') editorState.setFormMode('view');
@@ -230,6 +253,23 @@ export default function Browse(props?: BrowseDeepLinkProps) {
         catalogState.setSelectedItem(updatedData as CatalogItem);
       });
     }
+  };
+
+  const handleGitSearch = (search: GitSearch, replace: boolean) => {
+    const project = catalogState.selectedItem;
+    if (!project) return;
+    markNavigatedInApp(project.laui);
+    void navigate({
+      to: '/path',
+      search: {
+        itemtype: project.item_type,
+        itemname: project.name,
+        laui: project.laui,
+        tab: 'git',
+        ...search,
+      },
+      replace,
+    });
   };
 
   // Load workflow actions when a folder.workflow is selected
@@ -270,7 +310,7 @@ export default function Browse(props?: BrowseDeepLinkProps) {
         flexDirection: 'column',
       }}
     >
-      <TopHeader />
+      {!gitFullScreen && <TopHeader />}
 
       <Box
         sx={{
@@ -279,9 +319,9 @@ export default function Browse(props?: BrowseDeepLinkProps) {
           overflow: 'hidden',
         }}
       >
-        <LeftSidebar />
+        {!gitFullScreen && <LeftSidebar />}
 
-        <Box sx={{ position: 'relative', display: 'flex' }}>
+        <Box sx={{ position: 'relative', display: gitFullScreen ? 'none' : 'flex' }}>
           <FolderSidebar />
 
           {/* Resize Handle */}
@@ -364,8 +404,9 @@ export default function Browse(props?: BrowseDeepLinkProps) {
             </Box>
           ) : (
             <>
-              <ItemTabBar activeItemLaui={laui ?? null} />
+              {!gitFullScreen && <ItemTabBar activeItemLaui={laui ?? null} />}
               {mode === CatalogMode.DEFAULT &&
+                !gitFullScreen &&
                 !catalogState.selectedItem?.item_type?.startsWith('doc.') && (
                   <Box sx={{ display: 'flex', alignItems: 'center' }}>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -410,6 +451,7 @@ export default function Browse(props?: BrowseDeepLinkProps) {
                 <>
                   {/* Tabs Header — hidden for doc items; for non-project items hidden unless drillDownOpen */}
                   {!catalogState.selectedItem?.item_type?.startsWith('doc.') &&
+                    !gitFullScreen &&
                     (isProjectItem || drillDownOpen) && (
                       <Box
                         sx={{
@@ -440,6 +482,9 @@ export default function Browse(props?: BrowseDeepLinkProps) {
                             },
                           }}
                         >
+                          {isProjectItem && !isMarketplaceCatalog && (
+                            <Tab value="git" label="Git" />
+                          )}
                           <Tab value="details" label="Item Details" />
                           {catalogState.selectedItem?.item_type?.includes('project') &&
                             ['own', 'edit'].includes(catalogState.selectedItem.permission) && (
@@ -490,6 +535,18 @@ export default function Browse(props?: BrowseDeepLinkProps) {
                           workflowLaui={catalogState.openedFolder?.laui}
                         />
                       )}
+
+                    {activeTab === 'git' && isProjectItem && catalogState.selectedItem && (
+                      <GitTab
+                        key={catalogState.selectedItem.laui}
+                        projectLaui={catalogState.selectedItem.laui}
+                        projectName={catalogState.selectedItem.name}
+                        search={gitSearch}
+                        onSearch={handleGitSearch}
+                        canEdit={['own', 'edit'].includes(catalogState.selectedItem.permission)}
+                        onOpenScheduler={(event) => handleTabChange(event, 'scheduler')}
+                      />
+                    )}
 
                     {activeTab === 'scheduler' &&
                       catalogState.selectedItem?.item_type?.includes('project') && (

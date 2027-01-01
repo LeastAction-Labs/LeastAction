@@ -20,12 +20,8 @@ class Envelope(BaseModel):
 
     @model_validator(mode="after")
     def pack_or_unpack_envelope(self):
-        if (
-            self.alg_id is not None and self.key_id is not None and self.ciphertext
-        ):
-            header = struct.pack(
-               self.envelope_header, self.alg_id, self.key_id, self.nonce
-            )
+        if self.alg_id is not None and self.key_id is not None and self.ciphertext:
+            header = struct.pack(self.envelope_header, self.alg_id, self.key_id, self.nonce)
             self.raw_envelope = header + self.ciphertext
         elif self.raw_envelope:
             header_size = struct.calcsize(self.envelope_header)

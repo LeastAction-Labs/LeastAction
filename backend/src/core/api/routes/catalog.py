@@ -85,7 +85,7 @@ async def validate_codeblock(
             f"user={get_user_laui()} payload={request.model_dump()}",
         )
         return validator.validate(
-            request.codeblock, request.item_type, bashblock=request.bashblock
+            request.codeblock, request.item_type, bashblock=request.bashblock, sync=request.sync
         ).model_dump()
     except LAException as e:
         log_error(

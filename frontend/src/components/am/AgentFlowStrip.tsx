@@ -41,10 +41,15 @@ export function buildFlow(
       if (!order.includes(sub)) order.push(sub);
       if (t.meta?.kind === 'subagent_end') done[sub] = true;
     }
-    if (t.meta?.kind === 'approval_request' || t.meta?.kind === 'approval_decision') approvalSeen = true;
+    if (t.meta?.kind === 'approval_request' || t.meta?.kind === 'approval_decision')
+      approvalSeen = true;
   }
 
-  const keys = ['__lead', ...order, ...(approvalSeen || state === 'awaiting_handover' ? ['__approval'] : [])];
+  const keys = [
+    '__lead',
+    ...order,
+    ...(approvalSeen || state === 'awaiting_handover' ? ['__approval'] : []),
+  ];
 
   // The lead is "active" only when the run is busy and the most recent turn
   // isn't inside a still-running subagent (i.e. the lead itself is working).
@@ -91,12 +96,19 @@ const DOT_COLOR: Record<FlowStatus, string> = {
 };
 
 function NodeIcon({ status }: { status: FlowStatus }) {
-  if (status === 'active') return <CircularProgress size={12} thickness={6} sx={{ color: DOT_COLOR.active }} />;
+  if (status === 'active')
+    return <CircularProgress size={12} thickness={6} sx={{ color: DOT_COLOR.active }} />;
   if (status === 'done') return <CheckCircleIcon sx={{ fontSize: 14, color: DOT_COLOR.done }} />;
   if (status === 'error') return <ErrorIcon sx={{ fontSize: 14, color: DOT_COLOR.error }} />;
   return (
     <Box
-      sx={{ width: 10, height: 10, borderRadius: '50%', border: '2px solid var(--text-secondary)', opacity: 0.5 }}
+      sx={{
+        width: 10,
+        height: 10,
+        borderRadius: '50%',
+        border: '2px solid var(--text-secondary)',
+        opacity: 0.5,
+      }}
     />
   );
 }
@@ -122,7 +134,9 @@ export default function AgentFlowStrip({ nodes }: { nodes: FlowNode[] }) {
       {nodes.map((n, i) => (
         <Box key={n.key} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
           {i > 0 && (
-            <Typography sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)', opacity: 0.6, mx: 0.25 }}>
+            <Typography
+              sx={{ fontSize: '0.7rem', color: 'var(--text-secondary)', opacity: 0.6, mx: 0.25 }}
+            >
               →
             </Typography>
           )}

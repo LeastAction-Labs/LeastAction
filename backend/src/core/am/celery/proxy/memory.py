@@ -61,7 +61,9 @@ class MemoryProxy:
             return None
         folder = await self._memory_folder(token, agent_task_laui, parent_hint=agent_parent_laui)
         if not folder:
-            log_error("am", "am.celery.memory", "write", f"no memory folder for agent {agent_task_laui}")
+            log_error(
+                "am", "am.celery.memory", "write", f"no memory folder for agent {agent_task_laui}"
+            )
             return None
         # inherit clean string project/account from the folder — robust against
         # the caller's ids being raw ObjectIds (not JSON-serialisable) or missing.

@@ -31,6 +31,7 @@ from src.core.dataplane.mcp_proxy import (
     execute_sql,
 )
 from src.core.mcp.api_client import mcp_api
+from src.core.mcp.staging_tools import STAGING_MCP_TOOLS, register_staging_tools
 
 CONFIG_SCHEMA_DIR = Path(__file__).resolve().parents[4] / "config" / "schema"
 
@@ -123,6 +124,7 @@ _LEASTACTION_TOOLS = [
     "read_log_file",
     "query_logs",
     "inspect_data",
+    *STAGING_MCP_TOOLS,
 ]
 
 # Grouped tool registry, presented per-cloud in the admin UI and get_my_access.
@@ -403,12 +405,14 @@ def create_mcp_server(orchestrator, proxy: McpProxyManager | None = None) -> Fas
         """
         if err := _check_tool_access("create_catalog_item"):
             return err
-        payload = stamp_thread_provenance({
-            "name": name,
-            "item_type": item_type,
-            "parent_laui": parent_laui,
-            **(extra_fields or {}),
-        })
+        payload = stamp_thread_provenance(
+            {
+                "name": name,
+                "item_type": item_type,
+                "parent_laui": parent_laui,
+                **(extra_fields or {}),
+            }
+        )
         # project_laui/account_laui are not inferred server-side, and every other
         # caller (wiki.ingest, wiki.manage, the frontend's uploadReferenceFile)
         # resolves them the same way: off the parent folder. Doing it here too
@@ -1082,6 +1086,9 @@ def create_mcp_server(orchestrator, proxy: McpProxyManager | None = None) -> Fas
             return convert_objectid_to_str(resp.json())
         except Exception as e:
             return {"error": str(e)}
+
+    # What a project's Git tab shows.
+    register_staging_tools(mcp, ALL_MCP_TOOLS, _check_tool_access)
 
     # Optional Agent Manager (AM) tools. The ONLY place the MCP server
     # references AM, and it is guarded: a Core/WM-only install (no `src.core.am`

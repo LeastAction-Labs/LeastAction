@@ -10,17 +10,26 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
-import { Box, Button, IconButton, Menu, MenuItem, TextField, Tooltip, Typography } from '@mui/material';
+import {
+  Box,
+  Button,
+  IconButton,
+  Menu,
+  MenuItem,
+  TextField,
+  Tooltip,
+  Typography,
+} from '@mui/material';
 
 import {
+  type ThreadState,
+  type ThreadSummary,
   deleteThread,
   listThreads,
   renameThread,
-  type ThreadState,
-  type ThreadSummary,
 } from '@/services/am.service';
 
-import AgentChatSurface, { STATE_COLOR, type ChatStarter } from './AgentChatSurface';
+import AgentChatSurface, { type ChatStarter, STATE_COLOR } from './AgentChatSurface';
 
 interface Tab {
   key: string; // stable id (threadId once it exists, else a temp id)
@@ -93,7 +102,11 @@ export default function AgentChatTabs({
     let next = saved;
     if (initialThreadId && !next.some((t) => t.threadId === initialThreadId)) {
       next = [
-        { key: initialThreadId, threadId: initialThreadId, label: `Chat ${initialThreadId.slice(0, 8)}` },
+        {
+          key: initialThreadId,
+          threadId: initialThreadId,
+          label: `Chat ${initialThreadId.slice(0, 8)}`,
+        },
         ...next,
       ];
     }
@@ -145,7 +158,9 @@ export default function AgentChatTabs({
         const s = summaries.find((x) => x.laui === initialThreadId);
         if (s?.title) {
           setTabs((prev) =>
-            prev.map((t) => (t.threadId === initialThreadId ? { ...t, label: s.title!, state: s.state } : t)),
+            prev.map((t) =>
+              t.threadId === initialThreadId ? { ...t, label: s.title!, state: s.state } : t,
+            ),
           );
         }
       })
@@ -229,7 +244,8 @@ export default function AgentChatTabs({
             ? {
                 ...t,
                 threadId,
-                label: t.label === 'New chat' && firstPrompt ? labelFromPrompt(firstPrompt) : t.label,
+                label:
+                  t.label === 'New chat' && firstPrompt ? labelFromPrompt(firstPrompt) : t.label,
               }
             : t,
         ),
@@ -341,7 +357,11 @@ export default function AgentChatTabs({
                 flexShrink: 0,
                 maxWidth: 200,
                 bgcolor: active ? 'var(--accent-soft, rgba(124,58,237,0.12))' : 'transparent',
-                '&:hover': { bgcolor: active ? undefined : 'var(--bg-hover, rgba(var(--color-text-base), 0.04))' },
+                '&:hover': {
+                  bgcolor: active
+                    ? undefined
+                    : 'var(--bg-hover, rgba(var(--color-text-base), 0.04))',
+                },
               }}
             >
               <Box

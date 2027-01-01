@@ -11,6 +11,7 @@ saves a ``connection.<type>`` in ``<team>/Connections`` and a scheduled sync ``t
 ``<team>/Automations``; "Sync now" runs that task (the single execution path), and its
 run output/log is the feedback. Acts as the calling user.
 """
+
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -30,18 +31,17 @@ _OP_PROJECTION = ["name", "connection", "category"]  # laui + item_type are alwa
 
 
 @connectors_router.get("/connectors")
-async def list_connectors(connector_service: ConnectorService = Depends(get_connector_service)) -> dict:
+async def list_connectors(
+    connector_service: ConnectorService = Depends(get_connector_service),
+) -> dict:
     """Every connector operator + its form (rendered from the operator's ``connection``)."""
-    return {
-        "connectors": await connector_service.get_connectors(),
-        "session_id": get_session_id()
-    }
+    return {"connectors": await connector_service.get_connectors(), "session_id": get_session_id()}
 
 
 @connectors_router.post("/connectors/connect")
 async def connect_connector(
     request: ConnectorConnectRequest,
-    connector_service: ConnectorService = Depends(get_connector_service)
+    connector_service: ConnectorService = Depends(get_connector_service),
 ) -> dict:
     """Save a connection.<type> in <team>/Connections + a scheduled sync task in
     <team>/Automations (operator + connection + cron). Returns {connection_laui, task_laui}."""
@@ -54,13 +54,18 @@ class ConnectorRunRequest(BaseModel):
 
 
 @connectors_router.post("/connectors/run")
-async def run_connector(body: ConnectorRunRequest, connector_service: ConnectorService = Depends(get_connector_service)) -> dict:
+async def run_connector(
+    body: ConnectorRunRequest, connector_service: ConnectorService = Depends(get_connector_service)
+) -> dict:
     """ "Sync now" — run the connection's existing sync task ad-hoc (the single execution path)."""
     return await connector_service.run_connector(body.connection_laui)
 
 
 @connectors_router.get("/connectors/status")
-async def connector_status(connection_laui: PydanticObjectId, connector_service: ConnectorService = Depends(get_connector_service)) -> dict:
+async def connector_status(
+    connection_laui: PydanticObjectId,
+    connector_service: ConnectorService = Depends(get_connector_service),
+) -> dict:
     """The connection's sync-task state + last run output (the "Sync now" feedback)."""
     return await connector_service.get_connector_status(connection_laui)
 
@@ -83,7 +88,7 @@ async def connector_status(connection_laui: PydanticObjectId, connector_service:
 
 @connectors_router.get("/connectors/oauth/google/picker-config")
 async def google_picker_config(
-    connector_oauth_service: ConnectorOAuthService = Depends(get_connector_oauth_service)
+    connector_oauth_service: ConnectorOAuthService = Depends(get_connector_oauth_service),
 ) -> dict:
     """The API key the frontend needs to boot the Google Picker widget (drive_picker
     fields). Not a secret in the OAuth-client sense — it's used client-side and should
@@ -95,8 +100,10 @@ async def google_picker_config(
 
 @connectors_router.get("/connectors/oauth/{provider}/start")
 async def oauth_start(
-    provider: str, scopes: str = "", state: str = "",
-    connector_oauth_service: ConnectorOAuthService = Depends(get_connector_oauth_service)
+    provider: str,
+    scopes: str = "",
+    state: str = "",
+    connector_oauth_service: ConnectorOAuthService = Depends(get_connector_oauth_service),
 ) -> dict:
     """Build the provider's consent URL for the given space/comma-separated ``scopes``.
     Returns ``{auth_url, state}``; the frontend opens it in a popup and validates the
@@ -118,8 +125,9 @@ async def oauth_start(
 
 @connectors_router.post("/connectors/oauth/{provider}/callback")
 async def oauth_callback(
-    provider: str, body: OAuthCallbackRequest,
-    connector_oauth_service: ConnectorOAuthService = Depends(get_connector_oauth_service)
+    provider: str,
+    body: OAuthCallbackRequest,
+    connector_oauth_service: ConnectorOAuthService = Depends(get_connector_oauth_service),
 ) -> dict:
     """Exchange an auth ``code`` for tokens (client secret added server-side). Returns
     ``{access_token, refresh_token, token_expiry, email}`` for the Connect dialog to store
@@ -134,8 +142,9 @@ async def oauth_callback(
 
 @connectors_router.post("/connectors/oauth/{provider}/token")
 async def oauth_token(
-    provider: str, body: OAuthTokenRequest,
-    connector_oauth_service: ConnectorOAuthService = Depends(get_connector_oauth_service)
+    provider: str,
+    body: OAuthTokenRequest,
+    connector_oauth_service: ConnectorOAuthService = Depends(get_connector_oauth_service),
 ) -> dict:
     """Mint a fresh access token from a stored ``refresh_token`` (client secret added
     server-side). The Gmail/Drive/OneDrive operators + actions call this at runtime so they
@@ -145,7 +154,10 @@ async def oauth_token(
         raise HTTPException(status_code=400, detail="refresh_token required")
     try:
         tokens = await connector_oauth_service.refresh_tokens(
-            p, body.refresh_token, resource=body.resource, personal=body.personal,
+            p,
+            body.refresh_token,
+            resource=body.resource,
+            personal=body.personal,
         )
     except OAuthError as e:
         raise HTTPException(status_code=502, detail=str(e))

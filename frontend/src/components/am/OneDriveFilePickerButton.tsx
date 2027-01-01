@@ -30,7 +30,13 @@ interface Props {
  *  operator already parses. Every token the picker needs (Graph, then a SharePoint-site
  *  token per its `authenticate` command) is minted fresh from the stored refresh token via
  *  the backend, so no client secret or long-lived token touches the browser. */
-export default function OneDriveFilePickerButton({ refreshToken, value, onChange, disabled, required }: Props) {
+export default function OneDriveFilePickerButton({
+  refreshToken,
+  value,
+  onChange,
+  disabled,
+  required,
+}: Props) {
   const [names, setNames] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -39,7 +45,13 @@ export default function OneDriveFilePickerButton({ refreshToken, value, onChange
     setError('');
     setBusy(true);
     try {
-      const getAccessToken = async ({ resource, personal }: { resource: string; personal?: boolean }) => {
+      const getAccessToken = async ({
+        resource,
+        personal,
+      }: {
+        resource: string;
+        personal?: boolean;
+      }) => {
         const { access_token } = await mintMicrosoftAccessToken(refreshToken, resource, personal);
         if (!access_token) throw new Error('Could not obtain a Microsoft access token.');
         return access_token;
@@ -74,9 +86,7 @@ export default function OneDriveFilePickerButton({ refreshToken, value, onChange
         startIcon={busy ? <CircularProgress size={14} /> : undefined}
         sx={{
           textTransform: 'none',
-          ...(count > 0
-            ? { color: BRAND, borderColor: BRAND }
-            : {}),
+          ...(count > 0 ? { color: BRAND, borderColor: BRAND } : {}),
         }}
       >
         {count > 0 ? 'Change selection' : `Choose files or folders${required ? ' *' : ''}`}
@@ -87,7 +97,9 @@ export default function OneDriveFilePickerButton({ refreshToken, value, onChange
         </Typography>
       )}
       {error && (
-        <Typography sx={{ fontSize: '0.72rem', color: '#dc2626', mt: 0.5, ml: 0.25 }}>{error}</Typography>
+        <Typography sx={{ fontSize: '0.72rem', color: '#dc2626', mt: 0.5, ml: 0.25 }}>
+          {error}
+        </Typography>
       )}
     </Box>
   );

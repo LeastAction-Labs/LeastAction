@@ -120,8 +120,11 @@ class ItemOrchestrator:
                     bashblock = getattr(item_model, "bashblock", None) or getattr(
                         existing_item, "bashblock", None
                     )
+                    sync = getattr(item_model, "sync", None)
+                    if sync is None:
+                        sync = getattr(existing_item, "sync", None)
                     result = self.codeblock_validator.validate(
-                        codeblock, item_model.item_type, bashblock=bashblock
+                        codeblock, item_model.item_type, bashblock=bashblock, sync=bool(sync)
                     )
                     if not result.valid:
                         raise UnprocessableEntityError(
@@ -264,11 +267,6 @@ class ItemOrchestrator:
                     message="Item type mismatch",
                     detail=f"The request type must be an 'action', but got '{request.item_type}' instead.",
                 )
-            user_laui = (
-                str(action_item.updated_by)
-                if action_item.updated_by
-                else str(action_item.created_by)
-            )
             action = ActionItem(
                 laui=action_laui,
                 name=action_item.name,
@@ -276,8 +274,10 @@ class ItemOrchestrator:
                 connection_laui=connection_laui,
                 action_variables=action_variables,
             )
+            # As the person who runs it, not the action's last editor: with the editor's token,
+            # everybody who may view the action could use the editor's permissions.
             res = await self.pre_action_manager.create_actions(
-                Actions(create_actions=[action]), user_laui
+                Actions(create_actions=[action]), get_user_laui()
             )
             return {"result": res}
         if request.item_type.split(".")[0] != "action":
@@ -352,13 +352,11 @@ class ItemOrchestrator:
             return
 
     async def ensure_item_exists(self, request: BaseCreateItemRequest) -> PydanticObjectId:
-        items = (await self.search(
-            request=SearchRequest(
-                item_filter=SearchItemsFilter(
-                    **request.model_dump()
-                )
+        items = (
+            await self.search(
+                request=SearchRequest(item_filter=SearchItemsFilter(**request.model_dump()))
             )
-        )).items
+        ).items
         if items:
             return ObjectId(items[0].laui)
         laui = ObjectId((await self.create_item(request)).item_laui)
@@ -381,7 +379,9 @@ class ItemOrchestrator:
         access_reader = self.catalog_service.access_reader
         for delay in self._GRANT_WAITS:
             try:
-                await access_reader.check_item_edit_access(item_laui=str(laui), user_laui=get_user_laui())
+                await access_reader.check_item_edit_access(
+                    item_laui=str(laui), user_laui=get_user_laui()
+                )
                 return
             except AuthorizationError:
                 await asyncio.sleep(delay)

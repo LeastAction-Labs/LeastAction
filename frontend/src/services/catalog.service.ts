@@ -43,6 +43,7 @@ const API_ENDPOINTS = {
   },
   action: {
     create_run: `${CORE_BACKEND_URL}/api/v1/action`,
+    run_sync: `${CORE_BACKEND_URL}/api/v1/action/sync`,
   },
 };
 
@@ -251,19 +252,27 @@ export async function createCatalogLink(linkData: any): Promise<any> {
   });
 }
 
+/**
+ * Run an action, or create one if `actionData` has no `item_laui`.
+ * An action marked `sync` runs in the API and `result` is the data it returned. Any other action
+ * runs on a worker and `result` only says whether it worked. Both log under the session id.
+ */
 export async function runAction(actionData: any, preSessionId?: string): Promise<TaskRunResponse> {
   //console.log('Running action with data:', actionData);
   if (!actionData.item_type) actionData.item_type = 'action';
   const cleanedData = await preprocessItemData(actionData);
   const sessionId = preSessionId || crypto.randomUUID();
   try {
-    const { data } = await httpJsonWithSession<TaskRunResponse>(API_ENDPOINTS.action.create_run, {
+    const sync =
+      !!cleanedData.item_laui && (await getCatalogItemById(cleanedData.item_laui)).sync === true;
+    const url = sync ? API_ENDPOINTS.action.run_sync : API_ENDPOINTS.action.create_run;
+    const { data } = await httpJsonWithSession<TaskRunResponse>(url, {
       method: 'POST',
       body: cleanedData,
       headers: { 'X-Session-ID': sessionId },
     });
     //console.log('Action run response:', data, 'Session ID:', sessionId);
-    return { ...data, session_id: sessionId };
+    return { ...data, session_id: sessionId, sync };
   } catch (error) {
     console.error('Error running action:', error);
     throw error;
@@ -354,11 +363,24 @@ export async function getSupportedTypes(itemType: string): Promise<{
   }
 }
 
+const BOOTSTRAP_RETRY_MS = [100, 200, 400, 800, 1500];
+
+/**
+ * Create the standard folders in a project that was just created. The owner of a new item is saved
+ * in the background, so the first request can be refused: try again for about 3 seconds.
+ * Errors are thrown without a notification.
+ */
 export async function bootstrapProject(projectLaui: string): Promise<any> {
-  return await httpJson<any>(
-    `${CORE_BACKEND_URL}/api/v1/catalog/bootstrap?project_laui=${encodeURIComponent(projectLaui)}`,
-    { method: 'POST' },
-  );
+  const url = `${CORE_BACKEND_URL}/api/v1/catalog/bootstrap?project_laui=${encodeURIComponent(projectLaui)}`;
+  for (const wait of BOOTSTRAP_RETRY_MS) {
+    try {
+      return await httpJson<any>(url, { method: 'POST', quiet: true });
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== 'Access denied') throw error;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+  return await httpJson<any>(url, { method: 'POST', quiet: true });
 }
 
 export async function restoreItem(itemLaui: string, marketplace: boolean = false): Promise<any> {

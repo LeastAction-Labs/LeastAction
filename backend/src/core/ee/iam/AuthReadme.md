@@ -260,11 +260,12 @@ SessionService.load_public_key()   # Read from file
 #### JWT Claims Structure
 ```python
 class AccessTokenClaims(BaseModel):
-    sub: str       # Subject - user EMAIL (not LAUI)
-    exp: int       # Expiration - Unix timestamp
-    iat: int       # Issued at - Unix timestamp
-    iss: str       # Issuer - "LeastAction-API-Org1"
-    type: str      # Token type - "access" (hardcoded)
+    sub: str  # Subject - user EMAIL (not LAUI)
+    exp: int  # Expiration - Unix timestamp
+    iat: int  # Issued at - Unix timestamp
+    iss: str  # Issuer - "LeastAction-API-Org1"
+    type: str  # Token type - "access" (hardcoded)
+
 
 # Example token payload:
 {
@@ -272,7 +273,7 @@ class AccessTokenClaims(BaseModel):
     "exp": 1738281600,  # Now + 24 hours
     "iat": 1738195200,  # Current time
     "iss": "LeastAction-API-Org1",
-    "type": "access"
+    "type": "access",
 }
 ```
 
@@ -283,7 +284,7 @@ def generate_access_token(user: User, expires_in_hours: int = 24) -> str:
         sub=str(user.email),  # Using email as subject
         exp=int(datetime.now(UTC).timestamp()) + (expires_in_hours * 3600),
         iat=int(datetime.now(UTC).timestamp()),
-        iss="LeastAction-API-Org1"
+        iss="LeastAction-API-Org1",
     )
     # Sign with RS256 algorithm
     return jwt.encode(payload.dict(), self.private_key, algorithm="RS256")
@@ -297,7 +298,7 @@ def verify_jwt_token(token: str) -> AccessTokenClaims:
             token,
             self.public_key,
             algorithms=["RS256"],
-            options={"verify_exp": True}  # Enforces expiration check
+            options={"verify_exp": True},  # Enforces expiration check
         )
         return AccessTokenClaims(**decoded)
     except jwt.ExpiredSignatureError:
@@ -347,35 +348,35 @@ def get_refresh_token_from_token_string(token_string: str):
 #### Namespaces
 ```python
 Namespace = Enum(
-    ITEM,   # Files, documents, catalog items
+    ITEM,  # Files, documents, catalog items
     GROUP,  # User groups
-    USER    # Individual users
+    USER,  # Individual users
 )
 ```
 
 #### Relations (User/Group → Object)
 ```python
 Relation = Enum(
-    OWNERS,         # Full ownership rights
-    EDITORS,        # Edit/modify rights
-    VIEWERS,        # Read-only rights
+    OWNERS,  # Full ownership rights
+    EDITORS,  # Edit/modify rights
+    VIEWERS,  # Read-only rights
     FALSE_PARENTS,  # Non-transitive hierarchical link
-    TRUE_PARENT,    # Transitive hierarchical link
+    TRUE_PARENT,  # Transitive hierarchical link
     NONE,
-    ALL
+    ALL,
 )
 ```
 
 #### Permissions (Computed Access Level)
 ```python
 Permission = Enum(
-    OWN,             # Owner access (can delete, edit, view)
-    EDIT,            # Edit access (can edit, view)
-    VIEW,            # View access (read-only)
-    TRUE_PARENT_EDIT, # True parent edit permission
-    DELETE,          # Delete permission
+    OWN,  # Owner access (can delete, edit, view)
+    EDIT,  # Edit access (can edit, view)
+    VIEW,  # View access (read-only)
+    TRUE_PARENT_EDIT,  # True parent edit permission
+    DELETE,  # Delete permission
     IS_TRUE_PARENT,  # Check if true parent relationship
-    NONE             # No access
+    NONE,  # No access
 )
 
 # Hierarchy: OWN > EDIT > VIEW > NONE
@@ -452,7 +453,7 @@ async def get_permission(
     item_laui: str,
     user_laui: Optional[str] = None,
     group_laui: Optional[str] = None,
-    true_parent_permission: Optional[Permission] = None
+    true_parent_permission: Optional[Permission] = None,
 ) -> Permission:
     """
     Returns: Permission.OWN, .EDIT, .VIEW, or .NONE
@@ -465,10 +466,10 @@ async def get_permission(
     5. Return NONE if no permissions found
     """
 
+
 # Example usage (routes/access.py)
 permission = await access_reader.get_permission(
-    item_laui="507f1f77bcf86cd799439011",
-    user_laui=get_user_laui()
+    item_laui="507f1f77bcf86cd799439011", user_laui=get_user_laui()
 )
 # Returns: "own" | "edit" | "view" | "none"
 ```
@@ -482,12 +483,13 @@ permission = await access_reader.get_permission(
 # TRUE_PARENT: Permission inherited from parent to all descendants
 # FALSE_PARENTS: Permission NOT inherited, explicit access needed
 
+
 async def _crawl_and_collect_item_permissions(
-    false_child_lauis: list,        # Non-transitive children
-    true_child_lauis: list,         # Transitive children
-    accumulated_relations: list,    # Results accumulator
+    false_child_lauis: list,  # Non-transitive children
+    true_child_lauis: list,  # Transitive children
+    accumulated_relations: list,  # Results accumulator
     user_laui: str,
-    inherited_permission: Permission # From true parent
+    inherited_permission: Permission,  # From true parent
 ):
     """
     Recursively crawls item hierarchy:
@@ -500,6 +502,7 @@ async def _crawl_and_collect_item_permissions(
         - Check explicit permission (no inheritance)
         - Don't recurse into their children
     """
+
 
 # Example hierarchy:
 # Folder A (user has OWN)
@@ -730,8 +733,8 @@ async def process_access_patch(
 def _get_access_relation_tuples(
     object_laui: str,
     object_namespace: Namespace,
-    subject_laui: str,              # "Uuser_id" or "Ggroup_id"
-    relation: Relation
+    subject_laui: str,  # "Uuser_id" or "Ggroup_id"
+    relation: Relation,
 ) -> list[RelationTuple]:
     """
     Handles prefixed LAUIs:
@@ -741,36 +744,35 @@ def _get_access_relation_tuples(
 
     if not subject_laui.startswith("G"):
         # Direct user access
-        return [RelationTuple(
-            namespace=object_namespace,
-            object=object_laui,
-            relation=relation,
-            subject_id=subject_laui[1:]  # Remove "U" prefix
-        )]
+        return [
+            RelationTuple(
+                namespace=object_namespace,
+                object=object_laui,
+                relation=relation,
+                subject_id=subject_laui[1:],  # Remove "U" prefix
+            )
+        ]
 
     else:
         # Group-based access
         # Need separate tuple for each group role
         group_id = subject_laui[1:]  # Remove "G" prefix
-        target_relations = [
-            Relation.OWNERS,
-            Relation.EDITORS,
-            Relation.VIEWERS
-        ]
+        target_relations = [Relation.OWNERS, Relation.EDITORS, Relation.VIEWERS]
 
         result = []
         for group_relation in target_relations:
-            result.append(RelationTuple(
-                namespace=object_namespace,
-                object=object_laui,
-                relation=relation,
-                subject_set=SubjectSet(
-                    namespace=Namespace.GROUP,
-                    object=group_id,
-                    relation=group_relation
+            result.append(
+                RelationTuple(
+                    namespace=object_namespace,
+                    object=object_laui,
+                    relation=relation,
+                    subject_set=SubjectSet(
+                        namespace=Namespace.GROUP, object=group_id, relation=group_relation
+                    ),
                 )
-            ))
+            )
         return result
+
 
 # Example:
 # Input: object_laui="item123", subject_laui="Ggroup456", relation=EDIT
@@ -790,13 +792,11 @@ def _get_access_relation_tuples(
 # Group/Item access field structure
 access: Access = {
     "owners": {
-        "Uabc123": "",      # User ID with "U" prefix
-        "Ggroup456": ""     # Group ID with "G" prefix
+        "Uabc123": "",  # User ID with "U" prefix
+        "Ggroup456": "",  # Group ID with "G" prefix
     },
-    "editors": {
-        "Uxyz789": ""
-    },
-    "viewers": {}
+    "editors": {"Uxyz789": ""},
+    "viewers": {},
 }
 
 # Key Prefixes:
@@ -854,12 +854,12 @@ await redis.setex(f"auth_code:{code}", 300, user_laui)  # 5-min expiry
 #### 3. JWT Subject Claim (MEDIUM)
 **Current**: Uses email (session/service.py:47)
 ```python
-sub=str(user.email)  # Email can change, PII in token
+sub = str(user.email)  # Email can change, PII in token
 ```
 
 **Recommendation**: Use immutable user LAUI
 ```python
-sub=str(user.laui)  # Immutable, non-PII identifier
+sub = str(user.laui)  # Immutable, non-PII identifier
 ```
 
 #### 4. Token Revocation (MEDIUM)
@@ -878,17 +878,17 @@ if await redis.exists(f"blacklist:{claims.jti}"):
 #### 5. CORS Configuration (LOW)
 **Current**: Allows all methods/headers from localhost:5173
 ```python
-allow_origins=["http://localhost:5173"],
-allow_credentials=True,
-allow_methods=["*"],
-allow_headers=["*"]
+allow_origins = (["http://localhost:5173"],)
+allow_credentials = (True,)
+allow_methods = (["*"],)
+allow_headers = ["*"]
 ```
 
 **Recommendation**: Restrict in production
 ```python
-allow_origins=[os.getenv("FRONTEND_URL")],
-allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH"],
-allow_headers=["Authorization", "Content-Type"]
+allow_origins = ([os.getenv("FRONTEND_URL")],)
+allow_methods = (["GET", "POST", "PUT", "DELETE", "PATCH"],)
+allow_headers = ["Authorization", "Content-Type"]
 ```
 
 ---
@@ -1057,11 +1057,13 @@ async def lifespan(app: FastAPI):
 **File**: backend/src/common/user_context.py
 
 ```python
-user_laui_context: ContextVar[str] = ContextVar('user_laui')
+user_laui_context: ContextVar[str] = ContextVar("user_laui")
+
 
 def get_user_laui() -> str:
     """Get current request's user ID from context"""
     return user_laui_context.get()
+
 
 def set_user_laui(user_laui: str) -> None:
     """Set user ID for current request"""

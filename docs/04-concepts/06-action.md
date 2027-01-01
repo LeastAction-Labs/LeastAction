@@ -78,6 +78,23 @@ Task Lifecycle Actions are automatically invoked at specific points during a tas
 * Return Boolean (PreAction/CreateAction) or nothing (RunningAction/RunningIntervalAction/PostAction)
 * Can use runtime or create time parameters
 
+### **4\. Sync Actions**
+
+Sync Actions return data to a page while the user waits. They run in the API, not in a worker, and are marked with `sync: true`.
+
+**Examples:**
+
+* **LeastActionGitStatus** \- Latest commits for the [project staging page](../08-cicd/02-project-staging-page.md)
+* **GCPDataformRunStatus**, **LeastActionWorkflowRunStatus** \- Latest pipeline runs for the same page
+* **GCPDataformRunDetails**, **LeastActionWorkflowRunDetails** \- The jobs of one run
+
+**Characteristics:**
+
+* Return any JSON value, not only a Boolean
+* Can promise a format with `output_format`, which the API enforces
+* Must finish within 20 seconds
+* Run with the permissions of the user who opened the page
+
 ## **How Actions Work**
 
 ### **Invocation Methods**
@@ -91,6 +108,7 @@ Task Lifecycle Actions are automatically invoked at specific points during a tas
 | RunningAction | During execution | Nothing | None |
 | RunningIntervalAction | During execution | Nothing | None |
 | PostAction | After execution | Nothing | None |
+| Sync Actions | Pages, API | Any JSON value | None |
 
 ### **Action Configuration**
 

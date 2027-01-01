@@ -33,8 +33,16 @@ interface Props {
  *  folders both selectable in the same view) and stores the picked IDs as the same
  *  comma-separated string the Drive operator already parses. */
 export default function GoogleDrivePickerButton({
-  accessToken, apiKey, value, onChange, disabled, required,
-  foldersOnly = false, multiple = true, label, onPickNames,
+  accessToken,
+  apiKey,
+  value,
+  onChange,
+  disabled,
+  required,
+  foldersOnly = false,
+  multiple = true,
+  label,
+  onPickNames,
 }: Props) {
   const [names, setNames] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -91,12 +99,12 @@ export default function GoogleDrivePickerButton({
         startIcon={busy ? <CircularProgress size={14} /> : undefined}
         sx={{
           textTransform: 'none',
-          ...(count > 0
-            ? { color: BRAND, borderColor: BRAND }
-            : {}),
+          ...(count > 0 ? { color: BRAND, borderColor: BRAND } : {}),
         }}
       >
-        {count > 0 ? 'Change selection' : `${label ?? 'Choose files or folders'}${required ? ' *' : ''}`}
+        {count > 0
+          ? 'Change selection'
+          : `${label ?? 'Choose files or folders'}${required ? ' *' : ''}`}
       </Button>
       {summary && (
         <Typography sx={{ fontSize: '0.72rem', color: 'var(--text-secondary)', mt: 0.5, ml: 0.25 }}>
@@ -104,7 +112,9 @@ export default function GoogleDrivePickerButton({
         </Typography>
       )}
       {error && (
-        <Typography sx={{ fontSize: '0.72rem', color: '#dc2626', mt: 0.5, ml: 0.25 }}>{error}</Typography>
+        <Typography sx={{ fontSize: '0.72rem', color: '#dc2626', mt: 0.5, ml: 0.25 }}>
+          {error}
+        </Typography>
       )}
     </Box>
   );

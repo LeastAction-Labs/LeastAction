@@ -20,12 +20,12 @@ import {
   Typography,
 } from '@mui/material';
 
+import EmptyState from '@/components/ui/EmptyState';
 import {
   deleteCatalogItem,
   getCatalogItemById,
   getChildCatalogNodesByType,
 } from '@/services/catalog.service';
-import EmptyState from '@/components/ui/EmptyState';
 
 interface MemoryItem {
   laui: string;
@@ -64,7 +64,14 @@ export default function MemoryPanel({ open, agentTaskLaui, agentName, onClose }:
       const parent = agent?.parent_laui;
       let memFolder: string | undefined;
       if (parent) {
-        const fres = await getChildCatalogNodesByType(String(parent), 'folder.ai', 'view', false, 1, 100);
+        const fres = await getChildCatalogNodesByType(
+          String(parent),
+          'folder.ai',
+          'view',
+          false,
+          1,
+          100,
+        );
         memFolder = (fres.items ?? []).find((n: any) => n.item?.name === 'memory')?.item?.laui;
       }
       if (!memFolder) {
@@ -72,7 +79,14 @@ export default function MemoryPanel({ open, agentTaskLaui, agentName, onClose }:
         return;
       }
       const res = await getChildCatalogNodesByType(
-        memFolder, 'memory', 'view', false, 1, 200, 'created_at', 'desc',
+        memFolder,
+        'memory',
+        'view',
+        false,
+        1,
+        200,
+        'created_at',
+        'desc',
       );
       const got = (res.items ?? [])
         .map((n: any) => n.item as MemoryItem & { agent_task_laui?: string })
@@ -161,7 +175,9 @@ export default function MemoryPanel({ open, agentTaskLaui, agentName, onClose }:
           ) : items.length === 0 ? (
             <EmptyState
               message="No memories yet"
-              hint={'Tell the agent a durable fact ("for the future, our SLA is 2 hours") and it will appear here.'}
+              hint={
+                'Tell the agent a durable fact ("for the future, our SLA is 2 hours") and it will appear here.'
+              }
             />
           ) : (
             items.map((m) => (

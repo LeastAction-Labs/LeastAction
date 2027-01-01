@@ -33,7 +33,13 @@ const normalize = (raw: string[]) => {
  * click the × to remove. Shared by upload + connect a tool so the user labels the
  * documents that flow in and they become browsable under Tags.
  */
-export default function TagsInput({ value, onChange, label = 'Tags', helperText, placeholder = 'Add a tag and press Enter…' }: Props) {
+export default function TagsInput({
+  value,
+  onChange,
+  label = 'Tags',
+  helperText,
+  placeholder = 'Add a tag and press Enter…',
+}: Props) {
   return (
     <Autocomplete
       multiple
@@ -51,7 +57,13 @@ export default function TagsInput({ value, onChange, label = 'Tags', helperText,
               label={option}
               size="small"
               {...chipProps}
-              sx={{ height: 22, fontSize: '0.66rem', fontWeight: 700, bgcolor: tagStyle(option).bg, color: tagStyle(option).fg }}
+              sx={{
+                height: 22,
+                fontSize: '0.66rem',
+                fontWeight: 700,
+                bgcolor: tagStyle(option).bg,
+                color: tagStyle(option).fg,
+              }}
             />
           );
         })

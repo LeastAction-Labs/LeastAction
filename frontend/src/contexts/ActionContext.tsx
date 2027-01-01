@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import React, { createContext, useContext, useState } from 'react';
 
 import type { AttachedActions } from '@/screens/Browse/interfaces/Workflow';
+import type { TaskRunResponse } from '@/services/task.service';
 
 export enum RunActionModalMode {
   CREATE = 'create',
@@ -29,6 +30,8 @@ export interface RunActionModalDataType {
   actionVariables: object;
   mode: RunActionModalMode;
   isOpen: boolean;
+  /** A run that was already started elsewhere: the dialog skips the form and shows it. */
+  started?: { sessionId: string; run: Promise<TaskRunResponse> };
 }
 
 /*

@@ -10,22 +10,31 @@ from pydantic_mongo import PydanticObjectId
 from src.common.exceptions import NotFoundError
 from src.core.am.config import AMConfig
 from src.core.am.connectors.oauth.service import ConnectorOAuthService
-from src.core.am.storage.constants import AUTH_FIELD, INLINE_BYTES_MAX, PROVIDER_TYPES, STORAGE_TYPES
+from src.core.am.storage.constants import (
+    AUTH_FIELD,
+    INLINE_BYTES_MAX,
+    PROVIDER_TYPES,
+    STORAGE_TYPES,
+)
 from src.core.am.storage.schema import FileStore, StorageRef
 from src.core.am.wiki.service import WikiService
-from src.core.catalog.api_request import BaseCreateItemRequest, SearchItemsFilter, SearchItemsProjection, SearchRequest
+from src.core.catalog.api_request import (
+    BaseCreateItemRequest,
+    SearchItemsFilter,
+    SearchItemsProjection,
+    SearchRequest,
+)
 from src.core.catalog.item.schema import Item
 from src.core.catalog.orchestrator import ItemOrchestrator
 from urllib.parse import quote
 
 
 class StorageService:
-
     def __init__(
         self,
         item_orchestrator: ItemOrchestrator,
         wiki_service: WikiService,
-        connector_oauth_service: ConnectorOAuthService
+        connector_oauth_service: ConnectorOAuthService,
     ):
         self.item_orchestrator = item_orchestrator
         self.wiki_service = wiki_service
@@ -62,39 +71,42 @@ class StorageService:
                     "name": "Connections",
                     "parent_laui": ObjectId(team.laui),
                     "project_laui": team.project_laui,
-                    "account_laui": team.account_laui
-                }
+                    "account_laui": team.account_laui,
+                },
             )
         )
         return folder
 
     async def storage_connections(
-        self, team_laui: PydanticObjectId, purpose: str, provider: str | None = None,
+        self,
+        team_laui: PydanticObjectId,
+        purpose: str,
+        provider: str | None = None,
     ) -> list[dict]:
         team = await self.item_orchestrator.catalog_service.find_item(team_laui)
         folder = await self._connections_folder(team)
         candidates = []
         storage_connection_types = list(AUTH_FIELD.keys())
-        items = (await self.item_orchestrator.search(
-            SearchRequest(
-                item_filter=SearchItemsFilter(
-                    item_types=storage_connection_types,
-                    parent_laui=folder
-                ),
-                projection=SearchItemsProjection(
-                    include=["content"]
+        items = (
+            await self.item_orchestrator.search(
+                SearchRequest(
+                    item_filter=SearchItemsFilter(
+                        item_types=storage_connection_types, parent_laui=folder
+                    ),
+                    projection=SearchItemsProjection(include=["content"]),
                 )
             )
-        )).items
+        ).items
         if items:
             candidates = [
-                c for c in items
-                if getattr(c, "content", {}).get("purpose") in (purpose, "both")
+                c for c in items if getattr(c, "content", {}).get("purpose") in (purpose, "both")
             ]
         if provider:
             valid = PROVIDER_TYPES.get(provider)
             if not valid:
-                raise HTTPException(status_code=400, detail=f"unknown storage provider {provider!r}")
+                raise HTTPException(
+                    status_code=400, detail=f"unknown storage provider {provider!r}"
+                )
             candidates = [c for c in candidates if c.item_type in valid]
         # If a team reconnected a different provider for the same purpose, both
         # connection items still exist (different item_type/name) — the most
@@ -141,7 +153,7 @@ class StorageService:
         return HTTPException(
             status_code=400,
             detail=f"Connect a {which}{purpose} storage provider (Google Drive or OneDrive) for this "
-                   "team in Settings -> Connectors before this can proceed.",
+            "team in Settings -> Connectors before this can proceed.",
         )
 
     async def get_store_for_team(
@@ -164,13 +176,8 @@ class StorageService:
         try:
             connection = await self.item_orchestrator.search_item(
                 SearchRequest(
-                    item_filter=SearchItemsFilter(
-                        item_types=list(valid_types),
-                        parent_laui=folder
-                    ),
-                    projection=SearchItemsProjection(
-                        include=["content"]
-                    )
+                    item_filter=SearchItemsFilter(item_types=list(valid_types), parent_laui=folder),
+                    projection=SearchItemsProjection(include=["content"]),
                 )
             )
             return self._build_store(connection.model_dump(), ObjectId(ref.owner_team_laui))
@@ -178,7 +185,7 @@ class StorageService:
             raise HTTPException(
                 status_code=409,
                 detail="This document's original storage connection is no longer available "
-                       "(the team disconnected that storage provider).",
+                "(the team disconnected that storage provider).",
             )
 
     def content_disposition(self, filename: str, disposition: str = "attachment") -> str:
@@ -200,8 +207,7 @@ class StorageService:
         if ext:
             ascii_name += f".{_ascii(ext) or 'bin'}"
         return (
-            f'{disposition}; filename="{ascii_name}"; '
-            f"filename*=UTF-8''{quote(filename, safe='')}"
+            f"{disposition}; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename, safe='')}"
         )
 
     # ── inline (no connected storage) ───────────────────────────────────────────

@@ -182,7 +182,7 @@ async def _guarded_call(
             inner = asyncio.ensure_future(dispatch())
             try:
                 out = await asyncio.wait_for(asyncio.shield(inner), timeout=guard.timeout)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 inner.add_done_callback(
                     lambda t: t.exception() if not t.cancelled() else None  # swallow late failures
                 )
@@ -257,8 +257,9 @@ def _mcp_tool_factory(
         if violation:
             await on_tool_event("call", name, {"args": kwargs, "blocked": True})
             return f"Rejected: {violation}"
-        return await _guarded_call(name, lambda: mcp.call(name, kwargs), on_tool_event,
-                                   guard, kwargs, repeats)
+        return await _guarded_call(
+            name, lambda: mcp.call(name, kwargs), on_tool_event, guard, kwargs, repeats
+        )
 
     return _call
 
@@ -293,7 +294,12 @@ async def _calculator(expression: str) -> str:
 
 _CALCULATOR_SCHEMA = {
     "type": "object",
-    "properties": {"expression": {"type": "string", "description": "An arithmetic expression, e.g. '3 * (4 + 5)'."}},
+    "properties": {
+        "expression": {
+            "type": "string",
+            "description": "An arithmetic expression, e.g. '3 * (4 + 5)'.",
+        }
+    },
     "required": ["expression"],
 }
 
@@ -381,7 +387,9 @@ async def _search_duckduckgo(_cfg: AMConfig, query: str, max_results: int) -> li
     return [{"title": r.get("title"), "url": r.get("href"), "content": r.get("body")} for r in raw]
 
 
-_WEB_SEARCH_PROVIDERS: dict[str, Callable[[AMConfig, str, int], Awaitable[list[dict[str, Any]]]]] = {
+_WEB_SEARCH_PROVIDERS: dict[
+    str, Callable[[AMConfig, str, int], Awaitable[list[dict[str, Any]]]]
+] = {
     "tavily": _search_tavily,
     "serper": _search_serper,
     "duckduckgo": _search_duckduckgo,
@@ -410,7 +418,12 @@ def _web_search_factory(cfg: AMConfig):
         try:
             results = await search(cfg, query, max_results)
         except httpx.HTTPStatusError as e:
-            log_error("am", "engine.tools", "web_search", f"provider={provider} status={e.response.status_code}")
+            log_error(
+                "am",
+                "engine.tools",
+                "web_search",
+                f"provider={provider} status={e.response.status_code}",
+            )
             return f"web_search failed: {provider} returned HTTP {e.response.status_code}."
         except Exception as e:
             log_error("am", "engine.tools", "web_search", f"provider={provider}: {e}")
@@ -444,8 +457,13 @@ BUILTIN_TOOLS: dict[str, dict[str, Any]] = {
 }
 
 
-def _wrap_builtin(name: str, fn: Callable, on_tool_event: OnToolEvent,
-                  guard: ToolGuard | None = None, repeats: dict | None = None):
+def _wrap_builtin(
+    name: str,
+    fn: Callable,
+    on_tool_event: OnToolEvent,
+    guard: ToolGuard | None = None,
+    repeats: dict | None = None,
+):
     async def _call(**kwargs: Any) -> str:
         async def _dispatch() -> Any:
             out = fn(**kwargs)
@@ -526,7 +544,9 @@ async def make_langchain_tools(
     if user_token:
         from src.core.am.celery.engine.google_workspace import google_tools
 
-        out += await google_tools(user_token, api_client, team_laui, grants, event_cb, guard, repeats)
+        out += await google_tools(
+            user_token, api_client, team_laui, grants, event_cb, guard, repeats
+        )
 
     return out
 
@@ -536,10 +556,19 @@ async def make_langchain_tools(
 #: coding agent, nothing an agent_task's granted tools cannot already do, and
 #: about 2,700 tokens of schema on every model call. Distinct from
 #: ``BUILTIN_TOOLS`` above, which is AM's own registry of grantable tools.
-DEEPAGENT_BUILTINS = frozenset({
-    "ls", "read_file", "write_file", "edit_file", "glob", "grep", "execute",
-    "write_todos", "task",
-})
+DEEPAGENT_BUILTINS = frozenset(
+    {
+        "ls",
+        "read_file",
+        "write_file",
+        "edit_file",
+        "glob",
+        "grep",
+        "execute",
+        "write_todos",
+        "task",
+    }
+)
 
 
 def builtin_exclusion_middleware(grants: Any, has_subagents: bool):
@@ -555,7 +584,8 @@ def builtin_exclusion_middleware(grants: Any, has_subagents: bool):
     no allowlist at all is left alone: it has asked for no limit.
     """
     names = {
-        n for g in (grants or [])
+        n
+        for g in (grants or [])
         if (n := (g.get("name") if isinstance(g, dict) else getattr(g, "name", None)))
     }
     if not names:

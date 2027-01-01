@@ -97,7 +97,9 @@ class WikiUpdateRequest(BaseModel):
     child_status: str | None = None
     cr_laui: PydanticObjectId | None = None  # a single change-request this revision resolves
     cr_lauis: list[PydanticObjectId] | None = None  # batch: change-requests this revision resolves
-    steps: list[str | dict] | None = None  # declare the doc's gated steps (titles or {title, agent_laui})
+    steps: list[str | dict] | None = (
+        None  # declare the doc's gated steps (titles or {title, agent_laui})
+    )
     step: str | None = None  # an agent run reporting the step it executed …
     step_status: str | None = None  # … done | failed
     step_result: str | None = None
@@ -138,5 +140,7 @@ class WikiCreateRequest(BaseModel):
 
 
 class WikiStepApproveRequest(BaseModel):
-    thread_laui: str | None = None  # run in this conversation (plan mode in chat); else a new thread
+    thread_laui: str | None = (
+        None  # run in this conversation (plan mode in chat); else a new thread
+    )
     all: bool = False  # approve this step and every remaining one (run in order)

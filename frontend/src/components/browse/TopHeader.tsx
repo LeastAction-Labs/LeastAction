@@ -26,12 +26,12 @@ import {
   Typography,
 } from '@mui/material';
 
+import { AppBrand, HEADER_SX, HeaderActions } from '@/components/ui/AppHeader';
 import { MARKETPLACE_URL } from '@/config/urls';
 import { FONT_SIZES, FONT_WEIGHTS, TRANSITIONS } from '@/constants';
 //import { useMarketplace } from '@/contexts/MarketplaceContext';
 import { useTimeFormat } from '@/contexts/TimeFormatContext';
 import { useTour } from '@/contexts/TourContext';
-import { AppBrand, HEADER_SX, HeaderActions } from '@/components/ui/AppHeader';
 //import { marketplaceLogout } from '@/services/marketplace.service';
 import { getTimeZoneLabel } from '@/utils/timeFormat';
 
@@ -206,11 +206,7 @@ export default function TopHeader() {
         <IconButton size="small" onClick={handleHelpOpen} sx={styles.settingsButton} title="Help">
           <HelpOutline sx={{ fontSize: 20 }} />
         </IconButton>
-        <Menu
-          anchorEl={helpAnchorEl}
-          open={Boolean(helpAnchorEl)}
-          onClose={handleHelpClose}
-        >
+        <Menu anchorEl={helpAnchorEl} open={Boolean(helpAnchorEl)} onClose={handleHelpClose}>
           <MenuItem
             onClick={() => {
               handleHelpClose();

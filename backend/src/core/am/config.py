@@ -98,7 +98,11 @@ class AMConfig:
         """Same as ``qwen_base_url`` but for the generic ``provider:
         openai-compatible`` escape hatch (any other self-hosted model served
         behind an OpenAI-compatible API)."""
-        return self._am.get("openai_compatible_base_url") or os.getenv("OPENAI_COMPATIBLE_BASE_URL") or ""
+        return (
+            self._am.get("openai_compatible_base_url")
+            or os.getenv("OPENAI_COMPATIBLE_BASE_URL")
+            or ""
+        )
 
     @property
     def bedrock_region(self) -> str:
@@ -180,7 +184,9 @@ class AMConfig:
         explicit = self._am.get("web_search_api_key")
         if explicit:
             return str(explicit)
-        secret_key = {"tavily": "TAVILY_API_KEY", "serper": "SERPER_API_KEY"}.get(self.web_search_provider)
+        secret_key = {"tavily": "TAVILY_API_KEY", "serper": "SERPER_API_KEY"}.get(
+            self.web_search_provider
+        )
         if secret_key:
             return get_secret(secret_key, "") or ""
         return ""
@@ -201,7 +207,9 @@ class AMConfig:
     # to env vars, so the `am:` section is optional. ----
     @property
     def google_oauth_client_id(self) -> str:
-        return self._am.get("google_oauth_client_id") or get_secret("GOOGLE_OAUTH_CLIENT_ID", "") or ""
+        return (
+            self._am.get("google_oauth_client_id") or get_secret("GOOGLE_OAUTH_CLIENT_ID", "") or ""
+        )
 
     @property
     def google_oauth_client_secret(self) -> str:
@@ -224,7 +232,9 @@ class AMConfig:
         """GCP "API key" (Picker API enabled), distinct from the OAuth client id/secret
         above. Not a secret in the same sense (it's used client-side, referrer-restricted
         in the GCP console), but kept install-configured for consistency."""
-        return self._am.get("google_picker_api_key") or get_secret("GOOGLE_PICKER_API_KEY", "") or ""
+        return (
+            self._am.get("google_picker_api_key") or get_secret("GOOGLE_PICKER_API_KEY", "") or ""
+        )
 
     # ---- Microsoft OAuth (one shared install-level Azure AD app; used by the OneDrive
     # storage connector, the OneDrive knowledge connector, and the OneDrive File Picker
@@ -233,7 +243,11 @@ class AMConfig:
     # item. ----
     @property
     def microsoft_oauth_client_id(self) -> str:
-        return self._am.get("microsoft_oauth_client_id") or get_secret("MICROSOFT_OAUTH_CLIENT_ID", "") or ""
+        return (
+            self._am.get("microsoft_oauth_client_id")
+            or get_secret("MICROSOFT_OAUTH_CLIENT_ID", "")
+            or ""
+        )
 
     @property
     def microsoft_oauth_client_secret(self) -> str:

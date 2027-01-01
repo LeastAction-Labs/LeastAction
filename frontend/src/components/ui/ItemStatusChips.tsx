@@ -14,6 +14,18 @@ interface ItemStatusChipsProps {
   marketplaceLaui?: string;
   isPublished?: boolean;
   hasUnpublishedChanges?: boolean;
+  /** The `sync` field of an action. */
+  sync?: boolean;
+}
+
+export function SyncChip() {
+  return (
+    <Chip
+      label="Sync"
+      variant="native"
+      tooltip="Runs directly in the API, without a worker, and shows the data it returns"
+    />
+  );
 }
 
 export default function ItemStatusChips({
@@ -21,6 +33,7 @@ export default function ItemStatusChips({
   marketplaceLaui,
   isPublished,
   hasUnpublishedChanges,
+  sync,
 }: ItemStatusChipsProps) {
   const isFromMarketplace = !!marketplaceLaui;
   const mpHref = isFromMarketplace
@@ -30,6 +43,7 @@ export default function ItemStatusChips({
   return (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
       {itemType && <Chip label={itemType} variant="type" />}
+      {sync === true && <SyncChip />}
       {isFromMarketplace ? (
         <Chip
           label="From Marketplace"

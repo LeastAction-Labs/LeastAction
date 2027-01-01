@@ -8,19 +8,19 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import ArrowBackIosNewIcon from '@mui/icons-material/ArrowBackIosNew';
-import BoltOutlinedIcon from '@mui/icons-material/BoltOutlined';
-import LaunchOutlinedIcon from '@mui/icons-material/LaunchOutlined';
 import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
-import SearchIcon from '@mui/icons-material/Search';
+import BoltOutlinedIcon from '@mui/icons-material/BoltOutlined';
 import GitHubIcon from '@mui/icons-material/GitHub';
+import LaunchOutlinedIcon from '@mui/icons-material/LaunchOutlined';
+import SearchIcon from '@mui/icons-material/Search';
 import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import { Box, CircularProgress, InputBase, Tab, Tabs, Typography } from '@mui/material';
 
-import { searchCatalogItems } from '@/services/catalog.service';
+import type { AgentItem } from '@/screens/AgentExplorer';
 import { approveAgentAction, rejectAgentAction } from '@/services/am.service';
+import { searchCatalogItems } from '@/services/catalog.service';
 
 import { SCROLL_BRAND } from './scrollFeedShared';
-import type { AgentItem } from '@/screens/AgentExplorer';
 
 export interface AgentActionItem {
   laui: string;
@@ -275,7 +275,9 @@ export function AgentActionsSidebar({
           Agent actions
         </Typography>
         <Box sx={{ display: 'flex', gap: 0.5 }}>
-          {counts.pending > 0 && <MiniCount value={counts.pending} color={STATUS_COLOR.pending_approval} />}
+          {counts.pending > 0 && (
+            <MiniCount value={counts.pending} color={STATUS_COLOR.pending_approval} />
+          )}
           <MiniCount value={counts.executing} color={STATUS_COLOR.executing} />
           <MiniCount value={counts.done} color={STATUS_COLOR.done} />
           <MiniCount value={counts.failed} color={STATUS_COLOR.failed} />
@@ -345,10 +347,7 @@ export function AgentActionsSidebar({
                 >
                   {a.summary || a.service || 'Action'}
                 </Typography>
-                <Typography
-                  sx={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}
-                  noWrap
-                >
+                <Typography sx={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }} noWrap>
                   {a.service || ''}
                   {a.service && a.created_at ? ' · ' : ''}
                   {relTime(a.created_at)}
@@ -394,12 +393,22 @@ export default function AgentActions({ agents, selectedAgentLaui, onBack, onOpen
     );
     if (!q) return byTab;
     return byTab.filter((a) =>
-      [a.tool_name, a.agent_name, a.summary, a.name].some((f) => (f || '').toLowerCase().includes(q)),
+      [a.tool_name, a.agent_name, a.summary, a.name].some((f) =>
+        (f || '').toLowerCase().includes(q),
+      ),
     );
   }, [actions, tab, query]);
 
   return (
-    <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', bgcolor: 'var(--bg-primary)' }}>
+    <Box
+      sx={{
+        flex: 1,
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        bgcolor: 'var(--bg-primary)',
+      }}
+    >
       <Box sx={{ px: 3, pt: 2, pb: 1 }}>
         <Box
           onClick={onBack}
@@ -437,7 +446,11 @@ export default function AgentActions({ agents, selectedAgentLaui, onBack, onOpen
         </Box>
 
         <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>
-          <SummaryChip label="pending" value={counts.pending} color={STATUS_COLOR.pending_approval} />
+          <SummaryChip
+            label="pending"
+            value={counts.pending}
+            color={STATUS_COLOR.pending_approval}
+          />
           <SummaryChip label="executing" value={counts.executing} color={STATUS_COLOR.executing} />
           <SummaryChip label="done" value={counts.done} color={STATUS_COLOR.done} />
           <SummaryChip label="failed" value={counts.failed} color={STATUS_COLOR.failed} />
@@ -488,7 +501,10 @@ export default function AgentActions({ agents, selectedAgentLaui, onBack, onOpen
           }}
         >
           <Tab value="pending" label={`Pending${counts.pending ? ` · ${counts.pending}` : ''}`} />
-          <Tab value="executing" label={`Executing${counts.executing ? ` · ${counts.executing}` : ''}`} />
+          <Tab
+            value="executing"
+            label={`Executing${counts.executing ? ` · ${counts.executing}` : ''}`}
+          />
           <Tab value="done" label="Done" />
           <Tab value="stats" label="Stats" />
         </Tabs>
@@ -507,8 +523,8 @@ export default function AgentActions({ agents, selectedAgentLaui, onBack, onOpen
               <Box sx={{ textAlign: 'center', mt: 7, color: 'var(--text-secondary)' }}>
                 <BoltOutlinedIcon sx={{ fontSize: 34, opacity: 0.3 }} />
                 <Typography sx={{ mt: 1, fontSize: '0.85rem' }}>
-                  Nothing awaiting approval. Actions queue here when an agent set to require approval
-                  wants to touch an external service.
+                  Nothing awaiting approval. Actions queue here when an agent set to require
+                  approval wants to touch an external service.
                 </Typography>
               </Box>
             ) : (
@@ -548,7 +564,9 @@ function SummaryChip({ label, value, color }: { label: string; value: number; co
       }}
     >
       <Box sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: color }} />
-      <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>{value}</Typography>
+      <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+        {value}
+      </Typography>
       <Typography sx={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{label}</Typography>
     </Box>
   );
@@ -580,12 +598,17 @@ function ActionRow({
       <ServiceBadge service={action.service} color={svcColor} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-          <Typography sx={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }} noWrap>
+          <Typography
+            sx={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}
+            noWrap
+          >
             {action.summary || action.service || 'Action'}
           </Typography>
           <StatusPill status={action.status} color={color} />
           <Box sx={{ flex: 1 }} />
-          <Typography sx={{ fontSize: '0.72rem', color: 'var(--text-dim, #9ca3af)', flexShrink: 0 }}>
+          <Typography
+            sx={{ fontSize: '0.72rem', color: 'var(--text-dim, #9ca3af)', flexShrink: 0 }}
+          >
             {relTime(action.created_at)}
           </Typography>
         </Box>
@@ -676,7 +699,12 @@ export function PendingActionCard({
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
           <Typography
-            sx={{ fontSize: compact ? '0.8rem' : '0.9rem', fontWeight: 700, color: 'var(--text-primary)', flex: 1 }}
+            sx={{
+              fontSize: compact ? '0.8rem' : '0.9rem',
+              fontWeight: 700,
+              color: 'var(--text-primary)',
+              flex: 1,
+            }}
           >
             {action.summary || action.tool_name || 'Action'}
           </Typography>
@@ -864,7 +892,10 @@ function StatsView({ actions }: { actions: AgentActionItem[] }) {
   );
 }
 
-function tally(actions: AgentActionItem[], key: (a: AgentActionItem) => string): [string, number][] {
+function tally(
+  actions: AgentActionItem[],
+  key: (a: AgentActionItem) => string,
+): [string, number][] {
   const m = new Map<string, number>();
   for (const a of actions) m.set(key(a), (m.get(key(a)) ?? 0) + 1);
   return [...m.entries()].sort((x, y) => y[1] - x[1]);
@@ -896,7 +927,9 @@ function StatTable({ title, rows }: { title: string; rows: [string, number][] })
         {title}
       </Typography>
       {rows.length === 0 ? (
-        <Typography sx={{ fontSize: '0.8rem', color: 'var(--text-dim, #9ca3af)' }}>No data.</Typography>
+        <Typography sx={{ fontSize: '0.8rem', color: 'var(--text-dim, #9ca3af)' }}>
+          No data.
+        </Typography>
       ) : (
         rows.map(([k, v]) => (
           <Box key={k} sx={{ mb: 1 }}>
@@ -911,12 +944,23 @@ function StatTable({ title, rows }: { title: string; rows: [string, number][] })
               >
                 {k}
               </Typography>
-              <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+              <Typography
+                sx={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)' }}
+              >
                 {v}
               </Typography>
             </Box>
-            <Box sx={{ height: 4, borderRadius: 2, bgcolor: 'var(--bg-tertiary)', overflow: 'hidden' }}>
-              <Box sx={{ height: '100%', width: `${(v / max) * 100}%`, bgcolor: SCROLL_BRAND, borderRadius: 2 }} />
+            <Box
+              sx={{ height: 4, borderRadius: 2, bgcolor: 'var(--bg-tertiary)', overflow: 'hidden' }}
+            >
+              <Box
+                sx={{
+                  height: '100%',
+                  width: `${(v / max) * 100}%`,
+                  bgcolor: SCROLL_BRAND,
+                  borderRadius: 2,
+                }}
+              />
             </Box>
           </Box>
         ))

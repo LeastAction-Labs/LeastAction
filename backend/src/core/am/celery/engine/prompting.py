@@ -62,9 +62,7 @@ async def gather_skills(
     return skills
 
 
-async def retrieve_memory_context(
-    memory: MemoryProxy, ctx: AgentRunContext, item: Any
-) -> str:
+async def retrieve_memory_context(memory: MemoryProxy, ctx: AgentRunContext, item: Any) -> str:
     """The agent's catalog-backed memories (ai/memory), for the system prompt."""
     try:
         mems = await memory.retrieve(
@@ -95,15 +93,17 @@ def build_system_prompt(skills: list[dict], memory_context: str = "") -> str:
     """
     system_prompt = "\n\n".join(s["content"] for s in skills if s.get("content"))
     editable = next(
-        (s for s in skills
-         if s.get("laui") and (s.get("learning_mode") or "suggest") in _EDITABLE_MODES),
+        (
+            s
+            for s in skills
+            if s.get("laui") and (s.get("learning_mode") or "suggest") in _EDITABLE_MODES
+        ),
         None,
     )
     if editable:
         system_prompt = (
-            system_prompt
-            + "\n\n[Your own skill]\nThe instructions above are your skill "
-            f"\"{editable.get('name') or 'skill'}\", id {editable['laui']}. When the "
+            system_prompt + "\n\n[Your own skill]\nThe instructions above are your skill "
+            f'"{editable.get("name") or "skill"}", id {editable["laui"]}. When the '
             "user corrects HOW you work — a standing instruction, a rule you should "
             "have followed, a lasting correction to what you know — record it with "
             "refine_skill using that id, so the next run starts with it. Record only "
@@ -122,7 +122,8 @@ def grant_names(item: Any) -> set[str]:
     """The tool names in an agent_task's ``tool_allowlist``. Empty set means the
     item has no allowlist — i.e. no limit, not "no tools"."""
     return {
-        n for g in (getattr(item, "tool_allowlist", None) or [])
+        n
+        for g in (getattr(item, "tool_allowlist", None) or [])
         if (n := (g.get("name") if isinstance(g, dict) else getattr(g, "name", None)))
     }
 
